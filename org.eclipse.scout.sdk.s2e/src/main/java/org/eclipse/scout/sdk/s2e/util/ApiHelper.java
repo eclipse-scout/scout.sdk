@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2023 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -17,10 +17,8 @@ import java.util.function.Function;
 import org.eclipse.core.runtime.NullProgressMonitor;
 import org.eclipse.jdt.core.IJavaElement;
 import org.eclipse.jdt.core.IJavaProject;
-import org.eclipse.scout.sdk.core.java.apidef.ApiVersion;
 import org.eclipse.scout.sdk.core.java.apidef.IApiSpecification;
 import org.eclipse.scout.sdk.core.s.java.apidef.IScoutApi;
-import org.eclipse.scout.sdk.core.s.java.apidef.ScoutApi;
 import org.eclipse.scout.sdk.s2e.environment.EclipseEnvironment;
 
 public final class ApiHelper {
@@ -35,11 +33,6 @@ public final class ApiHelper {
   public static IScoutApi requireScoutApiFor(IJavaElement context, EclipseEnvironment environment) {
     var project = context.getJavaProject();
     return applyWithEclipseEnvironment(e -> requireApiFor(project, IScoutApi.class, e), environment);
-  }
-
-  public static Optional<ApiVersion> scoutVersionOf(IJavaElement context, EclipseEnvironment environment) {
-    var project = context.getJavaProject();
-    return applyWithEclipseEnvironment(e -> ScoutApi.version(e.toScoutJavaEnvironment(project)), environment);
   }
 
   static <T> T applyWithEclipseEnvironment(Function<EclipseEnvironment, T> task, EclipseEnvironment existingEnvironment) {

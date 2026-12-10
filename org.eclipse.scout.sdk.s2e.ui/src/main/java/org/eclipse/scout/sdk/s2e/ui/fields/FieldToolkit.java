@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2023 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -9,14 +9,11 @@
  */
 package org.eclipse.scout.sdk.s2e.ui.fields;
 
-import java.util.function.Predicate;
-
 import org.eclipse.jdt.core.IJavaElement;
 import org.eclipse.jdt.core.IJavaProject;
 import org.eclipse.scout.sdk.core.s.nls.manager.TranslationManager;
 import org.eclipse.scout.sdk.core.s.util.ITier;
 import org.eclipse.scout.sdk.s2e.ui.fields.proposal.ProposalTextField;
-import org.eclipse.scout.sdk.s2e.ui.fields.proposal.content.JavaProjectContentProvider;
 import org.eclipse.scout.sdk.s2e.ui.fields.proposal.content.PackageContentProvider;
 import org.eclipse.scout.sdk.s2e.ui.fields.proposal.content.SourceFolderContentProvider;
 import org.eclipse.scout.sdk.s2e.ui.fields.proposal.content.StrictHierarchyTypeContentProvider;
@@ -131,23 +128,6 @@ public final class FieldToolkit {
     proposalField.setLabelProvider(provider);
     proposalField.setProposalDescriptionProvider(provider);
     proposalField.addHyperlinkListener(new JavaElementHyperlinkListener(proposalField));
-    return proposalField;
-  }
-
-  public static ProposalTextField createProjectProposalField(Composite parent, String label) {
-    return createProjectProposalField(parent, label, null);
-  }
-
-  public static ProposalTextField createProjectProposalField(Composite parent, String label, Predicate<IJavaProject> filter) {
-    return createProjectProposalField(parent, label, filter, TextField.DEFAULT_LABEL_WIDTH);
-  }
-
-  public static ProposalTextField createProjectProposalField(Composite parent, String label, Predicate<IJavaProject> filter, int labelWidth) {
-    var proposalField = createProposalField(parent, label, TextField.TYPE_LABEL, labelWidth);
-    var provider = new JavaProjectContentProvider();
-    provider.setFilter(filter);
-    proposalField.setContentProvider(provider);
-    proposalField.setLabelProvider(provider);
     return proposalField;
   }
 

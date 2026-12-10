@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!--
-  ~ Copyright (c) 2010, 2023 BSI Business Systems Integration AG
+  ~ Copyright (c) 2010, 2026 BSI Business Systems Integration AG
   ~
   ~ This program and the accompanying materials are made
   ~ available under the terms of the Eclipse Public License 2.0
@@ -14,17 +14,6 @@
    <extension-point id="nlsExporter" name="Translation Exporter" schema="schema/nlsExporter.exsd"/>
    <extension point="org.eclipse.ui.startup">
       <startup class="org.eclipse.scout.sdk.s2e.ui.internal.ScoutSdkStartupExtension"></startup>
-   </extension>
-   <extension
-         point="org.eclipse.ui.editors">
-      <editor
-            class="org.eclipse.scout.sdk.s2e.ui.internal.jaxws.editor.WebServiceEditor"
-            icon="icons/wsdl.gif"
-            extensions="jaxws"
-            default="true"
-            id="org.eclipse.scout.sdk.s2e.ui.jaxwsEditor"
-            name="Scout Web Service Editor">
-      </editor>
    </extension>
    <extension
          point="org.eclipse.ui.editors">
@@ -215,14 +204,6 @@
             icon="icons/lookupCall_add.png"
             id="org.eclipse.scout.sdk.s2e.ui.newLookupCallWizard"
             name="Scout LookupCall"
-            project="false"/>
-     <wizard
-            category="org.eclipse.scout.sdk.s2e"
-            class="org.eclipse.scout.sdk.s2e.ui.internal.jaxws.WebServiceNewWizard"
-            hasPages="true"
-            icon="icons/webservice_add.gif"
-            id="org.eclipse.scout.sdk.s2e.ui.newWebService"
-            name="Scout Web Service"
             project="false"/>
    </extension>
    <extension

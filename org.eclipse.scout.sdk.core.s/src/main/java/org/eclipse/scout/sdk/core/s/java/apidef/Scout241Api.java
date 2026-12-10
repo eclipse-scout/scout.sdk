@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2025 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -37,49 +37,6 @@ public interface Scout241Api extends IScoutApi, IScoutChartApi, IScout22DoApi {
     public String fqn() {
       return "jakarta.annotation.Generated";
     }
-  }
-
-  IScoutVariousApi.WebServiceClient WEB_SERVICE_CLIENT = new WebServiceClient();
-
-  @Override
-  default IScoutVariousApi.WebServiceClient WebServiceClient() {
-    return WEB_SERVICE_CLIENT;
-  }
-
-  class WebServiceClient extends Scout10Api.WebServiceClient {
-    @Override
-    public String fqn() {
-      return "jakarta.xml.ws.WebServiceClient";
-    }
-  }
-
-  IScoutVariousApi.WebService WEB_SERVICE = new WebService();
-
-  @Override
-  default IScoutVariousApi.WebService WebService() {
-    return WEB_SERVICE;
-  }
-
-  class WebService extends Scout10Api.WebService {
-    @Override
-    public String fqn() {
-      return "jakarta.jws.WebService";
-    }
-  }
-
-  @Override
-  default String getJaxBNamespace() {
-    return "https://jakarta.ee/xml/ns/jaxb";
-  }
-
-  @Override
-  default String getJaxBVersion() {
-    return "3.0";
-  }
-
-  @Override
-  default String getJaxWsNamespace() {
-    return "https://jakarta.ee/xml/ns/jaxws";
   }
 
   IScoutVariousApi.UiTextContributor UI_TEXT_CONTRIBUTOR = new UiTextContributor();

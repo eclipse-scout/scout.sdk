@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2025 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -54,30 +54,6 @@ public interface Scout10Api extends IScoutApi, IScoutSessionApi {
     }
   }
 
-  IScoutAnnotationApi.Authentication AUTHENTICATION_ANNOTATION = new Authentication();
-
-  @Override
-  default IScoutAnnotationApi.Authentication Authentication() {
-    return AUTHENTICATION_ANNOTATION;
-  }
-
-  class Authentication implements IScoutAnnotationApi.Authentication {
-    @Override
-    public String fqn() {
-      return "org.eclipse.scout.rt.server.jaxws.provider.annotation.Authentication";
-    }
-
-    @Override
-    public String methodElementName() {
-      return "method";
-    }
-
-    @Override
-    public String verifierElementName() {
-      return "verifier";
-    }
-  }
-
   IScoutAnnotationApi.BeanMock BEAN_MOCK_ANNOTATION = new BeanMock();
 
   @Override
@@ -122,30 +98,6 @@ public interface Scout10Api extends IScoutApi, IScoutSessionApi {
     @Override
     public String valueElementName() {
       return "value";
-    }
-  }
-
-  IScoutAnnotationApi.Clazz CLAZZ_ANNOTATION = new Clazz();
-
-  @Override
-  default IScoutAnnotationApi.Clazz Clazz() {
-    return CLAZZ_ANNOTATION;
-  }
-
-  class Clazz implements IScoutAnnotationApi.Clazz {
-    @Override
-    public String fqn() {
-      return "org.eclipse.scout.rt.server.jaxws.provider.annotation.Clazz";
-    }
-
-    @Override
-    public String valueElementName() {
-      return "value";
-    }
-
-    @Override
-    public String qualifiedNameElementName() {
-      return "qualifiedName";
     }
   }
 
@@ -261,25 +213,6 @@ public interface Scout10Api extends IScoutApi, IScoutSessionApi {
     @Override
     public String sdkCommandElementName() {
       return "sdkCommand";
-    }
-  }
-
-  IScoutAnnotationApi.Handler HANDLER_ANNOTATION = new Handler();
-
-  @Override
-  default IScoutAnnotationApi.Handler Handler() {
-    return HANDLER_ANNOTATION;
-  }
-
-  class Handler implements IScoutAnnotationApi.Handler {
-    @Override
-    public String fqn() {
-      return "org.eclipse.scout.rt.server.jaxws.provider.annotation.Handler";
-    }
-
-    @Override
-    public String valueElementName() {
-      return "value";
     }
   }
 
@@ -436,55 +369,6 @@ public interface Scout10Api extends IScoutApi, IScoutSessionApi {
     @Override
     public String fqn() {
       return "org.eclipse.scout.rt.shared.TunnelToServer";
-    }
-  }
-
-  IScoutAnnotationApi.WebServiceEntryPoint WEB_SERVICE_ENTRY_POINT_ANNOTATION = new WebServiceEntryPoint();
-
-  @Override
-  default IScoutAnnotationApi.WebServiceEntryPoint WebServiceEntryPoint() {
-    return WEB_SERVICE_ENTRY_POINT_ANNOTATION;
-  }
-
-  class WebServiceEntryPoint implements IScoutAnnotationApi.WebServiceEntryPoint {
-    @Override
-    public String fqn() {
-      return "org.eclipse.scout.rt.server.jaxws.provider.annotation.WebServiceEntryPoint";
-    }
-
-    @Override
-    public String endpointInterfaceElementName() {
-      return "endpointInterface";
-    }
-
-    @Override
-    public String entryPointNameElementName() {
-      return "entryPointName";
-    }
-
-    @Override
-    public String serviceNameElementName() {
-      return "serviceName";
-    }
-
-    @Override
-    public String portNameElementName() {
-      return "portName";
-    }
-
-    @Override
-    public String entryPointPackageElementName() {
-      return "entryPointPackage";
-    }
-
-    @Override
-    public String authenticationElementName() {
-      return "authentication";
-    }
-
-    @Override
-    public String handlerChainElementName() {
-      return "handlerChain";
     }
   }
 
@@ -1904,30 +1788,6 @@ public interface Scout10Api extends IScoutApi, IScoutSessionApi {
     }
   }
 
-  IScoutInterfaceApi.IConfigProperty I_CONFIG_PROPERTY = new IConfigProperty();
-
-  @Override
-  default IScoutInterfaceApi.IConfigProperty IConfigProperty() {
-    return I_CONFIG_PROPERTY;
-  }
-
-  class IConfigProperty implements IScoutInterfaceApi.IConfigProperty {
-    @Override
-    public String fqn() {
-      return "org.eclipse.scout.rt.platform.config.IConfigProperty";
-    }
-
-    @Override
-    public String getKeyMethodName() {
-      return "getKey";
-    }
-
-    @Override
-    public String descriptionMethodName() {
-      return "description";
-    }
-  }
-
   IScoutAbstractApi.AbstractAccordion ABSTRACT_ACCORDION = new AbstractAccordion();
 
   @Override
@@ -2848,20 +2708,6 @@ public interface Scout10Api extends IScoutApi, IScoutSessionApi {
     }
   }
 
-  IScoutAbstractApi.AbstractStringConfigProperty ABSTRACT_STRING_CONFIG_PROPERTY = new AbstractStringConfigProperty();
-
-  @Override
-  default IScoutAbstractApi.AbstractStringConfigProperty AbstractStringConfigProperty() {
-    return ABSTRACT_STRING_CONFIG_PROPERTY;
-  }
-
-  class AbstractStringConfigProperty implements IScoutAbstractApi.AbstractStringConfigProperty {
-    @Override
-    public String fqn() {
-      return "org.eclipse.scout.rt.platform.config.AbstractStringConfigProperty";
-    }
-  }
-
   IScoutAbstractApi.AbstractStringField ABSTRACT_STRING_FIELD = new AbstractStringField();
 
   @Override
@@ -3132,35 +2978,6 @@ public interface Scout10Api extends IScoutApi, IScoutSessionApi {
     @Override
     public String setValueMethodName() {
       return "setValue";
-    }
-  }
-
-  IScoutAbstractApi.AbstractWebServiceClient ABSTRACT_WEB_SERVICE_CLIENT = new AbstractWebServiceClient();
-
-  @Override
-  default IScoutAbstractApi.AbstractWebServiceClient AbstractWebServiceClient() {
-    return ABSTRACT_WEB_SERVICE_CLIENT;
-  }
-
-  class AbstractWebServiceClient implements IScoutAbstractApi.AbstractWebServiceClient {
-    @Override
-    public String fqn() {
-      return "org.eclipse.scout.rt.server.jaxws.consumer.AbstractWebServiceClient";
-    }
-
-    @Override
-    public String getConfiguredEndpointUrlPropertyMethodName() {
-      return "getConfiguredEndpointUrlProperty";
-    }
-
-    @Override
-    public String execInstallHandlersMethodName() {
-      return "execInstallHandlers";
-    }
-
-    @Override
-    public String newInvocationContextMethodName() {
-      return "newInvocationContext";
     }
   }
 
@@ -3892,69 +3709,6 @@ public interface Scout10Api extends IScoutApi, IScoutSessionApi {
     }
   }
 
-  IScoutVariousApi.WebService WEB_SERVICE = new WebService();
-
-  @Override
-  default IScoutVariousApi.WebService WebService() {
-    return WEB_SERVICE;
-  }
-
-  class WebService implements IScoutVariousApi.WebService {
-    @Override
-    public String fqn() {
-      return "javax.jws.WebService";
-    }
-
-    @Override
-    public String nameElementName() {
-      return "name";
-    }
-
-    @Override
-    public String targetNamespaceElementName() {
-      return "targetNamespace";
-    }
-  }
-
-  IScoutVariousApi.WebServiceClient WEB_SERVICE_CLIENT = new WebServiceClient();
-
-  @Override
-  default IScoutVariousApi.WebServiceClient WebServiceClient() {
-    return WEB_SERVICE_CLIENT;
-  }
-
-  class WebServiceClient implements IScoutVariousApi.WebServiceClient {
-    @Override
-    public String fqn() {
-      return "javax.xml.ws.WebServiceClient";
-    }
-
-    @Override
-    public String nameElementName() {
-      return "name";
-    }
-
-    @Override
-    public String targetNamespaceElementName() {
-      return "targetNamespace";
-    }
-  }
-
-  @Override
-  default String getJaxBNamespace() {
-    return "http://java.sun.com/xml/ns/jaxb";
-  }
-
-  @Override
-  default String getJaxBVersion() {
-    return "2.1";
-  }
-
-  @Override
-  default String getJaxWsNamespace() {
-    return "http://java.sun.com/xml/ns/jaxws";
-  }
-
   IScoutVariousApi.ACCESS ACCESS = new ACCESS();
 
   @Override
@@ -3995,20 +3749,6 @@ public interface Scout10Api extends IScoutApi, IScoutSessionApi {
     @Override
     public String getMethodName() {
       return "get";
-    }
-  }
-
-  IScoutVariousApi.BasicAuthenticationMethod BASIC_AUTHENTICATION_METHOD = new BasicAuthenticationMethod();
-
-  @Override
-  default IScoutVariousApi.BasicAuthenticationMethod BasicAuthenticationMethod() {
-    return BASIC_AUTHENTICATION_METHOD;
-  }
-
-  class BasicAuthenticationMethod implements IScoutVariousApi.BasicAuthenticationMethod {
-    @Override
-    public String fqn() {
-      return "org.eclipse.scout.rt.server.jaxws.provider.auth.method.BasicAuthenticationMethod";
     }
   }
 
@@ -4092,20 +3832,6 @@ public interface Scout10Api extends IScoutApi, IScoutSessionApi {
     }
   }
 
-  IScoutVariousApi.LogHandler LOG_HANDLER = new LogHandler();
-
-  @Override
-  default IScoutVariousApi.LogHandler LogHandler() {
-    return LOG_HANDLER;
-  }
-
-  class LogHandler implements IScoutVariousApi.LogHandler {
-    @Override
-    public String fqn() {
-      return "org.eclipse.scout.rt.server.jaxws.handler.LogHandler";
-    }
-  }
-
   IScoutVariousApi.LookupCall LOOKUP_CALL = new LookupCall();
 
   @Override
@@ -4137,20 +3863,6 @@ public interface Scout10Api extends IScoutApi, IScoutSessionApi {
     @Override
     public String getDataByTextMethodName() {
       return "getDataByText";
-    }
-  }
-
-  IScoutVariousApi.NullClazz NULL_CLAZZ = new NullClazz();
-
-  @Override
-  default IScoutVariousApi.NullClazz NullClazz() {
-    return NULL_CLAZZ;
-  }
-
-  class NullClazz implements IScoutVariousApi.NullClazz {
-    @Override
-    public String fqn() {
-      return "org.eclipse.scout.rt.server.jaxws.provider.annotation.Clazz$NullClazz";
     }
   }
 
@@ -4286,34 +3998,6 @@ public interface Scout10Api extends IScoutApi, IScoutSessionApi {
     }
   }
 
-  IScoutVariousApi.WsConsumerCorrelationIdHandler WS_CONSUMER_CORRELATION_ID_HANDLER = new WsConsumerCorrelationIdHandler();
-
-  @Override
-  default IScoutVariousApi.WsConsumerCorrelationIdHandler WsConsumerCorrelationIdHandler() {
-    return WS_CONSUMER_CORRELATION_ID_HANDLER;
-  }
-
-  class WsConsumerCorrelationIdHandler implements IScoutVariousApi.WsConsumerCorrelationIdHandler {
-    @Override
-    public String fqn() {
-      return "org.eclipse.scout.rt.server.jaxws.handler.WsConsumerCorrelationIdHandler";
-    }
-  }
-
-  IScoutVariousApi.WsProviderCorrelationIdHandler WS_PROVIDER_CORRELATION_ID_HANDLER = new WsProviderCorrelationIdHandler();
-
-  @Override
-  default IScoutVariousApi.WsProviderCorrelationIdHandler WsProviderCorrelationIdHandler() {
-    return WS_PROVIDER_CORRELATION_ID_HANDLER;
-  }
-
-  class WsProviderCorrelationIdHandler implements IScoutVariousApi.WsProviderCorrelationIdHandler {
-    @Override
-    public String fqn() {
-      return "org.eclipse.scout.rt.server.jaxws.handler.WsProviderCorrelationIdHandler";
-    }
-  }
-
   IScoutVariousApi.Logger LOGGER = new Logger();
 
   @Override
@@ -4410,50 +4094,6 @@ public interface Scout10Api extends IScoutApi, IScoutSessionApi {
     @Override
     public String fqn() {
       return "org.eclipse.scout.rt.ui.html.IUiTextContributor";
-    }
-  }
-
-  IScoutVariousApi.JaxWsConstants JAX_WS_CONSTANTS = new JaxWsConstants();
-
-  @Override
-  default IScoutVariousApi.JaxWsConstants JaxWsConstants() {
-    return JAX_WS_CONSTANTS;
-  }
-
-  class JaxWsConstants implements IScoutVariousApi.JaxWsConstants {
-    @Override
-    public String mavenPluginGroupId() {
-      return "com.helger.maven";
-    }
-
-    @Override
-    public String codeModelFactoryPath() {
-      return "com/unquietcode/tools/jcodemodel/codemodel/1.0.3/codemodel-1.0.3.jar";
-    }
-
-    @Override
-    public String servletFactoryPath() {
-      return "jakarta/servlet/jakarta.servlet-api/4.0.3/jakarta.servlet-api-4.0.3.jar";
-    }
-
-    @Override
-    public String slf4jFactoryPath() {
-      return "org/slf4j/slf4j-api/1.7.25/slf4j-api-1.7.25.jar";
-    }
-
-    @Override
-    public String jwsFactoryPath() {
-      return "jakarta/jws/jakarta.jws-api/1.1.1/jakarta.jws-api-1.1.1.jar";
-    }
-
-    @Override
-    public String annotationApiPath() {
-      return "jakarta/annotation/jakarta.annotation-api/1.3.5/jakarta.annotation-api-1.3.5.jar";
-    }
-
-    @Override
-    public String wsApiPath() {
-      return "jakarta/xml/ws/jakarta.xml.ws-api/2.3.3/jakarta.xml.ws-api-2.3.3.jar";
     }
   }
 

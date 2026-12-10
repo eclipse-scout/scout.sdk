@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2023 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -16,15 +16,11 @@ import org.eclipse.scout.sdk.core.java.builder.expression.IExpressionBuilder;
 public interface IScoutAnnotationApi {
   ApplicationScoped ApplicationScoped();
 
-  Authentication Authentication();
-
   BeanMock BeanMock();
 
   Before Before();
 
   ClassId ClassId();
-
-  Clazz Clazz();
 
   ColumnData ColumnData();
 
@@ -35,8 +31,6 @@ public interface IScoutAnnotationApi {
   Extends Extends();
 
   FormData FormData();
-
-  Handler Handler();
 
   Order Order();
 
@@ -53,8 +47,6 @@ public interface IScoutAnnotationApi {
   Test Test();
 
   TunnelToServer TunnelToServer();
-
-  WebServiceEntryPoint WebServiceEntryPoint();
 
   NlsKey NlsKey();
 
@@ -74,12 +66,6 @@ public interface IScoutAnnotationApi {
   interface ApplicationScoped extends ITypeNameSupplier {
   }
 
-  interface Authentication extends ITypeNameSupplier {
-    String methodElementName();
-
-    String verifierElementName();
-  }
-
   interface BeanMock extends ITypeNameSupplier {
   }
 
@@ -88,12 +74,6 @@ public interface IScoutAnnotationApi {
 
   interface ClassId extends ITypeNameSupplier {
     String valueElementName();
-  }
-
-  interface Clazz extends ITypeNameSupplier {
-    String valueElementName();
-
-    String qualifiedNameElementName();
   }
 
   interface ColumnData extends ITypeNameSupplier {
@@ -126,10 +106,6 @@ public interface IScoutAnnotationApi {
     String sdkCommandElementName();
   }
 
-  interface Handler extends ITypeNameSupplier {
-    String valueElementName();
-  }
-
   interface Order extends ITypeNameSupplier {
     String valueElementName();
   }
@@ -157,22 +133,6 @@ public interface IScoutAnnotationApi {
   }
 
   interface TunnelToServer extends ITypeNameSupplier {
-  }
-
-  interface WebServiceEntryPoint extends ITypeNameSupplier {
-    String endpointInterfaceElementName();
-
-    String entryPointNameElementName();
-
-    String serviceNameElementName();
-
-    String portNameElementName();
-
-    String entryPointPackageElementName();
-
-    String authenticationElementName();
-
-    String handlerChainElementName();
   }
 
   interface IgnoreConvenienceMethodGeneration extends ITypeNameSupplier {

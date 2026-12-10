@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2025 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -87,28 +87,6 @@ public interface IScoutVariousApi {
     String Null();
   }
 
-  WebService WebService();
-
-  interface WebService extends ITypeNameSupplier {
-    String nameElementName();
-
-    String targetNamespaceElementName();
-  }
-
-  WebServiceClient WebServiceClient();
-
-  interface WebServiceClient extends ITypeNameSupplier {
-    String nameElementName();
-
-    String targetNamespaceElementName();
-  }
-
-  String getJaxBNamespace();
-
-  String getJaxBVersion();
-
-  String getJaxWsNamespace();
-
   ACCESS ACCESS();
 
   interface ACCESS extends ITypeNameSupplier {
@@ -121,11 +99,6 @@ public interface IScoutVariousApi {
 
   interface BEANS extends ITypeNameSupplier {
     String getMethodName();
-  }
-
-  BasicAuthenticationMethod BasicAuthenticationMethod();
-
-  interface BasicAuthenticationMethod extends ITypeNameSupplier {
   }
 
   BinaryResource BinaryResource();
@@ -156,11 +129,6 @@ public interface IScoutVariousApi {
   interface ConfigFileCredentialVerifier extends ITypeNameSupplier {
   }
 
-  LogHandler LogHandler();
-
-  interface LogHandler extends ITypeNameSupplier {
-  }
-
   LookupCall LookupCall();
 
   interface LookupCall extends ITypeNameSupplier {
@@ -171,11 +139,6 @@ public interface IScoutVariousApi {
     String getDataByKeyMethodName();
 
     String getDataByTextMethodName();
-  }
-
-  NullClazz NullClazz();
-
-  interface NullClazz extends ITypeNameSupplier {
   }
 
   SearchFilter SearchFilter();
@@ -223,16 +186,6 @@ public interface IScoutVariousApi {
   interface VetoException extends ITypeNameSupplier {
   }
 
-  WsConsumerCorrelationIdHandler WsConsumerCorrelationIdHandler();
-
-  interface WsConsumerCorrelationIdHandler extends ITypeNameSupplier {
-  }
-
-  WsProviderCorrelationIdHandler WsProviderCorrelationIdHandler();
-
-  interface WsProviderCorrelationIdHandler extends ITypeNameSupplier {
-  }
-
   Logger Logger();
 
   interface Logger extends ITypeNameSupplier {
@@ -254,24 +207,6 @@ public interface IScoutVariousApi {
 
   interface ColumnSet extends ITypeNameSupplier {
     String getColumnByClassMethodName();
-  }
-
-  JaxWsConstants JaxWsConstants();
-
-  interface JaxWsConstants {
-    String mavenPluginGroupId();
-
-    String codeModelFactoryPath();
-
-    String servletFactoryPath();
-
-    String slf4jFactoryPath();
-
-    String jwsFactoryPath();
-
-    String annotationApiPath();
-
-    String wsApiPath();
   }
 
   DoValue DoValue();

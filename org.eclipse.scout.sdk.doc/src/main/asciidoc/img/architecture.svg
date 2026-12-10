@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8" standalone="no"?>
 <!--
-  - Copyright (c) 2010, 2023 BSI Business Systems Integration AG
+  - Copyright (c) 2010, 2026 BSI Business Systems Integration AG
   -
   - This program and the accompanying materials are made
   - available under the terms of the Eclipse Public License 2.0
@@ -571,7 +571,7 @@
 							 class="st8">Queries</tspan></text>		</g>
 		<g id="shape513-106" v:mID="513" v:groupContext="shape" transform="translate(671.417,-405.21)">
 			<title>Round Corner Rectangle.513</title>
-			<desc>Model Annotations Scout Project Creation JaxWs ...</desc>
+			<desc>Model Annotations Scout Project Creation ...</desc>
 			<v:userDefs>
 				<v:ud v:nameU="CTypeTopLeftSnip" v:prompt="" v:val="VT0(0):5"/>
 				<v:ud v:nameU="CTypeTopRightSnip" v:prompt="" v:val="VT0(0):5"/>
@@ -603,8 +603,6 @@
 				<tspan
 						x="51.88" dy="2.46em" class="st8">Annotations<v:lf/></tspan>
 				<tspan x="30.11" dy="1.2em" class="st8">Scout Project Creation<v:lf/></tspan>
-				<tspan
-						x="64.03" dy="1.2em" class="st8">JaxWs<v:lf/></tspan>
 				<tspan x="73.32" dy="1.2em" class="st8">...</tspan></text>		</g>
 		<g id="shape515-113" v:mID="515" v:groupContext="shape" v:layerMember="0" transform="translate(978.093,-439.411)">
 			<title>Dynamic connector.515</title>

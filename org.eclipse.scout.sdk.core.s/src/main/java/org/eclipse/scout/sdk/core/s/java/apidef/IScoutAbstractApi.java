@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2024 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -333,11 +333,6 @@ public interface IScoutAbstractApi {
   interface AbstractStringColumn extends ITypeNameSupplier {
   }
 
-  AbstractStringConfigProperty AbstractStringConfigProperty();
-
-  interface AbstractStringConfigProperty extends ITypeNameSupplier {
-  }
-
   AbstractStringField AbstractStringField();
 
   interface AbstractStringField extends ITypeNameSupplier {
@@ -431,16 +426,6 @@ public interface IScoutAbstractApi {
     String getValueMethodName();
 
     String setValueMethodName();
-  }
-
-  AbstractWebServiceClient AbstractWebServiceClient();
-
-  interface AbstractWebServiceClient extends ITypeNameSupplier {
-    String getConfiguredEndpointUrlPropertyMethodName();
-
-    String execInstallHandlersMethodName();
-
-    String newInvocationContextMethodName();
   }
 
   AbstractWizard AbstractWizard();

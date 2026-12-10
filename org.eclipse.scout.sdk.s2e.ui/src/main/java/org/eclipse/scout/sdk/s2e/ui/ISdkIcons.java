@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2023 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -51,10 +51,6 @@ public interface ISdkIcons {
   String TableFieldAdd = "tablefield_add.gif";
   String TreeFieldAdd = "treefield_add.gif";
   String Separator = "type_separator.gif";
-  String Wsdl = "wsdl.gif";
-  String WebServiceAdd = "webservice_add.gif";
-  String WsProviderOverview = "ws_provider_overview.png";
-  String WsConsumerOverview = "ws_consumer_overview.png";
   String Nls = "nls.gif";
   String TextAdd = "text_add.png";
   String TextRemove = "text_remove.png";

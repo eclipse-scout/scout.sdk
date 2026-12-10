@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2023 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -9,11 +9,9 @@
  */
 package org.eclipse.scout.sdk.s2e.util;
 
-import static java.util.Collections.emptyMap;
 import static java.util.Comparator.comparingInt;
 import static java.util.stream.Collectors.toSet;
 
-import java.io.IOException;
 import java.net.URI;
 import java.nio.file.Path;
 import java.util.Arrays;
@@ -23,18 +21,13 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
-import java.util.Set;
 import java.util.function.Predicate;
 import java.util.stream.Stream;
 
-import javax.xml.parsers.ParserConfigurationException;
-
 import org.eclipse.core.resources.IFile;
-import org.eclipse.core.resources.IProject;
 import org.eclipse.core.resources.IResource;
 import org.eclipse.core.resources.IWorkspace;
 import org.eclipse.core.resources.ResourcesPlugin;
-import org.eclipse.core.runtime.CoreException;
 import org.eclipse.core.runtime.IProgressMonitor;
 import org.eclipse.core.runtime.IStatus;
 import org.eclipse.core.runtime.MultiStatus;
@@ -44,26 +37,19 @@ import org.eclipse.jdt.core.IPackageFragmentRoot;
 import org.eclipse.jdt.core.IType;
 import org.eclipse.jdt.core.ITypeHierarchy;
 import org.eclipse.jdt.core.JavaModelException;
-import org.eclipse.m2e.core.internal.MavenPluginActivator;
-import org.eclipse.m2e.core.internal.project.ProjectConfigurationManager;
-import org.eclipse.m2e.core.project.MavenUpdateRequest;
 import org.eclipse.scout.sdk.core.builder.IBuilderContext;
 import org.eclipse.scout.sdk.core.java.apidef.ITypeNameSupplier;
 import org.eclipse.scout.sdk.core.java.model.api.internal.JavaEnvironmentImplementor;
 import org.eclipse.scout.sdk.core.s.IScoutSourceFolders;
 import org.eclipse.scout.sdk.core.s.java.apidef.IScoutSessionApi;
 import org.eclipse.scout.sdk.core.s.util.ScoutTier;
-import org.eclipse.scout.sdk.core.s.util.maven.IMavenConstants;
 import org.eclipse.scout.sdk.core.util.PropertySupport;
 import org.eclipse.scout.sdk.core.util.SdkException;
 import org.eclipse.scout.sdk.core.util.Strings;
-import org.eclipse.scout.sdk.core.util.Xml;
 import org.eclipse.scout.sdk.s2e.S2ESdkActivator;
 import org.eclipse.scout.sdk.s2e.environment.AbstractJob;
 import org.eclipse.scout.sdk.s2e.environment.model.ClasspathWithJdt;
 import org.eclipse.scout.sdk.s2e.util.JdtUtils.PublicPrimaryTypeFilter;
-import org.w3c.dom.Document;
-import org.xml.sax.SAXException;
 
 /**
  * <h3>{@link S2eUtils}</h3>
@@ -380,79 +366,5 @@ public final class S2eUtils {
       return null;
     }
     return superHierarchy.getType();
-  }
-
-  /**
-   * Gets the content of the pom.xml file of the given {@link IProject} as {@link Document}.
-   *
-   * @param p
-   *          The {@link IProject} for which the pom should be returned.
-   * @return The {@link Document} holding the pom.xml contents.
-   */
-  public static Document getPomDocument(IProject p) {
-    var pom = p.getFile(IMavenConstants.POM);
-    return readXmlDocument(pom);
-  }
-
-  /**
-   * Reads the given {@link IFile} into an XML {@link Document}.
-   *
-   * @param file
-   *          The {@link IFile} that should be loaded. Must be an XML file!
-   * @return a {@link Document} holding the contents of the {@link IFile} or {@code null} if the given {@link IFile}
-   *         does not exist.
-   */
-  public static Document readXmlDocument(IFile file) {
-    if (!file.exists()) {
-      return null;
-    }
-
-    try {
-      var docBuilder = Xml.createDocumentBuilder();
-      //noinspection NestedTryStatement
-      try (var in = file.getContents()) {
-        return docBuilder.parse(in);
-      }
-    }
-    catch (IOException | ParserConfigurationException | CoreException | SAXException e) {
-      throw new SdkException(e);
-    }
-  }
-
-  /**
-   * Execute a Maven update on the given {@link IProject}s.
-   *
-   * @param projects
-   *          The projects for which a Maven update should be performed.
-   * @param updateSnapshots
-   *          Specifies if an update of snapshot dependencies should be enforced.
-   * @param updateConfig
-   *          Specifies if the Eclipse project configuration should be updated based on the pom.xml
-   * @param cleanProject
-   *          Specifies if the project should be cleaned.
-   * @param refreshFromDisk
-   *          Specifies if the project should be refreshed from disk.
-   * @param monitor
-   *          The {@link IProgressMonitor} for the update operation.
-   * @return A {@link Map} containing the project name as key and an {@link IStatus} describing the update result for
-   *         the corresponding project.
-   */
-  public static Map<String, IStatus> mavenUpdate(Set<IProject> projects, boolean updateSnapshots, boolean updateConfig, boolean cleanProject, boolean refreshFromDisk, IProgressMonitor monitor) {
-    if (projects == null || projects.isEmpty()) {
-      return emptyMap();
-    }
-    var mavenPlugin = MavenPluginActivator.getDefault();
-    if (mavenPlugin == null) {
-      return emptyMap();
-    }
-    var configurationManager = (ProjectConfigurationManager) mavenPlugin.getProjectConfigurationManager();
-    if (configurationManager == null) {
-      return emptyMap();
-    }
-    var request = new MavenUpdateRequest(projects, false, updateSnapshots);
-    if (monitor != null && monitor.isCanceled()) {
-      return emptyMap();
-    }
-    return configurationManager.updateProjectConfiguration(request, updateConfig, cleanProject, refreshFromDisk, monitor);
   }
 }

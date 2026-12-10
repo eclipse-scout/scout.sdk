@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2023 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -36,13 +36,6 @@ public interface ISdkConstants {
   String SUFFIX_PERMISSION = "Permission";
   String SUFFIX_CODE_TYPE = "CodeType";
   String SUFFIX_TEST = "Test";
-  String SUFFIX_WS_CLIENT = "WebServiceClient";
-  String SUFFIX_WS_PROVIDER = "WebService";
-  String SUFFIX_WS_URL_PROPERTY = "WebServiceUrlProperty";
-  String SUFFIX_WS_PORT_TYPE = "PortType";
-  String SUFFIX_WS_SERVICE = SUFFIX_SERVICE;
-  String SUFFIX_WS_ENTRY_POINT = "WebServiceEntryPoint";
-  String SUFFIX_WS_ENTRY_POINT_DEFINITION = SUFFIX_WS_ENTRY_POINT + "Definition";
   String SUFFIX_TEXT_PROVIDER_SERVICE = "TextProviderService";
   String SUFFIX_PERMISSION_TEXT_PROVIDER_SERVICE = "PermissionDescriptionTextProviderService";
   String SUFFIX_ROW_DATA = "RowData";

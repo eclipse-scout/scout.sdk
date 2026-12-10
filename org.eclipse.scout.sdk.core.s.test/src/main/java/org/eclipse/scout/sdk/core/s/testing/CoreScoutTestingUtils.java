@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2025 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -17,9 +17,6 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 
-import javax.xml.parsers.ParserConfigurationException;
-import javax.xml.transform.TransformerException;
-
 import org.eclipse.scout.sdk.core.java.apidef.ApiVersion;
 import org.eclipse.scout.sdk.core.java.ecj.JavaEnvironmentWithEcjBuilder;
 import org.eclipse.scout.sdk.core.java.model.api.IJavaEnvironment;
@@ -29,16 +26,11 @@ import org.eclipse.scout.sdk.core.s.environment.IEnvironment;
 import org.eclipse.scout.sdk.core.s.environment.IProgress;
 import org.eclipse.scout.sdk.core.s.java.apidef.IScoutApi;
 import org.eclipse.scout.sdk.core.s.java.apidef.ScoutApi;
-import org.eclipse.scout.sdk.core.s.jaxws.JaxWsModuleNewHelper;
 import org.eclipse.scout.sdk.core.s.project.ScoutProjectNewHelper;
 import org.eclipse.scout.sdk.core.s.testing.maven.MavenCliRunner;
-import org.eclipse.scout.sdk.core.s.util.maven.IMavenConstants;
 import org.eclipse.scout.sdk.core.s.util.maven.MavenBuild;
 import org.eclipse.scout.sdk.core.s.util.maven.MavenRunner;
-import org.eclipse.scout.sdk.core.util.SdkException;
 import org.eclipse.scout.sdk.core.util.Strings;
-import org.eclipse.scout.sdk.core.util.Xml;
-import org.xml.sax.SAXException;
 
 /**
  * helpers used for scout core unit tests
@@ -135,57 +127,6 @@ public final class CoreScoutTestingUtils {
         .call(ScoutApi::version)
         .map(ApiVersion::asString)
         .orElseThrow(() -> newFail("Unable to determine Scout RT version."));
-  }
-
-  /**
-   * Creates a new JAX WS module into the specified Scout project using the jax-ws-module archetype.
-   *
-   * @param serverModuleDir
-   *          The absolute {@link Path} that points to the scout-server Maven module that should refer the new jax-ws
-   *          module.
-   * @param artifactId
-   *          The jax-ws-module artifact id.
-   * @param env
-   *          The {@link IEnvironment} to use. It is required to compute the Scout version of the target server module.
-   *          Must not be {@code null}.
-   * @return The created module root {@link Path}.
-   * @throws IOException
-   *           if there is an error creating the new module.
-   */
-  public static Path createJaxWsModule(Path serverModuleDir, String artifactId, IEnvironment env) throws IOException {
-    ensureMavenRunnerCreated();
-    addMetroDependency(serverModuleDir.resolve(IMavenConstants.POM));
-
-    // The testing runner does not make use of the environment and the progress: pass empty mocks
-    return JaxWsModuleNewHelper.createModule(serverModuleDir.resolve(IMavenConstants.POM), artifactId, env, mock(IProgress.class));
-  }
-
-  static void addMetroDependency(Path pomFile) throws IOException {
-    try {
-      var createDocumentBuilder = Xml.createDocumentBuilder();
-      var pom = createDocumentBuilder.parse(pomFile.toFile());
-      var dependenciesElement = Xml.firstChildElement(pom.getDocumentElement(), IMavenConstants.DEPENDENCIES)
-          .orElseThrow(() -> newFail("Pom '{}' does not contain a '{}' element.", pomFile, IMavenConstants.DEPENDENCIES));
-
-      // add jaxws Metro as test-dependency because the default implementor specific is Metro, and it must be present so that the test platform can be started
-      var metroDependencyElement = pom.createElement(IMavenConstants.DEPENDENCY);
-      var metroGroupIdElement = pom.createElement(IMavenConstants.GROUP_ID);
-      metroGroupIdElement.setTextContent("com.sun.xml.ws");
-      var metroArtifactIdElement = pom.createElement(IMavenConstants.ARTIFACT_ID);
-      metroArtifactIdElement.setTextContent("jaxws-rt");
-      var metroScopeElement = pom.createElement(IMavenConstants.SCOPE);
-      metroScopeElement.setTextContent("test");
-      metroDependencyElement.appendChild(metroGroupIdElement);
-      metroDependencyElement.appendChild(metroArtifactIdElement);
-      metroDependencyElement.appendChild(metroScopeElement);
-      dependenciesElement.appendChild(metroDependencyElement);
-
-      // write
-      Xml.writeDocument(pom, true, pomFile);
-    }
-    catch (ParserConfigurationException | SAXException | TransformerException e) {
-      throw new SdkException("Unable to register Metro test dependency in '{}'.", pomFile, e);
-    }
   }
 
   private enum DtoType {

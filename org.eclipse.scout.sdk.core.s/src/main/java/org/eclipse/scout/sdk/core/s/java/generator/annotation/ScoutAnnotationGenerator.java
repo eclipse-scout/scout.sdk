@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2023 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -82,35 +82,6 @@ public class ScoutAnnotationGenerator<TYPE extends ScoutAnnotationGenerator<TYPE
 
   public static IAnnotationGenerator<?> createDoConvenienceMethodsGenerated() {
     return createGenerated(DO_CONVENIENCE_METHODS_GENERATED_COMMENT, null);
-  }
-
-  public static IAnnotationGenerator<?> createAuthentication() {
-    return create()
-        .withAnnotationNameFrom(IScoutApi.class, IScoutApi::Authentication)
-        .withElementFrom(IScoutApi.class, api -> api.Authentication().methodElementName(), b -> createClazz(IScoutApi.class, IScoutApi::BasicAuthenticationMethod).generate(b))
-        .withElementFrom(IScoutApi.class, api -> api.Authentication().verifierElementName(), b -> createClazz(IScoutApi.class, IScoutApi::BasicAuthenticationMethod).generate(b));
-  }
-
-  public static <API extends IApiSpecification> IAnnotationGenerator<?> createClazz(Class<API> apiClass, Function<API, ITypeNameSupplier> referenceProvider) {
-    return create()
-        .withAnnotationNameFrom(IScoutApi.class, IScoutApi::Clazz)
-        .withElementFrom(IScoutApi.class, api -> api.Clazz().valueElementName(), b -> b.classLiteralFrom(apiClass, referenceProvider));
-  }
-
-  public static IAnnotationGenerator<?> createClazz(CharSequence clazzFqn) {
-    var fqn = ITypeNameSupplier.of(clazzFqn);
-    return createClazz(null, api -> fqn);
-  }
-
-  public static IAnnotationGenerator<?> createHandler(CharSequence handlerFqn) {
-    var fqn = ITypeNameSupplier.of(handlerFqn);
-    return createHandler(null, api -> fqn);
-  }
-
-  public static <API extends IApiSpecification> IAnnotationGenerator<?> createHandler(Class<API> apiClass, Function<API, ITypeNameSupplier> referenceProvider) {
-    return create()
-        .withAnnotationNameFrom(IScoutApi.class, IScoutApi::Handler)
-        .withElementFrom(IScoutApi.class, api -> api.Handler().valueElementName(), b -> createClazz(apiClass, referenceProvider).generate(b));
   }
 
   public static IAnnotationGenerator<?> createTunnelToServer() {
