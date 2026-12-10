@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2023 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -54,14 +54,15 @@ import java.nio.charset.IllegalCharsetNameException;
 import java.nio.charset.StandardCharsets;
 import java.nio.charset.UnsupportedCharsetException;
 import java.nio.file.Files;
+import java.nio.file.Path;
 import java.nio.file.Paths;
-import java.nio.file.StandardOpenOption;
 import java.util.Collection;
 import java.util.stream.IntStream;
 
 import javax.swing.text.Segment;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 /**
  * <h3>{@link StringsTest}</h3>
@@ -72,6 +73,7 @@ public class StringsTest {
 
   @Test
   public void testIsEmpty() {
+    //noinspection ConstantValue
     assertTrue(isEmpty(null));
     assertTrue(isEmpty(""));
     assertFalse(isEmpty(" "));
@@ -105,22 +107,14 @@ public class StringsTest {
   }
 
   @Test
-  public void testFromFile() throws IOException {
+  public void testFromFile(@TempDir Path tempDir) throws IOException {
     assertThrows(IOException.class, () -> fromFile(Paths.get("not.existing.file"), StandardCharsets.UTF_8));
     assertThrows(IllegalArgumentException.class, () -> fromFile(Paths.get("not.existing.file"), null));
     assertThrows(IllegalArgumentException.class, () -> fromFile(null, StandardCharsets.UTF_8));
 
     var testFileContent = "testcontent\nnewline\n👌👌";
-    var testFile = Files.createTempFile("scoutSdkTestFile", ".txt");
-    try {
-      // write test content
-      Files.writeString(testFile, testFileContent, StandardOpenOption.WRITE, StandardOpenOption.TRUNCATE_EXISTING, StandardOpenOption.CREATE);
-
-      assertEquals(testFileContent, fromFile(testFile, StandardCharsets.UTF_8).toString());
-    }
-    finally {
-      Files.delete(testFile);
-    }
+    var testFile = Files.writeString(tempDir.resolve("scoutSdkTestFile.txt"), testFileContent);
+    assertEquals(testFileContent, fromFile(testFile, StandardCharsets.UTF_8).toString());
   }
 
   @Test

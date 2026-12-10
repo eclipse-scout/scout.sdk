@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2023 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -16,9 +16,11 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import java.io.IOException;
 import java.nio.file.Files;
+import java.nio.file.Path;
 import java.nio.file.Paths;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 /**
  * <h3>{@link EnsureTest}</h3>
@@ -70,28 +72,16 @@ public class EnsureTest {
   }
 
   @Test
-  public void testIsFile() throws IOException {
-    var tempFile = Files.createTempFile("a", "b");
-    try {
-      Ensure.isFile(tempFile);
-    }
-    finally {
-      Files.delete(tempFile);
-    }
+  public void testIsFile(@TempDir Path tempDir) throws IOException {
+    Ensure.isFile(Files.createFile(tempDir.resolve("ab")));
 
     assertEquals("a22b", assertThrows(IllegalArgumentException.class, () -> Ensure.isFile(Paths.get("a-not-existing-file"), "a{}b", 22)).getMessage());
     assertEquals("a22b", assertThrows(IllegalArgumentException.class, () -> Ensure.isFile(null, "a{}b", 22)).getMessage());
   }
 
   @Test
-  public void testIsDirectory() throws IOException {
-    var tempFile = Files.createTempFile("a", "b");
-    try {
-      Ensure.isDirectory(tempFile.getParent());
-    }
-    finally {
-      Files.delete(tempFile);
-    }
+  public void testIsDirectory(@TempDir Path tempDir) {
+    Ensure.isDirectory(tempDir);
 
     assertEquals("a22b", assertThrows(IllegalArgumentException.class, () -> Ensure.isDirectory(Paths.get("a-not-existing-file"), "a{}b", 22)).getMessage());
     assertEquals("a22b", assertThrows(IllegalArgumentException.class, () -> Ensure.isDirectory(null, "a{}b", 22)).getMessage());

@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2023 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -14,6 +14,7 @@ import static org.eclipse.scout.sdk.core.s.nls.Translations.registerUiTextContri
 import static org.eclipse.scout.sdk.core.s.nls.Translations.removeStoreSupplier;
 import static org.eclipse.scout.sdk.core.s.nls.Translations.removeUiTextContributor;
 import static org.eclipse.scout.sdk.core.s.nls.properties.AbstractTranslationPropertiesFile.parseLanguageFromFileName;
+import static org.eclipse.scout.sdk.core.testing.ExtensionContextUtils.registerCloseAction;
 import static org.eclipse.scout.sdk.core.util.Ensure.newFail;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.spy;
@@ -53,7 +54,6 @@ import org.eclipse.scout.sdk.core.s.nls.properties.ReadOnlyTranslationFile;
 import org.eclipse.scout.sdk.core.s.testing.context.TestingEnvironment;
 import org.eclipse.scout.sdk.core.util.CoreUtils;
 import org.eclipse.scout.sdk.core.util.SdkException;
-import org.junit.jupiter.api.extension.AfterEachCallback;
 import org.junit.jupiter.api.extension.BeforeEachCallback;
 import org.junit.jupiter.api.extension.ExtensionContext;
 
@@ -61,7 +61,7 @@ import org.junit.jupiter.api.extension.ExtensionContext;
  * This extension is in the test source folder because it is no general extension which may be used by other clients as
  * well (because it is not parameterizable). It is only designed for the tests in this package and subpackages.
  */
-public class TranslationStoreSupplierExtension implements BeforeEachCallback, AfterEachCallback {
+public class TranslationStoreSupplierExtension implements BeforeEachCallback {
 
   public static final String PROPERTIES_FILE_NAME_PREFIX = "Prefix";
   public static final String TEST_DEPENDENCY_NAME = "@bsi-sdk/testdependency";
@@ -81,26 +81,16 @@ public class TranslationStoreSupplierExtension implements BeforeEachCallback, Af
   public static final String KEY_1_VAL_EN = "1_en";
   public static final String KEY_3_VAL_EN = "3_en";
 
-  private TestingTranslationStoreSupplier m_supplier;
-
   @Override
   public void beforeEach(ExtensionContext context) throws IOException {
-    m_supplier = new TestingTranslationStoreSupplier();
-    registerStoreSupplier(m_supplier);
+    var supplier = new TestingTranslationStoreSupplier();
+    registerCloseAction(context, TestingTranslationStoreSupplier.class, () -> {
+      removeUiTextContributor(TEST_DEPENDENCY_NAME);
+      removeStoreSupplier(supplier);
+      supplier.close();
+    });
+    registerStoreSupplier(supplier);
     registerUiTextContributor(TEST_DEPENDENCY_NAME, TEST_UI_CONTRIBUTOR_FQN);
-  }
-
-  @Override
-  public void afterEach(ExtensionContext context) {
-    removeUiTextContributor(TEST_DEPENDENCY_NAME);
-    removeStoreSupplier(m_supplier);
-    try {
-      CoreUtils.deleteDirectory(m_supplier.m_dir);
-    }
-    catch (IOException e) {
-      SdkLog.warning("Unable to delete temp directory '{}'.", m_supplier.m_dir, e);
-    }
-    m_supplier = null;
   }
 
   public static TranslationManager testingManager(IEnvironment env) {
@@ -186,7 +176,7 @@ public class TranslationStoreSupplierExtension implements BeforeEachCallback, Af
     return props;
   }
 
-  public static class TestingTranslationStoreSupplier implements ITranslationStoreSupplier {
+  public static class TestingTranslationStoreSupplier implements ITranslationStoreSupplier, AutoCloseable {
 
     private final Path m_dir;
 
@@ -209,6 +199,16 @@ public class TranslationStoreSupplierExtension implements BeforeEachCallback, Af
     @Override
     public Optional<ITranslationStore> createStoreForService(IType textService, IProgress progress) {
       return Optional.of(createTestingStore(textService, false, m_dir));
+    }
+
+    @Override
+    public void close() {
+      try {
+        CoreUtils.deleteDirectory(m_dir);
+      }
+      catch (IOException e) {
+        SdkLog.warning("Unable to delete temp directory '{}'.", m_dir, e);
+      }
     }
   }
 }

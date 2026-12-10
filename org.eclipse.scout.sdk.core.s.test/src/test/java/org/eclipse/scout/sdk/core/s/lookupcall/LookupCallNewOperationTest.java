@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2023 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -17,7 +17,7 @@ import org.eclipse.scout.sdk.core.java.testing.context.ExtendWithJavaEnvironment
 import org.eclipse.scout.sdk.core.s.ISdkConstants;
 import org.eclipse.scout.sdk.core.s.java.apidef.IScoutApi;
 import org.eclipse.scout.sdk.core.s.java.apidef.IScoutSessionApi;
-import org.eclipse.scout.sdk.core.s.testing.AbstractBooleanPermutationArgumentsProvider;
+import org.eclipse.scout.sdk.core.s.testing.BooleanPermutationArgumentsProvider;
 import org.eclipse.scout.sdk.core.s.testing.ScoutFixtureHelper.ScoutServerJavaEnvironmentFactory;
 import org.eclipse.scout.sdk.core.s.testing.ScoutFixtureHelper.ScoutSharedJavaEnvironmentFactory;
 import org.eclipse.scout.sdk.core.s.testing.context.ExtendWithTestingEnvironment;
@@ -34,7 +34,7 @@ import org.junit.jupiter.params.provider.ArgumentsSource;
 public class LookupCallNewOperationTest {
 
   @DisplayName("Test LookupCall Creation")
-  @ArgumentsSource(LookupCallTestArgumentsProvider.class)
+  @ArgumentsSource(BooleanPermutationArgumentsProvider.class)
   @ParameterizedTest(name = "withLookupService={0}, withServer={1}, withTest={2}")
   @ExtendWithTestingEnvironment(
       primary = @ExtendWithJavaEnvironmentFactory(ScoutServerJavaEnvironmentFactory.class),
@@ -68,12 +68,6 @@ public class LookupCallNewOperationTest {
     if (serverSourceFolder && lookupServiceSuperTypeFqn) {
       assertNotNull(op.getCreatedLookupServiceIfc());
       assertNotNull(op.getCreatedLookupServiceImpl());
-    }
-  }
-
-  private static class LookupCallTestArgumentsProvider extends AbstractBooleanPermutationArgumentsProvider {
-    protected LookupCallTestArgumentsProvider() {
-      super(3);
     }
   }
 }

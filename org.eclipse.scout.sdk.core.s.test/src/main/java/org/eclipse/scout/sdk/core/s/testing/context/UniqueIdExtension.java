@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2023 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -9,11 +9,13 @@
  */
 package org.eclipse.scout.sdk.core.s.testing.context;
 
+import static org.eclipse.scout.sdk.core.testing.ExtensionContextUtils.ensureStoreClosesAutoCloseables;
+import static org.eclipse.scout.sdk.core.testing.ExtensionContextUtils.registerCloseAction;
+
 import java.util.function.Function;
 
 import org.eclipse.scout.sdk.core.java.JavaTypes;
 import org.eclipse.scout.sdk.core.s.uniqueid.UniqueIds;
-import org.junit.jupiter.api.extension.AfterAllCallback;
 import org.junit.jupiter.api.extension.BeforeAllCallback;
 import org.junit.jupiter.api.extension.ExtensionContext;
 
@@ -26,7 +28,7 @@ import org.junit.jupiter.api.extension.ExtensionContext;
  * @since 7.1.0
  * @see UniqueIds
  */
-public class UniqueIdExtension implements BeforeAllCallback, AfterAllCallback {
+public class UniqueIdExtension implements BeforeAllCallback {
 
   public static final String UNIQUE_ID_PROVIDER = "uniqueIdProvider";
   public static final long UNIQUE_ID = 12345L;
@@ -38,12 +40,11 @@ public class UniqueIdExtension implements BeforeAllCallback, AfterAllCallback {
   };
 
   @Override
-  public void afterAll(ExtensionContext context) {
-    UniqueIds.removeIdProvider(TESTING_ID_PROVIDER);
-  }
-
-  @Override
   public void beforeAll(ExtensionContext context) {
-    UniqueIds.registerIdProvider(TESTING_ID_PROVIDER);
+    ensureStoreClosesAutoCloseables(context);
+    if (UniqueIds.registerIdProvider(TESTING_ID_PROVIDER)) {
+      // only the context that registered the provider removes it again
+      registerCloseAction(context, UNIQUE_ID_PROVIDER, () -> UniqueIds.removeIdProvider(TESTING_ID_PROVIDER));
+    }
   }
 }

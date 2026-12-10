@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2023 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -13,10 +13,12 @@ import static org.eclipse.scout.sdk.core.testing.CoreTestingUtils.normalizeWhite
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
 import java.io.StringReader;
 import java.nio.file.Files;
+import java.nio.file.Path;
 
 import javax.xml.parsers.ParserConfigurationException;
 import javax.xml.transform.TransformerConfigurationException;
@@ -24,6 +26,7 @@ import javax.xml.transform.TransformerException;
 import javax.xml.xpath.XPathExpressionException;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 import org.xml.sax.InputSource;
 import org.xml.sax.SAXException;
 
@@ -78,16 +81,12 @@ public class XmlTest {
   }
 
   @Test
-  public void testWriteDocument() throws TransformerException, IOException {
-    var xml = Files.createTempFile("XmlTest", ".xml");
-    try {
-      var document = Xml.get("<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"no\"?><root></root>");
-      assertNotNull(document);
-      Xml.writeDocument(document, true, xml);
-    }
-    finally {
-      Files.deleteIfExists(xml);
-    }
+  public void testWriteDocument(@TempDir Path tempDir) throws TransformerException, IOException {
+    var xml = tempDir.resolve("XmlTest.xml");
+    var document = Xml.get("<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"no\"?><root></root>");
+    assertNotNull(document);
+    Xml.writeDocument(document, true, xml);
+    assertTrue(Files.isRegularFile(xml));
   }
 
   @Test
@@ -97,18 +96,12 @@ public class XmlTest {
   }
 
   @Test
-  public void testGet() throws IOException {
-    var xml = Files.createTempFile("XmlTest", ".xml");
-    try {
-      Files.writeString(xml, "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"no\"?><root></root>");
-      var document = Xml.get(xml);
-      assertNotNull(document);
-      document = Xml.get(xml.toUri().toURL());
-      assertNotNull(document);
-    }
-    finally {
-      Files.deleteIfExists(xml);
-    }
+  public void testGet(@TempDir Path tempDir) throws IOException {
+    var xml = Files.writeString(tempDir.resolve("XmlTest.xml"), "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"no\"?><root></root>");
+    var document = Xml.get(xml);
+    assertNotNull(document);
+    document = Xml.get(xml.toUri().toURL());
+    assertNotNull(document);
   }
 
   @Test

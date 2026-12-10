@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2025 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -11,7 +11,6 @@ package org.eclipse.scout.sdk.s2i.environment
 
 import com.intellij.testFramework.fixtures.BasePlatformTestCase
 import org.eclipse.scout.sdk.core.util.FinalValue
-import org.junit.Assert
 import org.junit.jupiter.api.Assertions
 import java.util.concurrent.CancellationException
 import java.util.concurrent.CountDownLatch
@@ -29,12 +28,7 @@ class OperationTaskTest : BasePlatformTestCase() {
         assertTrue(f.isDone)
         assertTrue(f.isCompletedExceptionally)
 
-        try {
-            f.awaitDoneThrowingOnErrorOrCancel()
-            Assert.fail()
-        } catch (e: NullPointerException) {
-            assertSame(ex, e)
-        }
+        assertSame(ex, Assertions.assertThrows(NullPointerException::class.java) { f.awaitDoneThrowingOnErrorOrCancel() })
     }
 
     fun testOperationCanceled() {
@@ -63,12 +57,7 @@ class OperationTaskTest : BasePlatformTestCase() {
         assertTrue(f.isCancelled)
         assertTrue(f.isDone)
 
-        try {
-            f.awaitDoneThrowingOnErrorOrCancel()
-            Assert.fail()
-        } catch (e: CancellationException) {
-            assertNotNull(e)
-        }
+        Assertions.assertThrows(CancellationException::class.java) { f.awaitDoneThrowingOnErrorOrCancel() }
     }
 
     fun testOperationCanceledAfterFinish() {

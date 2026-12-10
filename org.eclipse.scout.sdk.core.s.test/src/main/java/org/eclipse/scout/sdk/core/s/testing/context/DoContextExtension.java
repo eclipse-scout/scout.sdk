@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2023 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -9,9 +9,9 @@
  */
 package org.eclipse.scout.sdk.core.s.testing.context;
 
-import static org.eclipse.scout.sdk.core.java.testing.context.AbstractContextExtension.findAnnotationContext;
+import static org.eclipse.scout.sdk.core.testing.ExtensionContextUtils.ensureStoreClosesAutoCloseables;
+import static org.eclipse.scout.sdk.core.testing.ExtensionContextUtils.findAnnotationContext;
 
-import java.util.Optional;
 import java.util.stream.Stream;
 
 import org.eclipse.scout.sdk.core.java.model.api.Flags;
@@ -21,8 +21,6 @@ import org.eclipse.scout.sdk.core.java.testing.context.ExtendWithJavaEnvironment
 import org.eclipse.scout.sdk.core.java.testing.context.JavaEnvironmentExtension;
 import org.eclipse.scout.sdk.core.s.dataobject.DoContextResolvers;
 import org.eclipse.scout.sdk.core.s.dataobject.DoContextResolvers.IDoContextResolver;
-import org.junit.jupiter.api.extension.AfterAllCallback;
-import org.junit.jupiter.api.extension.AfterEachCallback;
 import org.junit.jupiter.api.extension.BeforeAllCallback;
 import org.junit.jupiter.api.extension.BeforeEachCallback;
 import org.junit.jupiter.api.extension.ExtensionContext;
@@ -30,7 +28,11 @@ import org.junit.jupiter.api.extension.ExtensionContext.Namespace;
 import org.junit.jupiter.api.extension.ExtensionContext.Store;
 import org.junit.platform.commons.PreconditionViolationException;
 
-public class DoContextExtension implements BeforeAllCallback, BeforeEachCallback, AfterEachCallback, AfterAllCallback {
+/**
+ * Activates a testing {@link IDoContextResolver} as configured using {@link ExtendWithDoContext}. The previous resolver
+ * is restored as soon as the {@link ExtensionContext} of the annotated element is closed.
+ */
+public class DoContextExtension implements BeforeAllCallback, BeforeEachCallback {
 
   @Override
   public void beforeAll(ExtensionContext context) {
@@ -39,10 +41,11 @@ public class DoContextExtension implements BeforeAllCallback, BeforeEachCallback
 
   @Override
   public void beforeEach(ExtensionContext context) {
+    ensureStoreClosesAutoCloseables(context);
     var entry = findAnnotationContext(context, ExtendWithDoContext.class).orElseThrow(() -> new PreconditionViolationException("Annotation '" + ExtendWithDoContext.class.getSimpleName() + "' is required."));
     var annotation = entry.getKey();
     var annotationContext = entry.getValue();
-    getStore(annotationContext).getOrComputeIfAbsent(contextKey(), k -> activateDoContextResolver(annotation, annotationContext, context));
+    getStore(annotationContext).computeIfAbsent(contextKey(), k -> activateDoContextResolver(annotation, context));
   }
 
   protected Store getStore(ExtensionContext context) {
@@ -53,37 +56,18 @@ public class DoContextExtension implements BeforeAllCallback, BeforeEachCallback
     return "dataObjectContextResolver";
   }
 
-  protected static String oldResolverKey() {
-    return "previousDataObjectContextResolver";
-  }
-
-  protected IDoContextResolver activateDoContextResolver(ExtendWithDoContext annotation, ExtensionContext contextOfExtendWithDo, ExtensionContext rootContext) {
-    var javaEnvironment = Optional.ofNullable(new TestingEnvironmentExtension().getOrCreateContextFor(rootContext))
+  /**
+   * Activates a testing {@link IDoContextResolver}.
+   *
+   * @return An {@link AutoCloseable} that restores the previous {@link IDoContextResolver}.
+   */
+  protected static AutoCloseable activateDoContextResolver(ExtendWithDoContext annotation, ExtensionContext context) {
+    var javaEnvironment = new TestingEnvironmentExtension().getOrCreateContextFor(context)
         .map(te -> te.primarySourceFolder().javaEnvironment())
-        .or(() -> Optional.ofNullable(new JavaEnvironmentExtension().getOrCreateContextFor(rootContext)))
+        .or(() -> new JavaEnvironmentExtension().getOrCreateContextFor(context))
         .orElseThrow(() -> new PreconditionViolationException("A DoContext requires an '" + ExtendWithJavaEnvironmentFactory.class.getName() + "' or '" + ExtendWithTestingEnvironment.class.getName() + "' to be present."));
-
-    var resolver = new TestingDoContextResolver(annotation, javaEnvironment);
-    var previous = DoContextResolvers.set(resolver);
-    if (previous != null) {
-      getStore(contextOfExtendWithDo).put(oldResolverKey(), previous);
-    }
-    return resolver;
-  }
-
-  @Override
-  public void afterEach(ExtensionContext context) {
-    var store = getStore(context);
-    var removed = store.remove(contextKey(), IDoContextResolver.class);
-    if (removed != null) {
-      // a testing resolver is active. Revert to the previous one
-      DoContextResolvers.set(store.remove(oldResolverKey(), IDoContextResolver.class));
-    }
-  }
-
-  @Override
-  public void afterAll(ExtensionContext context) {
-    afterEach(context);
+    var previous = DoContextResolvers.set(new TestingDoContextResolver(annotation, javaEnvironment));
+    return () -> DoContextResolvers.set(previous);
   }
 
   private static final class TestingDoContextResolver implements IDoContextResolver {

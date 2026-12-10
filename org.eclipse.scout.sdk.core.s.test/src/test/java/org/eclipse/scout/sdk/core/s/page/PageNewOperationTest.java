@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2023 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -11,10 +11,12 @@ package org.eclipse.scout.sdk.core.s.page;
 
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 
+import java.util.concurrent.atomic.AtomicInteger;
+
 import org.eclipse.scout.sdk.core.java.testing.context.ExtendWithJavaEnvironmentFactory;
 import org.eclipse.scout.sdk.core.s.ISdkConstants;
 import org.eclipse.scout.sdk.core.s.java.apidef.IScoutApi;
-import org.eclipse.scout.sdk.core.s.testing.AbstractBooleanPermutationArgumentsProvider;
+import org.eclipse.scout.sdk.core.s.testing.BooleanPermutationArgumentsProvider;
 import org.eclipse.scout.sdk.core.s.testing.ScoutFixtureHelper.ScoutFullJavaEnvironmentFactory;
 import org.eclipse.scout.sdk.core.s.testing.ScoutFixtureHelper.ScoutSharedJavaEnvironmentFactory;
 import org.eclipse.scout.sdk.core.s.testing.context.ExtendWithTestingEnvironment;
@@ -33,8 +35,10 @@ import org.junit.jupiter.params.provider.ArgumentsSource;
     dto = @ExtendWithJavaEnvironmentFactory(ScoutSharedJavaEnvironmentFactory.class))
 public class PageNewOperationTest {
 
+  private static final AtomicInteger PAGE_COUNTER = new AtomicInteger();
+
   @DisplayName("Test Page Creation")
-  @ArgumentsSource(PageTestArgumentsProvider.class)
+  @ArgumentsSource(BooleanPermutationArgumentsProvider.class)
   @ParameterizedTest(name = "withDTO={0}, withServer={1}, withShared={2}, withTest={3}, isPageWithTable={4}, withAbstractPage={5}")
   public void testPageCreation(boolean dtoSourceFolder, boolean serverSourceFolder, boolean sharedSourceFolder,
       boolean testSourceFolder, boolean isPageWithTable, boolean isCreateAbstractPage, TestingEnvironment env) {
@@ -54,7 +58,7 @@ public class PageNewOperationTest {
       superType = scoutApi.AbstractPageWithNodes().fqn();
     }
     pno.setCreateAbstractPage(isCreateAbstractPage);
-    pno.setPageName("My" + System.currentTimeMillis() + suffix);
+    pno.setPageName("My" + PAGE_COUNTER.incrementAndGet() + suffix);
     pno.setSuperType(superType);
     if (dtoSourceFolder) {
       pno.setPageDataSourceFolder(env.dtoSourceFolder());
@@ -85,12 +89,6 @@ public class PageNewOperationTest {
           assertNotNull(pno.getCreatedServiceTest());
         }
       }
-    }
-  }
-
-  private static class PageTestArgumentsProvider extends AbstractBooleanPermutationArgumentsProvider {
-    protected PageTestArgumentsProvider() {
-      super(6);
     }
   }
 }

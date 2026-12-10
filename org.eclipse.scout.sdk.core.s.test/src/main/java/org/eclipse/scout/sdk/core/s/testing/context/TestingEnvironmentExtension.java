@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2023 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -30,7 +30,7 @@ import org.junit.jupiter.api.extension.ParameterResolver;
 public class TestingEnvironmentExtension extends AbstractContextExtension<TestingEnvironment, ExtendWithTestingEnvironment> {
 
   protected TestingEnvironmentExtension() {
-    super("env");
+    super("env", TestingEnvironment.class, ExtendWithTestingEnvironment.class);
   }
 
   @Override
@@ -44,6 +44,6 @@ public class TestingEnvironmentExtension extends AbstractContextExtension<Testin
 
   @Override
   protected void close(TestingEnvironment element) {
-    closeResource(element);
+    element.close();
   }
 }

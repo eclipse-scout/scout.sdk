@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2023 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -17,7 +17,7 @@ import java.util.List;
 import org.eclipse.scout.sdk.core.java.testing.context.ExtendWithJavaEnvironmentFactory;
 import org.eclipse.scout.sdk.core.s.ISdkConstants;
 import org.eclipse.scout.sdk.core.s.java.apidef.IScoutApi;
-import org.eclipse.scout.sdk.core.s.testing.AbstractBooleanPermutationArgumentsProvider;
+import org.eclipse.scout.sdk.core.s.testing.BooleanPermutationArgumentsProvider;
 import org.eclipse.scout.sdk.core.s.testing.ScoutFixtureHelper.ScoutFullJavaEnvironmentFactory;
 import org.eclipse.scout.sdk.core.s.testing.ScoutFixtureHelper.ScoutSharedJavaEnvironmentFactory;
 import org.eclipse.scout.sdk.core.s.testing.context.ClassIdAutoCreationExtension;
@@ -40,7 +40,7 @@ import org.junit.jupiter.params.provider.ArgumentsSource;
 public class FormNewOperationTest {
 
   @DisplayName("Test Form Creation")
-  @ArgumentsSource(FormTestArgumentsProvider.class)
+  @ArgumentsSource(BooleanPermutationArgumentsProvider.class)
   @ParameterizedTest(name = "withDTO={0}, withPermission={1}, withService={2}, withClientTest={3}, withServerTest={4}, withAttributes={5}")
   public void testFormCreation(boolean isCreateFormData, boolean isCreatePermissions, boolean isCreateService,
       boolean sourceFolderClientTest, boolean sourceFolderServerTest, boolean withAttributes, TestingEnvironment env) {
@@ -91,12 +91,6 @@ public class FormNewOperationTest {
     }
     if (isCreateService && sourceFolderServerTest) {
       assertNotNull(fno.getCreatedServiceTest());
-    }
-  }
-
-  private static class FormTestArgumentsProvider extends AbstractBooleanPermutationArgumentsProvider {
-    protected FormTestArgumentsProvider() {
-      super(6);
     }
   }
 }

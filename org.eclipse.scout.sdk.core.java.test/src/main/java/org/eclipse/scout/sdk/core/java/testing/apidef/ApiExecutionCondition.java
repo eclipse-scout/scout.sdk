@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2023 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -9,6 +9,7 @@
  */
 package org.eclipse.scout.sdk.core.java.testing.apidef;
 
+import static org.eclipse.scout.sdk.core.testing.ExtensionContextUtils.findAnnotationContext;
 import static org.junit.jupiter.api.extension.ConditionEvaluationResult.disabled;
 import static org.junit.jupiter.api.extension.ConditionEvaluationResult.enabled;
 
@@ -17,7 +18,6 @@ import java.util.Map.Entry;
 
 import org.eclipse.scout.sdk.core.java.apidef.Api;
 import org.eclipse.scout.sdk.core.java.model.api.IJavaEnvironment;
-import org.eclipse.scout.sdk.core.java.testing.context.AbstractContextExtension;
 import org.eclipse.scout.sdk.core.java.testing.context.ExtendWithJavaEnvironmentFactory;
 import org.eclipse.scout.sdk.core.java.testing.context.JavaEnvironmentExtension;
 import org.junit.jupiter.api.extension.ConditionEvaluationResult;
@@ -29,7 +29,7 @@ public class ApiExecutionCondition implements ExecutionCondition {
 
   @Override
   public ConditionEvaluationResult evaluateExecutionCondition(ExtensionContext context) {
-    return AbstractContextExtension.findAnnotationContext(context, EnabledFor.class)
+    return findAnnotationContext(context, EnabledFor.class)
         .map(Entry::getKey)
         .map(ef -> checkCorrectApiAvailable(ef, getJavaEnvironment(context)))
         .orElseGet(() -> enabled("Enabled by default"));
@@ -50,11 +50,7 @@ public class ApiExecutionCondition implements ExecutionCondition {
   }
 
   protected static IJavaEnvironment getJavaEnvironment(ExtensionContext context) {
-    var env = new JavaEnvironmentExtension().getOrCreateContextFor(context);
-    if (env != null) {
-      return env;
-    }
-    throw new PreconditionViolationException("If an api requirement is given (" + EnabledFor.class.getSimpleName() + "), " +
-        "the @" + ExtendWithJavaEnvironmentFactory.class.getSimpleName() + " annotation is mandatory to declare the Java environment in which the api should be searched.");
+    return new JavaEnvironmentExtension().getOrCreateContextFor(context).orElseThrow(() -> new PreconditionViolationException("If an api requirement is given (" + EnabledFor.class.getSimpleName() + "), " +
+        "the @" + ExtendWithJavaEnvironmentFactory.class.getSimpleName() + " annotation is mandatory to declare the Java environment in which the api should be searched."));
   }
 }

@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2023 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -41,7 +41,7 @@ public class JavaEnvironmentExtension extends AbstractContextExtension<IJavaEnvi
   public static final String KEY = "javaEnv";
 
   public JavaEnvironmentExtension() {
-    super(KEY);
+    super(KEY, IJavaEnvironment.class, ExtendWithJavaEnvironmentFactory.class);
   }
 
   public static Optional<JavaEnvironmentWithEcj> createJavaEnvironmentUsingBuilder(JavaEnvironmentWithEcjBuilder<?> builder) {
@@ -61,8 +61,8 @@ public class JavaEnvironmentExtension extends AbstractContextExtension<IJavaEnvi
   }
 
   @Override
-  protected void close(IJavaEnvironment element) {
-    closeResource((AutoCloseable) element.unwrap());
+  protected void close(IJavaEnvironment element) throws Exception {
+    ((AutoCloseable) element.unwrap()).close();
   }
 
   @Override

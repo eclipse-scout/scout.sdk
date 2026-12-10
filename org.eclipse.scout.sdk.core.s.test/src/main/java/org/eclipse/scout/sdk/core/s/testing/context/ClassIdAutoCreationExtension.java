@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2023 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -11,14 +11,10 @@ package org.eclipse.scout.sdk.core.s.testing.context;
 
 import static org.eclipse.scout.sdk.core.s.classid.ClassIds.isAutomaticallyCreateClassIdAnnotation;
 import static org.eclipse.scout.sdk.core.s.classid.ClassIds.setAutomaticallyCreateClassIdAnnotation;
+import static org.eclipse.scout.sdk.core.testing.ExtensionContextUtils.registerCloseAction;
 
-import java.util.Optional;
-
-import org.junit.jupiter.api.extension.AfterAllCallback;
 import org.junit.jupiter.api.extension.BeforeAllCallback;
 import org.junit.jupiter.api.extension.ExtensionContext;
-import org.junit.jupiter.api.extension.ExtensionContext.Namespace;
-import org.junit.jupiter.api.extension.ExtensionContext.Store;
 
 /**
  * <h3>{@link ClassIdAutoCreationExtension}</h3>
@@ -27,24 +23,14 @@ import org.junit.jupiter.api.extension.ExtensionContext.Store;
  *
  * @since 7.1.0
  */
-public class ClassIdAutoCreationExtension implements AfterAllCallback, BeforeAllCallback {
+public class ClassIdAutoCreationExtension implements BeforeAllCallback {
 
   public static final String AUTOMATICALLY_CREATE_CLASS_ID = "autoCreateClassId";
 
   @Override
   public void beforeAll(ExtensionContext context) {
-    getStore(context).put(AUTOMATICALLY_CREATE_CLASS_ID, isAutomaticallyCreateClassIdAnnotation());
+    var previous = isAutomaticallyCreateClassIdAnnotation();
+    registerCloseAction(context, AUTOMATICALLY_CREATE_CLASS_ID, () -> setAutomaticallyCreateClassIdAnnotation(previous));
     setAutomaticallyCreateClassIdAnnotation(true);
-  }
-
-  @Override
-  public void afterAll(ExtensionContext context) {
-    setAutomaticallyCreateClassIdAnnotation(
-        Optional.ofNullable(getStore(context).remove(AUTOMATICALLY_CREATE_CLASS_ID, Boolean.class))
-            .orElse(Boolean.FALSE));
-  }
-
-  protected Store getStore(ExtensionContext context) {
-    return context.getStore(Namespace.create(getClass(), context));
   }
 }

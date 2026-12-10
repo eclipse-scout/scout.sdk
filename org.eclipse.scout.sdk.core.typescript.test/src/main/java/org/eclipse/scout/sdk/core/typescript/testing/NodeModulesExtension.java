@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2023 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -9,34 +9,33 @@
  */
 package org.eclipse.scout.sdk.core.typescript.testing;
 
-import static org.junit.platform.commons.support.AnnotationSupport.isAnnotated;
+import static org.eclipse.scout.sdk.core.testing.ExtensionContextUtils.findAnnotationContext;
+import static org.eclipse.scout.sdk.core.testing.ExtensionContextUtils.registerCloseAction;
 
 import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.util.Map.Entry;
 import java.util.Optional;
 
 import org.eclipse.scout.sdk.core.typescript.model.api.INodeModule;
 import org.eclipse.scout.sdk.core.typescript.model.api.NodeModulesProvider;
 import org.eclipse.scout.sdk.core.typescript.testing.spi.TestingNodeModulesProviderSpi;
 import org.eclipse.scout.sdk.core.util.Ensure;
-import org.junit.jupiter.api.extension.AfterEachCallback;
 import org.junit.jupiter.api.extension.BeforeEachCallback;
 import org.junit.jupiter.api.extension.ExtensionContext;
 import org.junit.jupiter.api.extension.ParameterContext;
 import org.junit.jupiter.api.extension.ParameterResolutionException;
 import org.junit.jupiter.api.extension.ParameterResolver;
-import org.junit.platform.commons.support.AnnotationSupport;
 
-public class NodeModulesExtension implements BeforeEachCallback, AfterEachCallback, ParameterResolver {
+public class NodeModulesExtension implements BeforeEachCallback, ParameterResolver {
 
   private static final Path WORKING_DIR = Paths.get("").toAbsolutePath();
 
   @Override
   public boolean supportsParameter(ParameterContext parameterContext, ExtensionContext extensionContext) throws ParameterResolutionException {
-    if (!isAnnotated(extensionContext.getRequiredTestMethod(), ExtendWithNodeModules.class) && !isAnnotated(extensionContext.getRequiredTestClass(), ExtendWithNodeModules.class)) {
-      return false;
-    }
-    return INodeModule.class.equals(parameterContext.getParameter().getType());
+    return INodeModule.class.equals(parameterContext.getParameter().getType())
+        && extensionContext.getTestMethod().isPresent() // the provider is registered for test methods only
+        && findAnnotation(extensionContext).isPresent();
   }
 
   @Override
@@ -45,7 +44,7 @@ public class NodeModulesExtension implements BeforeEachCallback, AfterEachCallba
         .map(ExtendWithNodeModules::value)
         .map(name -> pathToFixtureConfig(name, extensionContext.getRequiredTestClass()))
         .map(path -> NodeModulesProvider.createNodeModule(path, extensionContext).orElseThrow().api())
-        .orElse(null);
+        .orElseThrow();
   }
 
   protected static Path pathToFixtureConfig(String name, Class<?> testClass) {
@@ -62,29 +61,16 @@ public class NodeModulesExtension implements BeforeEachCallback, AfterEachCallba
   }
 
   public static Optional<ExtendWithNodeModules> findAnnotation(ExtensionContext extensionContext) {
-    var currentContext = extensionContext;
-    while (currentContext != null) {
-      var annotation = getAnnotation(currentContext);
-      if (annotation.isPresent()) {
-        return annotation;
-      }
-      currentContext = currentContext.getParent().orElse(null);
-    }
-    return Optional.empty();
+    return findAnnotationContext(extensionContext, ExtendWithNodeModules.class)
+        .map(Entry::getKey);
   }
 
   @Override
   public void beforeEach(ExtensionContext context) {
+    registerCloseAction(context, NodeModulesProvider.class, () -> {
+      NodeModulesProvider.clearNodeModules();
+      NodeModulesProvider.removeProvider(context);
+    });
     NodeModulesProvider.registerProvider(context, new TestingNodeModulesProviderSpi());
-  }
-
-  @Override
-  public void afterEach(ExtensionContext context) {
-    NodeModulesProvider.clearNodeModules();
-    NodeModulesProvider.removeProvider(context);
-  }
-
-  protected static Optional<ExtendWithNodeModules> getAnnotation(ExtensionContext context) {
-    return AnnotationSupport.findAnnotation(context.getElement(), ExtendWithNodeModules.class);
   }
 }

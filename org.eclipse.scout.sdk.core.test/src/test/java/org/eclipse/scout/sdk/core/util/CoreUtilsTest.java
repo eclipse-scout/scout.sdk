@@ -30,6 +30,7 @@ import java.nio.file.Paths;
 import java.util.function.BiConsumer;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 public class CoreUtilsTest {
 
@@ -59,7 +60,7 @@ public class CoreUtilsTest {
   }
 
   @Test
-  public void testGetRootCause() throws ReflectiveOperationException {
+  public void testGetRootCause() {
     assertNull(getRootCause(null));
 
     var singleException = new RuntimeException("some exception");
@@ -77,6 +78,7 @@ public class CoreUtilsTest {
 
       @Override
       public synchronized Throwable getCause() {
+        //noinspection ReturnOfInnerClass
         return this;
       }
     }
@@ -170,33 +172,29 @@ public class CoreUtilsTest {
   }
 
   @Test
-  public void testDirectoryMoveAndDeleteSameFileSystem() throws IOException {
-    var folderToMove = Files.createTempDirectory("folderToMove");
-    var targetDirectory = Files.createTempDirectory("targetDir");
+  public void testDirectoryMoveAndDeleteSameFileSystem(@TempDir Path tempDir) throws IOException {
+    var folderToMove = Files.createDirectory(tempDir.resolve("folderToMove"));
+    var targetDirectory = Files.createDirectory(tempDir.resolve("targetDir"));
 
-    try {
-      var subDirs = "dir/anotherdir/whateverdir/";
-      var subFolder = folderToMove.resolve(subDirs);
-      Files.createDirectories(subFolder);
-      var fileName = "content.txt";
-      Files.createFile(subFolder.resolve(fileName));
-      assertTrue(Files.isDirectory(folderToMove));
+    var subDirs = "dir/anotherdir/whateverdir/";
+    var subFolder = folderToMove.resolve(subDirs);
+    Files.createDirectories(subFolder);
+    var fileName = "content.txt";
+    Files.createFile(subFolder.resolve(fileName));
+    assertTrue(Files.isDirectory(folderToMove));
 
-      CoreUtils.moveDirectory(folderToMove, targetDirectory);
+    CoreUtils.moveDirectory(folderToMove, targetDirectory);
 
-      assertFalse(Files.isDirectory(folderToMove));
-      //noinspection NestedTryStatement
-      try (var files = Files.list(targetDirectory)) {
-        var newContent = files.toArray(Path[]::new);
-        assertEquals(1, newContent.length);
-        var movedDir = newContent[0];
-        assertEquals(folderToMove.getFileName().toString(), movedDir.getFileName().toString());
-        assertTrue(Files.isReadable(movedDir.resolve(subDirs + fileName)));
-      }
+    assertFalse(Files.isDirectory(folderToMove));
+    try (var files = Files.list(targetDirectory)) {
+      var newContent = files.toArray(Path[]::new);
+      assertEquals(1, newContent.length);
+      var movedDir = newContent[0];
+      assertEquals(folderToMove.getFileName().toString(), movedDir.getFileName().toString());
+      assertTrue(Files.isReadable(movedDir.resolve(subDirs + fileName)));
     }
-    finally {
-      CoreUtils.deleteDirectory(folderToMove);
-      CoreUtils.deleteDirectory(targetDirectory);
-    }
+
+    CoreUtils.deleteDirectory(targetDirectory);
+    assertFalse(Files.exists(targetDirectory));
   }
 }

@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2025 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -13,17 +13,17 @@ import static org.eclipse.scout.sdk.core.util.Resources.toSimple;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
-import static org.junit.jupiter.api.Assertions.fail;
 
 import java.io.IOException;
 import java.net.URI;
 import java.net.URISyntaxException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
-import java.nio.file.StandardOpenOption;
+import java.nio.file.Path;
 
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 @Tag("IntegrationTest")
 public class ResourcesTest {
@@ -52,50 +52,28 @@ public class ResourcesTest {
   }
 
   @Test
-  public void testFile() throws IOException {
-    var tempFile = Files.createTempFile("scout-sdk-ResourcesTest", ".tmp");
+  public void testFile(@TempDir Path tempDir) throws IOException {
     var content = "test-contentäöu";
-    var bytes = content.getBytes(StandardCharsets.UTF_8);
-    Files.write(tempFile, bytes, StandardOpenOption.CREATE, StandardOpenOption.WRITE, StandardOpenOption.TRUNCATE_EXISTING);
+    var tempFile = Files.writeString(tempDir.resolve("scout-sdk-ResourcesTest.tmp"), content);
     try (var in = Resources.openStream(tempFile.toUri())) {
-      var buf = new byte[bytes.length * 2];
-      var read = in.read(buf);
-      var fileContent = new String(buf, 0, read, StandardCharsets.UTF_8);
-      assertEquals(content, fileContent);
-    }
-    finally {
-      Files.deleteIfExists(tempFile);
+      assertEquals(content, new String(in.readAllBytes(), StandardCharsets.UTF_8));
     }
   }
 
   @Test
-  public void testDownload() throws IOException {
-    var dir = Files.createTempDirectory("scout-download-test");
-    try {
-      var target = dir.resolve("subdir/sub2dir/test-file.tmp");
-      Resources.download("https://eclipse.dev/scout/", target);
-      assertTrue(Files.isRegularFile(target));
-      assertTrue(Files.readAllBytes(target).length > 0);
-    }
-    finally {
-      CoreUtils.deleteDirectory(dir);
-    }
+  public void testDownload(@TempDir Path tempDir) throws IOException {
+    var target = tempDir.resolve("subdir/sub2dir/test-file.tmp");
+    Resources.download("https://eclipse.dev/scout/", target);
+    assertTrue(Files.isRegularFile(target));
+    assertTrue(Files.size(target) > 0);
   }
 
   @Test
   public void testFailure() {
     // not existing host (connect exception)
-    assertThrows(IOException.class, () -> {
-      try (var in = Resources.httpGet("https://www.eclipse.orgggg/scout-not-existing-xyzabc/")) {
-        fail("Should not come here. GET should throw because host could not be found. " + in);
-      }
-    });
+    assertThrows(IOException.class, () -> Resources.httpGet("https://www.eclipse.orgggg/scout-not-existing-xyzabc/").close());
 
     // there is a response (eclipse 404 page), but error status code
-    assertThrows(IOException.class, () -> {
-      try (var in = Resources.httpGet("https://eclipsescout.github.io/scout-docs/25.2/whateverxxx-does-not-exist-url")) {
-        fail("Should not come here. GET should throw directly because given URL must return a 404 HTTP status code. " + in);
-      }
-    });
+    assertThrows(IOException.class, () -> Resources.httpGet("https://eclipsescout.github.io/scout-docs/25.2/whateverxxx-does-not-exist-url").close());
   }
 }

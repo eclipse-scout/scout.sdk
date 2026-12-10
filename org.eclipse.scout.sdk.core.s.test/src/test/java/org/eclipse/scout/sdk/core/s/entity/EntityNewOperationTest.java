@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2023 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -15,7 +15,7 @@ import org.eclipse.scout.sdk.core.java.model.api.IType;
 import org.eclipse.scout.sdk.core.java.testing.SdkJavaAssertions;
 import org.eclipse.scout.sdk.core.java.testing.context.ExtendWithJavaEnvironmentFactory;
 import org.eclipse.scout.sdk.core.s.environment.IFuture;
-import org.eclipse.scout.sdk.core.s.testing.AbstractBooleanPermutationArgumentsProvider;
+import org.eclipse.scout.sdk.core.s.testing.BooleanPermutationArgumentsProvider;
 import org.eclipse.scout.sdk.core.s.testing.ScoutFixtureHelper.ScoutFullJavaEnvironmentFactory;
 import org.eclipse.scout.sdk.core.s.testing.ScoutFixtureHelper.ScoutSharedJavaEnvironmentFactory;
 import org.eclipse.scout.sdk.core.s.testing.context.ExtendWithTestingEnvironment;
@@ -34,7 +34,7 @@ import org.junit.jupiter.params.provider.ArgumentsSource;
 public class EntityNewOperationTest {
 
   @DisplayName("Test Entity Creation")
-  @ArgumentsSource(EntityTestArgumentsProvider.class)
+  @ArgumentsSource(BooleanPermutationArgumentsProvider.class)
   @ParameterizedTest(name = "withClientSourceFolder={0}, withSharedSourceFolder={1}, withServerSourceFolder={2}, withTestSourceFolder={3}")
   public void testEntityCreation(boolean withClientSourceFolder, boolean withSharedSourceFolder, boolean withServerSourceFolder, boolean withTestSourceFolder, TestingEnvironment env) {
     var srcFolder = env.primarySourceFolder();
@@ -104,12 +104,6 @@ public class EntityNewOperationTest {
   private static void assertNoCompileErrors(IFuture<IType> future) {
     if (future != null) {
       SdkJavaAssertions.assertNoCompileErrors(future.result());
-    }
-  }
-
-  private static class EntityTestArgumentsProvider extends AbstractBooleanPermutationArgumentsProvider {
-    protected EntityTestArgumentsProvider() {
-      super(4);
     }
   }
 }
