@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2025 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -26,7 +26,6 @@ import com.intellij.openapi.vfs.LocalFileSystem
 import com.intellij.openapi.vfs.encoding.EncodingProjectManager
 import com.intellij.psi.PsiManager
 import org.eclipse.scout.sdk.core.java.ecj.JreInfo
-import org.eclipse.scout.sdk.core.s.java.apidef.ScoutApi
 import org.eclipse.scout.sdk.core.s.project.ScoutProjectNewHelper
 import org.eclipse.scout.sdk.core.s.project.ScoutProjectNewHelper.createProject
 import org.eclipse.scout.sdk.core.s.util.maven.IMavenConstants
@@ -74,11 +73,10 @@ class ScoutModuleBuilder : ModuleBuilder() {
     }
 
     private fun adjustProjectEncodings(project: Project) {
-        val propertiesEncoding = ScoutApi.create(scoutVersion).propertiesEncoding()
         val encodingManager = EncodingProjectManager.getInstance(project)
         encodingManager.defaultCharsetName = StandardCharsets.UTF_8.name()
-        encodingManager.setDefaultCharsetForPropertiesFiles(null, propertiesEncoding)
-        encodingManager.setNative2AsciiForPropertiesFiles(null, StandardCharsets.ISO_8859_1.equals(propertiesEncoding))
+        encodingManager.setDefaultCharsetForPropertiesFiles(null, StandardCharsets.UTF_8)
+        encodingManager.setNative2AsciiForPropertiesFiles(null, false)
     }
 
     private fun importModules(project: Project, path: Path) {

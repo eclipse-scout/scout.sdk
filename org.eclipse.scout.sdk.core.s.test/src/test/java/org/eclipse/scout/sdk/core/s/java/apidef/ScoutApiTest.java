@@ -57,13 +57,6 @@ public class ScoutApiTest {
 
   @Test
   public void testEcjVersion() {
-    assertEquals("3.19.0", ScoutApi.create("10.0").ecjVersion());
-    assertEquals("3.21.0", ScoutApi.create("11.0").ecjVersion());
-    assertEquals("3.29.0", ScoutApi.create("22.0").ecjVersion());
-    assertEquals("3.29.0", ScoutApi.create("22.0.11").ecjVersion());
-    assertEquals("3.29.0", ScoutApi.create("23.1").ecjVersion());
-    assertEquals("3.29.0", ScoutApi.create("23.2").ecjVersion());
-    assertEquals("3.31.0", ScoutApi.create("24.1").ecjVersion());
     assertEquals("3.31.0", ScoutApi.create("24.2").ecjVersion());
     assertEquals("3.40.0", ScoutApi.create("25.1").ecjVersion());
     assertEquals("3.40.0", ScoutApi.create("25.2").ecjVersion());
@@ -74,20 +67,7 @@ public class ScoutApiTest {
 
   @Test
   public void testSupportedJavaVersions() {
-    assertArrayEquals(new int[]{8, 11}, ScoutApi.create("10.0").supportedJavaVersions());
-    assertArrayEquals(new int[]{8, 11}, ScoutApi.create("11.0-SNAPSHOT").supportedJavaVersions());
-    assertArrayEquals(new int[]{8, 11}, ScoutApi.create("11.0.15").supportedJavaVersions());
-    assertArrayEquals(new int[]{11}, ScoutApi.create("22.0.1").supportedJavaVersions());
-    assertArrayEquals(new int[]{11}, ScoutApi.create("22.0.9").supportedJavaVersions());
-    assertArrayEquals(new int[]{11}, ScoutApi.create("22.0.10").supportedJavaVersions());
-    assertArrayEquals(new int[]{11, 17}, ScoutApi.create("22.0.11").supportedJavaVersions());
-    assertArrayEquals(new int[]{11, 17}, ScoutApi.create("22.0").supportedJavaVersions());
-    assertArrayEquals(new int[]{11, 17}, ScoutApi.create("23.2").supportedJavaVersions());
-    assertArrayEquals(new int[]{17}, ScoutApi.create("24.1-SNAPSHOT").supportedJavaVersions());
     assertArrayEquals(new int[]{17}, ScoutApi.create("24.2-SNAPSHOT").supportedJavaVersions());
-    assertArrayEquals(new int[]{17}, ScoutApi.create("24.1").supportedJavaVersions());
-    assertArrayEquals(new int[]{17}, ScoutApi.create("24.1.0").supportedJavaVersions());
-    assertArrayEquals(new int[]{17}, ScoutApi.create("24.1.165").supportedJavaVersions());
     assertArrayEquals(new int[]{17}, ScoutApi.create("24.2.13").supportedJavaVersions());
     assertArrayEquals(new int[]{21}, ScoutApi.create("25.1").supportedJavaVersions());
     assertArrayEquals(new int[]{21}, ScoutApi.create("25.1-SNAPSHOT").supportedJavaVersions());
@@ -116,6 +96,6 @@ public class ScoutApiTest {
 
   private static void assertApiContainsData(IScoutApi api) {
     assertTrue(api.maxLevel().segments().length > 0);
-    assertEquals(Scout10Api.DATA_ANNOTATION.fqn(), api.Data().fqn());
+    assertEquals(Scout242Api.DATA_ANNOTATION.fqn(), api.Data().fqn());
   }
 }

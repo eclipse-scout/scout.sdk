@@ -181,6 +181,11 @@ public interface IScoutVariousApi {
     String contributeUiTextKeysMethodName();
   }
 
+  ChartUiTextContributor ChartUiTextContributor();
+
+  interface ChartUiTextContributor extends ITypeNameSupplier {
+  }
+
   VetoException VetoException();
 
   interface VetoException extends ITypeNameSupplier {
@@ -219,6 +224,16 @@ public interface IScoutVariousApi {
   interface DoList extends ITypeNameSupplier {
   }
 
+  DoSet DoSet();
+
+  interface DoSet extends ITypeNameSupplier {
+  }
+
+  DoCollection DoCollection();
+
+  interface DoCollection extends ITypeNameSupplier {
+  }
+
   String DoUpdateAllMethodName();
 
   DoNode DoNode();
@@ -237,5 +252,12 @@ public interface IScoutVariousApi {
     String createOkMethodName();
 
     String showDeleteConfirmationMessageMethodName();
+  }
+
+  PermissionId PermissionId();
+
+  interface PermissionId extends ITypeNameSupplier {
+
+    String ofMethodName();
   }
 }

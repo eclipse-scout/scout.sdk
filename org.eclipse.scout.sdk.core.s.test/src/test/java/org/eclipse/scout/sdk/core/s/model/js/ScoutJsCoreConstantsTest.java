@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2025 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -247,10 +247,6 @@ public class ScoutJsCoreConstantsTest {
 
   private static String getNewestModuleUrl(String name) throws IOException {
     var versionPrefix = getCurrentVersionPrefix();
-    if (versionPrefix == null) {
-      SdkLog.warning("{} skipped for current Scout version '{}'.", ScoutJsCoreConstantsTest.class.getSimpleName(), CoreScoutTestingUtils.currentScoutVersion());
-      return null;
-    }
     var npmJsUrl = "https://registry.npmjs.com/";
     try (var parser = Json.createReader(Resources.httpGet(npmJsUrl + name))) {
       var obj = parser.readObject();
@@ -268,11 +264,8 @@ public class ScoutJsCoreConstantsTest {
   }
 
   private static String getCurrentVersionPrefix() {
-    var version = CoreScoutTestingUtils.currentScoutVersion(); // e.g. 24.1-SNAPSHOT
+    var version = CoreScoutTestingUtils.currentScoutVersion(); // e.g. 24.2-SNAPSHOT
     var segments = ApiVersion.parse(version).orElseThrow().segments(2);
-    if (segments[0] <= 22) {
-      return null; // this test only supports versions >= 23.1 (TypeScript)
-    }
     return segments[0] + "." + segments[1] + ".";
   }
 

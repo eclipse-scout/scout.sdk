@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2023 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -15,8 +15,8 @@ import java.util.StringJoiner;
 
 import org.eclipse.scout.sdk.core.java.model.api.IMethod;
 import org.eclipse.scout.sdk.core.java.model.api.IType;
-import org.eclipse.scout.sdk.core.s.java.apidef.IScout22DoApi;
 import org.eclipse.scout.sdk.core.s.java.apidef.IScoutApi;
+import org.eclipse.scout.sdk.core.s.java.apidef.IScoutVariousApi;
 import org.eclipse.scout.sdk.core.util.Ensure;
 
 /**
@@ -30,13 +30,7 @@ public class DataObjectNode {
   public enum DataObjectNodeKind {
     VALUE,
     LIST,
-    /**
-     * Only exists in Scout >= 22
-     */
     SET,
-    /**
-     * Only exists in Scout >= 22
-     */
     COLLECTION;
 
     /**
@@ -58,7 +52,7 @@ public class DataObjectNode {
               .flatMap(api -> detectDoNodeKind(api, t)));
     }
 
-    static Optional<DataObjectNodeKind> detectDoNodeKind(IScoutApi scoutApi, IType t) {
+    static Optional<DataObjectNodeKind> detectDoNodeKind(IScoutVariousApi scoutApi, IType t) {
       var name = t.name();
       if (scoutApi.DoValue().fqn().equals(name)) {
         return Optional.of(VALUE);
@@ -66,15 +60,10 @@ public class DataObjectNode {
       if (scoutApi.DoList().fqn().equals(name)) {
         return Optional.of(LIST);
       }
-      return scoutApi.api(IScout22DoApi.class)
-          .flatMap(a -> detectDoCollection(a, name));
-    }
-
-    static Optional<DataObjectNodeKind> detectDoCollection(IScout22DoApi extendedApi, String name) {
-      if (extendedApi.DoSet().fqn().equals(name)) {
+      if (scoutApi.DoSet().fqn().equals(name)) {
         return Optional.of(SET);
       }
-      if (extendedApi.DoCollection().fqn().equals(name)) {
+      if (scoutApi.DoCollection().fqn().equals(name)) {
         return Optional.of(COLLECTION);
       }
       return Optional.empty();
@@ -133,7 +122,7 @@ public class DataObjectNode {
   }
 
   /**
-   * @return {@code true} if this node has a JavaDoc
+   * @return {@code true} if this node has a Javadoc
    */
   public boolean hasJavaDoc() {
     return m_hasJavaDoc;

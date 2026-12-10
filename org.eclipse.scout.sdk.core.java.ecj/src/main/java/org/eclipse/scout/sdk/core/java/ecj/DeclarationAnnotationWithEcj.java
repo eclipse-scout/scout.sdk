@@ -92,6 +92,7 @@ public class DeclarationAnnotationWithEcj extends AbstractJavaElementWithEcj<IAn
     return m_source.computeIfAbsentAndGet(() -> {
       var cu = declaringTypeOf(this).getCompilationUnit();
       var decl = m_astNode;
+      //noinspection resource
       return javaEnvWithEcj().getSource(cu, decl.sourceStart, decl.declarationSourceEnd);
     });
   }

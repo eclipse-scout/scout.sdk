@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2025 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -36,12 +36,11 @@ public class ScoutProjectNewHelperTest {
     assertArrayEquals(latest, getSupportedJavaVersions("latest"));
     assertArrayEquals(latest, getSupportedJavaVersions(""));
     assertArrayEquals(latest, getSupportedJavaVersions("--invalid--version--"));
-    assertArrayEquals(new int[]{8, 11}, getSupportedJavaVersions("10"));
-    assertArrayEquals(new int[]{8, 11}, getSupportedJavaVersions("11.4.5"));
-    assertArrayEquals(new int[]{11}, getSupportedJavaVersions("22.0.2"));
-    assertArrayEquals(new int[]{11}, getSupportedJavaVersions("22.0.10"));
-    assertArrayEquals(new int[]{11, 17}, getSupportedJavaVersions("22.0.11"));
-    assertArrayEquals(new int[]{11, 17}, getSupportedJavaVersions("22"));
+    assertArrayEquals(new int[]{17}, getSupportedJavaVersions("24.2"));
+    assertArrayEquals(new int[]{17}, getSupportedJavaVersions("24.2.13"));
+    assertArrayEquals(new int[]{21}, getSupportedJavaVersions("25.1"));
+    assertArrayEquals(new int[]{24}, getSupportedJavaVersions("25.2.16"));
+    assertArrayEquals(new int[]{25}, getSupportedJavaVersions("25.2.17"));
   }
 
   @Test
@@ -55,9 +54,9 @@ public class ScoutProjectNewHelperTest {
     assertFalse(javaScriptPreview.isEmpty());
     assertTrue(javaRelease.size() <= javaPreview.size());
     assertTrue(javaScriptRelease.size() <= javaScriptPreview.size());
-    assertTrue(javaRelease.stream().anyMatch(v -> v.startsWith("24.")));
-    assertTrue(javaPreview.stream().anyMatch(v -> v.startsWith("25.")));
-    assertTrue(javaScriptPreview.stream().anyMatch(v -> v.startsWith("25.")));
+    assertTrue(javaRelease.stream().anyMatch(v -> v.startsWith("26.")));
+    assertTrue(javaPreview.stream().anyMatch(v -> v.startsWith("26.")));
+    assertTrue(javaScriptPreview.stream().anyMatch(v -> v.startsWith("26.")));
   }
 
   @Test

@@ -19,7 +19,7 @@
       <p>
       Eclipse Scout integration for IntelliJ IDEA
       </p>
-      <p>Supports Scout runtime versions 10, 11, 22, 23, 24, 25 and 26.</p>
+      <p>Supports Scout runtime versions 24.2, 25, 26 and 27.</p>
       <p>
       Features:
         <br>
@@ -46,6 +46,8 @@
   ]]></description>
 
   <change-notes><![CDATA[
+        <b>December 17, 2026</b><br>
+        Requires IntelliJ 2026.3 or newer. Drops support for Scout versions older than 24.2<br>
         <b>September 03, 2026</b><br>
         Adds support for Scout 27.1<br>
         <b>March 9, 2026</b><br>

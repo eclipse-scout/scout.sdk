@@ -70,39 +70,8 @@ public final class CoreScoutTestingUtils {
 
     // The testing runner does not make use of the environment and the progress: pass empty mocks
     ScoutProjectNewHelper.createProject(targetDirectory, PROJECT_GROUP_ID, PROJECT_ARTIFACT_ID, "DisplayName", javaVersionForArchetypes(),
-        ScoutProjectNewHelper.SCOUT_ARCHETYPES_GROUP_ID, archetypeArtifactId, archetypeVersion(), mock(IEnvironment.class), mock(IProgress.class));
+        ScoutProjectNewHelper.SCOUT_ARCHETYPES_GROUP_ID, archetypeArtifactId, currentScoutVersion(), mock(IEnvironment.class), mock(IProgress.class));
     return targetDirectory;
-  }
-
-  /**
-   * @return The archetype version that belongs to the {@link #currentScoutVersion()}.
-   *         <p>
-   *         The archetype version for numbers <= 11 is based on the SDK version which uses number segments to fulfill
-   *         the OSGi version requirements. While {@code 11.0-SNAPSHOT} is valid maven version, for OSGi at least three
-   *         numbers are required. Therefore {@code 11.0.0-SNAPSHOT} is the matching SDK version.
-   *         <p>
-   *         For versions > 11 the archetypes use the same version schema as the RT.
-   */
-  static String archetypeVersion() {
-    // do not compute sdk version based on maven module. This version would always be the same.
-    // instead derive it from the Scout RT version which might be modified using parameters.
-    return rtToArchetypeVersion(currentScoutVersion());
-  }
-
-  static String rtToArchetypeVersion(String rtVersion) {
-    var version = ApiVersion.parse(rtVersion).orElseThrow(() -> newFail("Invalid Scout RT version '{}'.", rtVersion));
-    var numberSegments = version.segments();
-    if (numberSegments[0] > 11) { // e.g. Scout RT 22.0-SNAPSHOT
-      // For Scout RT version > 11 the archetype version uses the same version schema as the RT
-      return rtVersion;
-    }
-    if (numberSegments.length < 2) {
-      numberSegments = new int[]{numberSegments[0], 0};
-    }
-    if (numberSegments.length < 3) {
-      numberSegments = new int[]{numberSegments[0], numberSegments[1], 0};
-    }
-    return new ApiVersion(numberSegments, version.suffix()).asString();
   }
 
   static String javaVersionForArchetypes() {

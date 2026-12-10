@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2025 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -62,7 +62,7 @@ class ScoutIdeSettingsUpdater(val mavenManager: MavenProjectsManager) : MavenPro
                     .firstNotNullOfOrNull { ApiHelper.scoutApiFor(it, env) }
             } ?: return // no Scout module in project
 
-            applyScoutDefaultEncodings(project, scoutApi)
+            applyScoutDefaultEncodings(project)
             applyScoutEcjSettings(project, scoutApi)
         } catch (e: Throwable) {
             SdkLog.warning("Error detecting Scout version of project '{}'.", project.name, e)
@@ -72,17 +72,16 @@ class ScoutIdeSettingsUpdater(val mavenManager: MavenProjectsManager) : MavenPro
     /**
      * Sets Project encoding to UTF-8.
      * Automatically sets encoding for .properties files according to Scout version found in project.
-     * Can be removed as soon as UTF-8 is the default for .properties files in IntelliJ and only Scout >= 23.2 is supported.
+     * Can be removed as soon as UTF-8 is the default for .properties files in IntelliJ.
      */
-    private fun applyScoutDefaultEncodings(project: Project, scoutApi: IScoutApi) {
+    private fun applyScoutDefaultEncodings(project: Project) {
         try {
             val encodingManager = EncodingProjectManager.getInstance(project)
-            val propertiesEncoding = scoutApi.propertiesEncoding()
             ApplicationManager.getApplication().invokeLater {
                 try {
                     encodingManager.defaultCharsetName = StandardCharsets.UTF_8.name()
-                    encodingManager.setDefaultCharsetForPropertiesFiles(null, propertiesEncoding)
-                    encodingManager.setNative2AsciiForPropertiesFiles(null, StandardCharsets.ISO_8859_1.equals(propertiesEncoding))
+                    encodingManager.setDefaultCharsetForPropertiesFiles(null, StandardCharsets.UTF_8)
+                    encodingManager.setNative2AsciiForPropertiesFiles(null, false)
                 } catch (e: Throwable) {
                     SdkLog.warning("Error applying Scout encoding settings.", e)
                 }

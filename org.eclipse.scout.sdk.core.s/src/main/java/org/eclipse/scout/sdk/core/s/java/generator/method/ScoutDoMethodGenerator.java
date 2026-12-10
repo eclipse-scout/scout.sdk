@@ -39,7 +39,6 @@ import org.eclipse.scout.sdk.core.java.model.api.PropertyBean;
 import org.eclipse.scout.sdk.core.model.query.AbstractQuery;
 import org.eclipse.scout.sdk.core.s.dataobject.DataObjectNode;
 import org.eclipse.scout.sdk.core.s.dataobject.DataObjectNode.DataObjectNodeKind;
-import org.eclipse.scout.sdk.core.s.java.apidef.IScout22DoApi;
 import org.eclipse.scout.sdk.core.s.java.apidef.IScoutApi;
 import org.eclipse.scout.sdk.core.s.java.builder.body.IScoutMethodBodyBuilder;
 import org.eclipse.scout.sdk.core.util.Strings;
@@ -131,8 +130,8 @@ public final class ScoutDoMethodGenerator extends ScoutMethodGenerator<ScoutDoMe
     return switch (kind) {
       case VALUE -> scoutApi.DoEntity().doValueMethodName();
       case LIST -> scoutApi.DoEntity().doListMethodName();
-      case COLLECTION -> scoutApi.requireApi(IScout22DoApi.class).DoEntity().doCollectionMethodName();
-      case SET -> scoutApi.requireApi(IScout22DoApi.class).DoEntity().doSetMethodName();
+      case COLLECTION -> scoutApi.DoEntity().doCollectionMethodName();
+      case SET -> scoutApi.DoEntity().doSetMethodName();
     };
   }
 
@@ -141,9 +140,10 @@ public final class ScoutDoMethodGenerator extends ScoutMethodGenerator<ScoutDoMe
     var type = switch (kind) {
       case VALUE -> scoutApi.DoValue();
       case LIST -> scoutApi.DoList();
-      case COLLECTION -> scoutApi.requireApi(IScout22DoApi.class).DoCollection();
-      case SET -> scoutApi.requireApi(IScout22DoApi.class).DoSet();
+      case COLLECTION -> scoutApi.DoCollection();
+      case SET -> scoutApi.DoSet();
     };
+    //noinspection DataFlowIssue
     return type.fqn() + JavaTypes.C_GENERIC_START + dataType.apply(ctx) + JavaTypes.C_GENERIC_END;
   }
 
@@ -405,18 +405,13 @@ public final class ScoutDoMethodGenerator extends ScoutMethodGenerator<ScoutDoMe
 
   static void computeDoNodeGetterBody(CharSequence name, String returnTypeReference, IScoutMethodBodyBuilder<?> builder) {
     if (JavaTypes._boolean.equals(returnTypeReference)) {
-      // special body for primitive boolean getters (Scout >= 22 only)
-      var scout22DoApi = builder.context()
-          .api(IScoutApi.class)
-          .flatMap(scoutApi -> scoutApi.api(IScout22DoApi.class));
-      if (scout22DoApi.isPresent()) {
-        builder.returnClause()
-            .append(scout22DoApi.orElseThrow().DoEntity().nvlMethodName())
-            .parenthesisOpen()
-            .appendFunc(c -> computeDoNodeGetterName(c, name, JavaTypes.Boolean)).parenthesisOpen().parenthesisClose()
-            .parenthesisClose().semicolon();
-        return;
-      }
+      // special body for primitive boolean getters
+      builder.returnClause()
+          .appendFrom(IScoutApi.class, api -> api.DoEntity().nvlMethodName())
+          .parenthesisOpen()
+          .appendFunc(c -> computeDoNodeGetterName(c, name, JavaTypes.Boolean)).parenthesisOpen().parenthesisClose()
+          .parenthesisClose().semicolon();
+      return;
     }
     builder.returnClause().appendDoNodeGet(name).semicolon();
   }

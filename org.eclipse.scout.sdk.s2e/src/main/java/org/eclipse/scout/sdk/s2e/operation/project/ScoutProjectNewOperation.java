@@ -40,7 +40,6 @@ import org.eclipse.m2e.core.project.IMavenProjectImportResult;
 import org.eclipse.m2e.core.project.MavenProjectInfo;
 import org.eclipse.m2e.core.project.ProjectImportConfiguration;
 import org.eclipse.scout.sdk.core.log.SdkLog;
-import org.eclipse.scout.sdk.core.s.java.apidef.ScoutApi;
 import org.eclipse.scout.sdk.core.s.project.ScoutProjectNewHelper;
 import org.eclipse.scout.sdk.core.s.util.maven.IMavenConstants;
 import org.eclipse.scout.sdk.core.util.SdkException;
@@ -87,19 +86,13 @@ public class ScoutProjectNewOperation implements BiConsumer<EclipseEnvironment, 
     }
   }
 
-  protected void setPropertiesEncoding() {
+  protected static void setPropertiesEncoding() {
     var contentTypeManager = Platform.getContentTypeManager();
     var propertiesContentType = contentTypeManager.getContentType("org.eclipse.jdt.core.javaProperties");
     if (propertiesContentType == null) {
       return;
     }
-
-    var propertiesEncoding = ScoutApi.create(getScoutVersion()).propertiesEncoding();
-    if (StandardCharsets.ISO_8859_1.equals(propertiesEncoding)) {
-      return; // is the default. Nothing to change
-    }
-
-    var propertiesEncodingName = propertiesEncoding.name();
+    var propertiesEncodingName = StandardCharsets.UTF_8.name();
     try {
       propertiesContentType.setDefaultCharset(propertiesEncodingName);
     }

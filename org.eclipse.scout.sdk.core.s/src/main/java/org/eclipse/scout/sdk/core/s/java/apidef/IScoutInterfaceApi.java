@@ -524,11 +524,27 @@ public interface IScoutInterfaceApi {
   interface IUiTextContributor extends ITypeNameSupplier {
   }
 
+  ITypeVersion ITypeVersion();
+
+  interface ITypeVersion extends ITypeNameSupplier {
+  }
+
+  INamespace INamespace();
+
+  interface INamespace extends ITypeNameSupplier {
+  }
+
   DoEntity DoEntity();
 
   interface DoEntity extends ITypeNameSupplier {
     String doValueMethodName();
 
     String doListMethodName();
+
+    String nvlMethodName();
+
+    String doSetMethodName();
+
+    String doCollectionMethodName();
   }
 }

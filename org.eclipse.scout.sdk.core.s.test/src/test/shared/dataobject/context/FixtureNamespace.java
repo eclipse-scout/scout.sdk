@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2023 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -9,16 +9,18 @@
  */
 package dataobject.context;
 
-// cannot implement INamespace here as this class is not available in Scout < 22
-@SuppressWarnings("MethodMayBeStatic")
-public class FixtureNamespace {
+import org.eclipse.scout.rt.platform.namespace.INamespace;
+
+public class FixtureNamespace implements INamespace {
   public static final String ID = "sdk";
   public static final double ORDER = 5100;
 
+  @Override
   public String getId() {
     return ID;
   }
 
+  @Override
   public double getOrder() {
     return ORDER;
   }

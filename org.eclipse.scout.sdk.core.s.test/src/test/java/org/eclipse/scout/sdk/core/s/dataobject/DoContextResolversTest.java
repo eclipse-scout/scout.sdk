@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2023 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -23,10 +23,7 @@ import java.util.stream.Stream;
 import org.eclipse.scout.sdk.core.java.model.api.IJavaEnvironment;
 import org.eclipse.scout.sdk.core.java.model.api.IPackage;
 import org.eclipse.scout.sdk.core.java.model.api.IType;
-import org.eclipse.scout.sdk.core.java.testing.apidef.ApiRequirement;
-import org.eclipse.scout.sdk.core.java.testing.apidef.EnabledFor;
 import org.eclipse.scout.sdk.core.java.testing.context.ExtendWithJavaEnvironmentFactory;
-import org.eclipse.scout.sdk.core.s.java.apidef.IScoutApi;
 import org.eclipse.scout.sdk.core.s.testing.ScoutFixtureHelper.ScoutSharedJavaEnvironmentFactory;
 import org.eclipse.scout.sdk.core.s.testing.context.ExtendWithDoContext;
 import org.junit.jupiter.api.Test;
@@ -39,7 +36,6 @@ import dataobject.context.FixtureTypeVersions.SdkFixture_1_0_0_0;
 public class DoContextResolversTest {
 
   @Test
-  @EnabledFor(api = IScoutApi.class, require = ApiRequirement.MIN, version = 22)
   public void testResolve(IJavaEnvironment environment) {
     var context = DoContextResolvers.resolve("dataobject.whatever", environment);
     assertEquals("sdk", context.namespaceId().orElseThrow());

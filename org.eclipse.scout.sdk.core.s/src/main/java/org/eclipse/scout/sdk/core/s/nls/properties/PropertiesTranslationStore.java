@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2023 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -14,6 +14,7 @@ import static org.eclipse.scout.sdk.core.s.nls.properties.AbstractTranslationPro
 import static org.eclipse.scout.sdk.core.util.Ensure.newFail;
 
 import java.nio.charset.Charset;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
@@ -27,7 +28,6 @@ import org.eclipse.scout.sdk.core.log.SdkLog;
 import org.eclipse.scout.sdk.core.s.environment.IEnvironment;
 import org.eclipse.scout.sdk.core.s.environment.IProgress;
 import org.eclipse.scout.sdk.core.s.environment.NullProgress;
-import org.eclipse.scout.sdk.core.s.java.apidef.IScoutApi;
 import org.eclipse.scout.sdk.core.s.nls.IEditableTranslationStore;
 import org.eclipse.scout.sdk.core.s.nls.ITranslation;
 import org.eclipse.scout.sdk.core.s.nls.ITranslationEntry;
@@ -56,17 +56,17 @@ public class PropertiesTranslationStore implements IEditableTranslationStore {
     m_translations = new HashMap<>();
     m_files = new HashMap<>();
     m_newFiles = new HashSet<>();
-    m_encoding = svc.type().javaEnvironment().requireApi(IScoutApi.class).propertiesEncoding();
+    m_encoding = StandardCharsets.UTF_8;
   }
 
   /**
    * Loads the store using the specified files.
    *
    * @param translationFiles
-   *          The {@link ITranslationPropertiesFile}s that belong to this store. The files must not be loaded already
-   *          but are loaded as part of this method call.
+   *     The {@link ITranslationPropertiesFile}s that belong to this store. The files must not be loaded already
+   *     but are loaded as part of this method call.
    * @param progress
-   *          The {@link IProgress} monitor.
+   *     The {@link IProgress} monitor.
    */
   public void load(Collection<ITranslationPropertiesFile> translationFiles, IProgress progress) {
     Ensure.notNull(translationFiles);

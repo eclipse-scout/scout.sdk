@@ -190,6 +190,7 @@ public class BindingAnnotationWithEcj extends AbstractJavaElementWithEcj<IAnnota
         return null;
       }
       var cu = declaringTypeOf(this).getCompilationUnit();
+      //noinspection resource
       return javaEnvWithEcj().getSource(cu, decl.sourceStart, decl.declarationSourceEnd);
     });
   }
