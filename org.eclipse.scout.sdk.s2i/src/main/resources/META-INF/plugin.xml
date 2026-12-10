@@ -10,7 +10,7 @@
 <idea-plugin allow-bundled-update="true" require-restart="true">
   <id>org.eclipse.scout.sdk.s2i</id>
   <name>Eclipse Scout</name>
-  <version>14.0.0.9999999999</version>
+  <version>15.0.0.9999999999</version>
 
   <vendor url="https://eclipse.dev/scout/">Eclipse Scout Project</vendor>
 
@@ -96,7 +96,7 @@
   ]]></change-notes>
 
   <!-- please see https://plugins.jetbrains.com/docs/intellij/build-number-ranges.html for description -->
-  <idea-version since-build="243"/>
+  <idea-version since-build="263"/>
 
   <depends>com.intellij.modules.platform</depends>
   <depends>com.intellij.modules.lang</depends>

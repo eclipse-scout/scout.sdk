@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2023 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -16,7 +16,6 @@ import java.util.Optional;
 import java.util.concurrent.CancellationException;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Supplier;
-import java.util.zip.ZipError;
 
 import org.eclipse.core.runtime.CoreException;
 import org.eclipse.core.runtime.IProgressMonitor;
@@ -76,8 +75,8 @@ public abstract class AbstractJob extends Job {
 
   /**
    * @return {@code true} if this {@link AbstractJob} has been started and was canceled. This can either be from outside
-   *         (Job{@link #cancel()} or by the internal monitor ({@link IProgressMonitor#setCanceled(boolean)}).<br>
-   *         If this {@link AbstractJob} did not start yet or was not canceled yet, this method returns {@code false}.
+   * (Job{@link #cancel()} or by the internal monitor ({@link IProgressMonitor#setCanceled(boolean)}).<br>
+   * If this {@link AbstractJob} did not start yet or was not canceled yet, this method returns {@code false}.
    */
   public boolean isCanceled() {
     return monitor()
@@ -87,7 +86,7 @@ public abstract class AbstractJob extends Job {
 
   /**
    * @return The {@link IProgressMonitor} of this {@link AbstractJob} if it has already started executing. An empty
-   *         {@link Optional} otherwise.
+   * {@link Optional} otherwise.
    */
   public Optional<IProgressMonitor> monitor() {
     return Optional.ofNullable(m_monitor);
@@ -106,9 +105,9 @@ public abstract class AbstractJob extends Job {
    * Schedules this {@link AbstractJob} to start after the specified delay.
    *
    * @param delay
-   *          The number of units to wait until the job is scheduled. {@code 0} means it is scheduled immediately.
+   *     The number of units to wait until the job is scheduled. {@code 0} means it is scheduled immediately.
    * @param unit
-   *          The time unit (e.g. {@link TimeUnit#SECONDS}). Must not be {@code null}.
+   *     The time unit (e.g. {@link TimeUnit#SECONDS}). Must not be {@code null}.
    * @return An {@link IFuture} to get the result and waiting for completion.
    */
   public IFuture<Void> scheduleWithFuture(long delay, TimeUnit unit) {
@@ -119,11 +118,11 @@ public abstract class AbstractJob extends Job {
    * Schedules this {@link AbstractJob} to start after the specified delay.
    *
    * @param delay
-   *          The number of units to wait until the job is scheduled. {@code 0} means it is scheduled immediately.
+   *     The number of units to wait until the job is scheduled. {@code 0} means it is scheduled immediately.
    * @param unit
-   *          The time unit (e.g. {@link TimeUnit#SECONDS}). Must not be {@code null}.
+   *     The time unit (e.g. {@link TimeUnit#SECONDS}). Must not be {@code null}.
    * @param resultExtractor
-   *          An optional callback to provide the result of this {@link AbstractJob}. May be {@code null}.
+   *     An optional callback to provide the result of this {@link AbstractJob}. May be {@code null}.
    * @return An {@link IFuture} to get the result and waiting for completion.
    */
   public <T> IFuture<T> scheduleWithFuture(long delay, TimeUnit unit, Supplier<T> resultExtractor) {
@@ -185,7 +184,7 @@ public abstract class AbstractJob extends Job {
       SdkLog.debug("Job '{}' has been canceled.", getName(), ce);
       throw ce; // handled by job manager
     }
-    catch (LinkageError | CoreException | RuntimeException | ZipError e) {
+    catch (LinkageError | CoreException | RuntimeException e) {
       SdkLog.error(e);
       return new Status(IStatus.ERROR, S2ESdkActivator.PLUGIN_ID, e.getMessage(), e);
     }

@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2023 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -20,7 +20,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.TimeUnit;
-import java.util.zip.ZipError;
 
 import org.eclipse.core.resources.IMarker;
 import org.eclipse.core.resources.IResource;
@@ -93,10 +92,6 @@ public final class ClassIdValidationJob extends AbstractJob {
     }
     catch (OperationCanceledException oce) {
       SdkLog.debug("@ClassId Validation Job canceled because monitor was canceled.", oce);
-    }
-    catch (ZipError ze) {
-      // can happen if the search engine is running and a e.g. maven update changes the underlying runtime zip file
-      SdkLog.warning("unable to find @ClassId annotation references in workspace.", ze);
     }
     catch (IllegalArgumentException iae) {
       SdkLog.info("@ClassId validation job canceled.", iae);

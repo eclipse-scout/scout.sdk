@@ -45,12 +45,12 @@
          See https://central.sonatype.org/publish/publish-portal-api/ for authentication instructions and commands to check status, publish or drop the deployment.
          The deploymentId required in the rest calls can be copied from the console output at the end of the Jenkins job "org.eclipse.scout.sdk.deps_deploy".
          To validate the uploaded content check the zip in the build artifacts of the Jenkins job: https://ci.eclipse.org/scout/job/org.eclipse.scout.sdk.deps_deploy/lastSuccessfulBuild/artifact/org.eclipse.scout.sdk.s2e.releng/
-  16. After publishing on Maven Central run job https://ci.eclipse.org/scout/job/org.eclipse.scout.sdk.branch-14.0_continuous/ on your branch.
+  16. After publishing on Maven Central run job https://ci.eclipse.org/scout/job/org.eclipse.scout.sdk.branch-15.0_continuous/ on your branch.
   17. If successful: Merge your branch.
   -->
   <groupId>org.eclipse.scout.sdk</groupId>
   <artifactId>org.eclipse.scout.sdk.s2e.releng</artifactId>
-  <version>14.0.0-SNAPSHOT</version>
+  <version>15.0.0-SNAPSHOT</version>
 
   <packaging>pom</packaging>
   <name>${project.artifactId}</name>

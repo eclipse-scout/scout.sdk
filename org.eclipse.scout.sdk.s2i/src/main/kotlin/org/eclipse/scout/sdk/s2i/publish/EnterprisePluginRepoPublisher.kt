@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2025 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -80,7 +80,7 @@ open class EnterprisePluginRepoPublisher(val pluginToDeploy: Path, val repoDir: 
             println(
                 "java -cp blockmap-1.0.7.jar${pathSep}jackson-annotations-2.18.2.jar${pathSep}jackson-core-2.18.2.jar${pathSep}jackson-databind-2.18.2.jar${pathSep}" + // Blockmap Libs
                         "kotlin-stdlib-2.1.0.jar${pathSep}" + // Kotlin libs
-                        "org.eclipse.scout.sdk.core-14.0.0-SNAPSHOT.jar${pathSep}org.eclipse.scout.sdk.s2i-14.0.0-SNAPSHOT.jar" + // Scout SDK libs
+                        "org.eclipse.scout.sdk.core-15.0.0-SNAPSHOT.jar${pathSep}org.eclipse.scout.sdk.s2i-15.0.0-SNAPSHOT.jar" + // Scout SDK libs
                         " org.eclipse.scout.sdk.s2i.publish.EnterprisePluginRepoPublisher /path/to/plugin.zip /path/to/enterprise/repoDir [https://host/path-to-repo]"
             )
         }
