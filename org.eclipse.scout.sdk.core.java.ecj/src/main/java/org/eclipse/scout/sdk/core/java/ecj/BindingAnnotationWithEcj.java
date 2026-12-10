@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2024 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -9,6 +9,7 @@
  */
 package org.eclipse.scout.sdk.core.java.ecj;
 
+import static java.util.Collections.emptyMap;
 import static org.eclipse.scout.sdk.core.java.ecj.SpiWithEcjUtils.bindingToType;
 import static org.eclipse.scout.sdk.core.java.ecj.SpiWithEcjUtils.declaringTypeOf;
 import static org.eclipse.scout.sdk.core.java.ecj.SpiWithEcjUtils.findAnnotationDeclaration;
@@ -138,6 +139,9 @@ public class BindingAnnotationWithEcj extends AbstractJavaElementWithEcj<IAnnota
   }
 
   private static Map<String, ?> getAnnotationDefaultValues(TypeBinding annotationType, JavaEnvironmentWithEcj env) {
+    if (annotationType == null) {
+      return emptyMap();
+    }
     if (annotationType instanceof ReferenceBinding) {
       return env.getBindingAnnotationSyntheticDefaultValues((ReferenceBinding) annotationType);
     }
@@ -145,38 +149,23 @@ public class BindingAnnotationWithEcj extends AbstractJavaElementWithEcj<IAnnota
   }
 
   /**
-   * @param annotation
-   *          The annotation. Must be {@link Annotation} or {@link AnnotationBinding}
+   * @param annotationType
+   *          The resolved type of the annotation. May be {@code null} if it cannot be resolved.
+   * @param explicitValues
+   *          The element values declared on the annotation ({@link MemberValuePair} or {@link ElementValuePair}).
    * @param owner
    *          The owner {@link AnnotationSpi} that holds the elements
    * @param env
    *          The {@link JavaEnvironmentWithEcj} to use to create the element instances.
    * @return The {@link Map} with all elements (explicit and inherited (synthetic) ones)
-   * @throws IllegalArgumentException
-   *           if wrong annotation types are passed
    */
-  static Map<String, AnnotationElementSpi> buildAnnotationElementMap(Object annotation, AnnotationSpi owner, JavaEnvironmentWithEcj env) {
-    TypeBinding annotationType;
-    Object[] explicitValues;
-    if (annotation instanceof Annotation binding) {
-      explicitValues = binding.memberValuePairs();
-      annotationType = binding.type.resolvedType;
-    }
-    else if (annotation instanceof AnnotationBinding binding) {
-      explicitValues = binding.getElementValuePairs();
-      annotationType = binding.getAnnotationType();
-    }
-    else {
-      throw Ensure.newFail("Unsupported annotation type: '{}'.", annotation);
-    }
-
-    var defaultValues = getAnnotationDefaultValues(annotationType, env);
-    return buildAnnotationElementMap(defaultValues, explicitValues, owner, env);
+  static Map<String, AnnotationElementSpi> buildAnnotationElementMap(TypeBinding annotationType, Object[] explicitValues, AnnotationSpi owner, JavaEnvironmentWithEcj env) {
+    return buildAnnotationElementMap(getAnnotationDefaultValues(annotationType, env), explicitValues, owner, env);
   }
 
   @Override
   public Map<String, AnnotationElementSpi> getValues() {
-    return m_values.computeIfAbsentAndGet(() -> buildAnnotationElementMap(m_binding, this, javaEnvWithEcj()));
+    return m_values.computeIfAbsentAndGet(() -> buildAnnotationElementMap(m_binding.getAnnotationType(), m_binding.getElementValuePairs(), this, javaEnvWithEcj()));
   }
 
   @Override

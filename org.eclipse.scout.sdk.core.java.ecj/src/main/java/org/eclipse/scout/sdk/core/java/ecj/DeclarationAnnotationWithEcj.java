@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2023 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -70,7 +70,7 @@ public class DeclarationAnnotationWithEcj extends AbstractJavaElementWithEcj<IAn
 
   @Override
   public Map<String, AnnotationElementSpi> getValues() {
-    return m_values.computeIfAbsentAndGet(() -> BindingAnnotationWithEcj.buildAnnotationElementMap(m_astNode, this, javaEnvWithEcj()));
+    return m_values.computeIfAbsentAndGet(() -> BindingAnnotationWithEcj.buildAnnotationElementMap(getAnnotationTypeBinding(this), m_astNode.memberValuePairs(), this, javaEnvWithEcj()));
   }
 
   @Override
