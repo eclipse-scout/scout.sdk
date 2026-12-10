@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2023 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -9,6 +9,7 @@
  */
 package org.eclipse.scout.sdk.s2i
 
+import com.intellij.openapi.application.WriteAction
 import com.intellij.openapi.roots.LanguageLevelProjectExtension
 import com.intellij.pom.java.LanguageLevel
 import com.intellij.testFramework.builders.JavaModuleFixtureBuilder
@@ -24,7 +25,9 @@ abstract class AbstractTestCaseWithRunningClasspathModule : JavaCodeInsightFixtu
 
     override fun setUp() {
         super.setUp()
-        LanguageLevelProjectExtension.getInstance(project).languageLevel = m_javaLanguageLevel
+        WriteAction.runAndWait<RuntimeException> {
+            LanguageLevelProjectExtension.getInstance(project).languageLevel = m_javaLanguageLevel
+        }
     }
 
     override fun tuneFixture(moduleBuilder: JavaModuleFixtureBuilder<*>) {

@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2025 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -20,7 +20,6 @@ import com.intellij.openapi.roots.PackageIndex
 import com.intellij.openapi.roots.SourceFolder
 import com.intellij.openapi.ui.popup.JBPopup
 import com.intellij.openapi.util.text.StringUtil
-import com.intellij.pom.java.LanguageLevel
 import com.intellij.psi.PsiClass
 import com.intellij.psi.PsiDirectory
 import com.intellij.psi.PsiNameHelper
@@ -37,29 +36,12 @@ import org.eclipse.scout.sdk.s2i.EclipseScoutBundle
 import org.eclipse.scout.sdk.s2i.containingSourceFolder
 import org.eclipse.scout.sdk.s2i.environment.IdeaEnvironment
 import org.eclipse.scout.sdk.s2i.util.SourceFolderHelper
-import org.eclipse.scout.sdk.s2i.util.compat.CompatibilityMethodCaller
 import org.jetbrains.jps.model.java.JavaSourceRootType
 import java.util.*
 import java.util.concurrent.TimeUnit
 import java.util.function.BiConsumer
 
 abstract class CreateElementAction<OP : BiConsumer<IEnvironment, IProgress>> : AnAction() {
-
-    companion object {
-        /**
-         * isRestrictedIdentifier was moved from HighlightClassUtil to PsiTypesUtil in IJ 2025.1
-         * Can be removed as soon as IJ 2025.1 is the newest supported version.
-         */
-        private val m_isRestrictedIdentifier = CompatibilityMethodCaller<Boolean>()
-            .withCandidate(PsiTypesUtil::class.java, "isRestrictedIdentifier", String::class.java, LanguageLevel::class.java) {
-                // IJ >= 2025.1
-                it.invokeStatic(*it.parameters)
-            }
-            .withCandidate("com.intellij.codeInsight.daemon.impl.analysis.HighlightClassUtil", "isRestrictedIdentifier", String::class.java.name, LanguageLevel::class.java.name) {
-                // IJ <= 2024.3
-                it.invokeStatic(*it.parameters)
-            }
-    }
 
     override fun actionPerformed(e: AnActionEvent) {
         val dataContext = e.dataContext
@@ -123,7 +105,7 @@ abstract class CreateElementAction<OP : BiConsumer<IEnvironment, IProgress>> : A
             errorMessage = EclipseScoutBundle.message("invalid.java.qualified.name")
         }
         val shortName = StringUtil.getShortName(name)
-        if (m_isRestrictedIdentifier.invoke(shortName, level)) {
+        if (PsiTypesUtil.isRestrictedIdentifier(shortName, level)) {
             errorMessage = JavaErrorBundle.message("restricted.identifier", shortName)
         }
         return errorMessage

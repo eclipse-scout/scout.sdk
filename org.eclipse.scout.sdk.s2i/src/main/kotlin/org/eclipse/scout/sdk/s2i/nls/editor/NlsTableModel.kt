@@ -27,6 +27,7 @@ import java.util.Collections.singleton
 import java.util.stream.Collectors.toList
 import java.util.stream.Stream
 import javax.swing.table.AbstractTableModel
+import kotlin.jvm.optionals.getOrNull
 import kotlin.streams.toList
 
 class NlsTableModel(val translationManager: TranslationManager, val project: Project) : AbstractTableModel() {
@@ -76,7 +77,7 @@ class NlsTableModel(val translationManager: TranslationManager, val project: Pro
 
     fun rowForTranslation(translation: IStackedTranslation) = translations().indexOf(translation)
 
-    fun rowForTranslationWithKey(key: String): Int {
+    fun rowForTranslationWithKey(key: String?): Int {
         val translations = translations()
         for (i in translations.indices) {
             if (translations[i].key() == key) {
@@ -124,7 +125,7 @@ class NlsTableModel(val translationManager: TranslationManager, val project: Pro
             return entry.key()
         }
         val lang = languageForColumn(columnIndex)
-        return entry.text(lang).orElse("")
+        return entry.text(lang).getOrNull() ?: ""
     }
 
     override fun isCellEditable(rowIndex: Int, columnIndex: Int): Boolean {
@@ -253,30 +254,28 @@ class NlsTableModel(val translationManager: TranslationManager, val project: Pro
             return index
         }
 
-        private fun translationsUpdated(event: TranslationManagerEvent) = event.translation()
-            .map { rowForTranslationWithKey(it.key()) }
-            .filter { it >= 0 }
-            .map {
-                fireTableRowsUpdated(it, it)
-                return@map it
-            }.orElse(-1)
+        private fun translationsUpdated(event: TranslationManagerEvent) = event.translation().getOrNull()
+            ?.let { rowForTranslationWithKey(it.key()) }
+            ?.takeIf { it >= 0 }
+            ?.also { fireTableRowsUpdated(it, it) }
+            ?: -1
 
-        private fun translationsAdded(event: TranslationManagerEvent) = event.translation().map {
+        private fun translationsAdded(event: TranslationManagerEvent) = event.translation().getOrNull()?.let {
             val translations = translations()
             translations.add(it)
             val index = translations.size - 1
             fireTableRowsInserted(index, index)
-            return@map index
-        }.orElse(-1)
+            index
+        } ?: -1
 
-        private fun translationsRemoved(event: TranslationManagerEvent) = event.translation().map {
+        private fun translationsRemoved(event: TranslationManagerEvent) = event.translation().getOrNull()?.let {
             val index = rowForTranslationWithKey(it.key())
             if (index < 0) {
-                return@map -1
+                return@let -1
             }
             translations().removeAt(index)
             fireTableRowsDeleted(index, index)
-            return@map index
-        }.orElse(-1)
+            index
+        } ?: -1
     }
 }

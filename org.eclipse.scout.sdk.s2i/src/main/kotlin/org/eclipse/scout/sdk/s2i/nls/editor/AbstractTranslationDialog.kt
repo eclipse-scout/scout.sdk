@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2024 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -10,8 +10,10 @@
 package org.eclipse.scout.sdk.s2i.nls.editor
 
 import com.intellij.CommonBundle
+import com.intellij.ide.setToolTipText
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.ui.*
+import com.intellij.openapi.util.text.HtmlChunk
 import com.intellij.ui.DocumentAdapter
 import com.intellij.ui.JBColor
 import com.intellij.ui.components.*
@@ -32,6 +34,7 @@ import java.awt.event.KeyEvent
 import java.util.*
 import javax.swing.*
 import javax.swing.event.DocumentEvent
+import kotlin.jvm.optionals.getOrNull
 
 @Suppress("LeakingThis")
 abstract class AbstractTranslationDialog(val project: Project, val languages: Collection<Language>, val translationManager: TranslationManager, val initialKey: String? = null, val initialLanguageShown: Language? = null) :
@@ -72,7 +75,7 @@ abstract class AbstractTranslationDialog(val project: Project, val languages: Co
 
         // Copy to clipboard
         val copyToClipboardField = JBCheckBox(message("copy.key.to.clipboard"), false)
-        copyToClipboardField.toolTipText = message("copy.key.to.clipboard.desc")
+        copyToClipboardField.setToolTipText(HtmlChunk.text(message("copy.key.to.clipboard.desc")))
         copyToClipboardField.isFocusable = true
         m_copyToClipboardField = copyToClipboardField
         rootPanel.add(
@@ -303,7 +306,7 @@ abstract class AbstractTranslationDialog(val project: Project, val languages: Co
                 return
             }
             val oldKey = translationManager.generateNewKey(m_lastDefaultLangText)
-            val curKey = Strings.notBlank(m_keyTextField.text).orElse("")
+            val curKey = Strings.notBlank(m_keyTextField.text).getOrNull() ?: ""
             if (curKey == oldKey) {
                 m_keyTextField.text = translationManager.generateNewKey(defaultLangText)
             }

@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2023 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -22,6 +22,7 @@ import org.eclipse.scout.sdk.core.s.java.apidef.IScoutApi
 import org.eclipse.scout.sdk.core.util.Strings
 import org.eclipse.scout.sdk.s2i.scoutApi
 import org.eclipse.scout.sdk.s2i.template.TemplateHelper
+import kotlin.jvm.optionals.getOrNull
 
 class TemplateCompletionContributor : CompletionContributor() {
 
@@ -43,7 +44,7 @@ class TemplateCompletionContributor : CompletionContributor() {
         }
 
         private fun templateDescriptorToLookupElement(templateDescriptor: TemplateDescriptor, declaringClass: PsiClass, scoutApi: IScoutApi, prefix: String): LookupElement {
-            val description = Strings.notBlank(templateDescriptor.description()).map { " ($it)" }.orElse("")
+            val description = Strings.notBlank(templateDescriptor.description()).getOrNull()?.let { " ($it)" } ?: ""
             val name = templateDescriptor.name()
             val element = LookupElementBuilder.create(declaringClass, name)
                 .withCaseSensitivity(false)

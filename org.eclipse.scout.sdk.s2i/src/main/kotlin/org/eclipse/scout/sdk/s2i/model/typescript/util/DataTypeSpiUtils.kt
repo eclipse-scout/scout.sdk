@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2025 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -28,6 +28,7 @@ import org.eclipse.scout.sdk.core.typescript.model.spi.FieldSpi
 import org.eclipse.scout.sdk.s2i.model.typescript.IdeaConstantValue
 import org.eclipse.scout.sdk.s2i.model.typescript.IdeaNodeModule
 import org.eclipse.scout.sdk.s2i.util.ES6ImportUtils
+import kotlin.jvm.optionals.getOrNull
 
 object DataTypeSpiUtils {
 
@@ -184,9 +185,7 @@ object DataTypeSpiUtils {
                     arrayDimension++
                     currentConstantValues = currentConstantValues.asSequence()
                         .flatMap { currentConstantValue ->
-                            currentConstantValue.asArray()
-                                .map { it.asSequence() }
-                                .orElse(emptySequence())
+                            currentConstantValue.asArray().getOrNull()?.asSequence() ?: emptySequence()
                         }
                         .toList()
                 } while (currentConstantValues

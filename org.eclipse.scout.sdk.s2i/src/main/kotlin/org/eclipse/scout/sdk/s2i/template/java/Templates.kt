@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2023 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -21,7 +21,7 @@ object Templates {
     const val VALUE_FIELD_TYPE_VARIABLE_NAME = "type"
 
     private lateinit var m_templateProvider: (PsiClass, ScoutModelHierarchy) -> Map<String, TemplateDescriptor>
-    private val m_valueFieldTypes = listOf<String>(java.lang.Long::class.java.name, java.lang.String::class.java.name)
+    private val m_valueFieldTypes = listOf(Long::class.javaObjectType.name, String::class.java.name)
 
     private fun builtInTemplates(hierarchy: ScoutModelHierarchy): Map<String, TemplateDescriptor> {
         val api = hierarchy.api()

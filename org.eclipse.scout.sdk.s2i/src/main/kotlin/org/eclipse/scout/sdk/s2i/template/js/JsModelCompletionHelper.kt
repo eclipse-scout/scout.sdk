@@ -45,6 +45,7 @@ import org.eclipse.scout.sdk.s2i.template.BoolVariableAdapter
 import org.eclipse.scout.sdk.s2i.template.TemplateHelper
 import org.eclipse.scout.sdk.s2i.template.VariableDescriptor
 import javax.swing.Icon
+import kotlin.jvm.optionals.getOrNull
 
 object JsModelCompletionHelper {
 
@@ -307,7 +308,7 @@ object JsModelCompletionHelper {
         fun property(): ScoutJsProperty
         fun icon(): Icon?
         fun tailText(): String? = null
-        fun typeText(): String? = property().type().displayName().orElse("")
+        fun typeText(): String? = property().type().displayName().getOrNull() ?: ""
         fun name(): String
         fun presentableName() = name()
     }

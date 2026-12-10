@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2024 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -22,6 +22,7 @@ import org.eclipse.scout.sdk.s2i.environment.TransactionManager.Companion.callIn
 import org.eclipse.scout.sdk.s2i.environment.TransactionManager.Companion.callInNewTransaction
 import org.eclipse.scout.sdk.s2i.toScoutProgress
 import java.util.concurrent.TimeUnit
+import kotlin.jvm.optionals.getOrNull
 
 open class OperationTask(title: String, project: Project, private val m_transactionManager: TransactionManager? = null, private val m_task: (IdeaProgress) -> Unit) :
     Task.Backgroundable(project, title, true) {
@@ -51,9 +52,9 @@ open class OperationTask(title: String, project: Project, private val m_transact
         SdkLog.debug("Task '{}' finished after {}ms.", title, System.currentTimeMillis() - start)
     }
 
-    fun cancel(): Boolean = m_progress.opt()
-        .map { it.cancel(); true; }
-        .orElse(false)
+    fun cancel(): Boolean = m_progress.opt().getOrNull()
+        ?.let { it.cancel(); true }
+        ?: false
 
     fun schedule() = schedule<Unit>()
 

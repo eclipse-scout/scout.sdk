@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2023 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -9,7 +9,10 @@
  */
 package org.eclipse.scout.sdk.s2i.model.typescript
 
-import org.eclipse.scout.sdk.core.typescript.model.api.*
+import org.eclipse.scout.sdk.core.typescript.model.api.IConstantValue
+import org.eclipse.scout.sdk.core.typescript.model.api.IES6Class
+import org.eclipse.scout.sdk.core.typescript.model.api.IVariable
+import org.eclipse.scout.sdk.core.typescript.model.api.Modifier
 import org.eclipse.scout.sdk.s2i.model.AbstractModelTest
 import org.junit.Assert
 import java.math.BigDecimal
@@ -35,13 +38,13 @@ class IdeaJavaScriptVariableTest : AbstractModelTest("javascript/moduleWithEnums
 
         val centerProperty = enumValue.property("CENTER").orElseThrow()
         assertEquals(3, centerProperty.convertTo(Int::class.java).orElseThrow())
-        assertEquals(3, centerProperty.convertTo(Integer::class.java).orElseThrow())
+        assertEquals(3, centerProperty.convertTo(Int::class.javaObjectType).orElseThrow())
         assertEquals(3.21f, centerProperty.convertTo(Float::class.java).orElseThrow())
-        assertEquals(3.21f, centerProperty.convertTo(java.lang.Float::class.java).orElseThrow())
+        assertEquals(3.21f, centerProperty.convertTo(Float::class.javaObjectType).orElseThrow())
         assertEquals(3L, centerProperty.convertTo(Long::class.java).orElseThrow())
-        assertEquals(3L, centerProperty.convertTo(java.lang.Long::class.java).orElseThrow())
+        assertEquals(3L, centerProperty.convertTo(Long::class.javaObjectType).orElseThrow())
         assertEquals(3.21, centerProperty.convertTo(Double::class.java).orElseThrow())
-        assertEquals(3.21, centerProperty.convertTo(java.lang.Double::class.java).orElseThrow())
+        assertEquals(3.21, centerProperty.convertTo(Double::class.javaObjectType).orElseThrow())
         assertEquals(BigDecimal("3.21"), centerProperty.asBigDecimal().orElseThrow())
         assertEquals(BigInteger("3"), centerProperty.convertTo(BigInteger::class.java).orElseThrow())
 
@@ -52,13 +55,13 @@ class IdeaJavaScriptVariableTest : AbstractModelTest("javascript/moduleWithEnums
 
         val aProperty = next.property("a").orElseThrow()
         assertEquals(11, aProperty.convertTo(Int::class.java).orElseThrow())
-        assertEquals(11, aProperty.convertTo(Integer::class.java).orElseThrow())
+        assertEquals(11, aProperty.convertTo(Int::class.javaObjectType).orElseThrow())
         assertEquals(11.0f, aProperty.convertTo(Float::class.java).orElseThrow())
-        assertEquals(11.0f, aProperty.convertTo(java.lang.Float::class.java).orElseThrow())
+        assertEquals(11.0f, aProperty.convertTo(Float::class.javaObjectType).orElseThrow())
         assertEquals(11L, aProperty.convertTo(Long::class.java).orElseThrow())
-        assertEquals(11L, aProperty.convertTo(java.lang.Long::class.java).orElseThrow())
+        assertEquals(11L, aProperty.convertTo(Long::class.javaObjectType).orElseThrow())
         assertEquals(11.0, aProperty.convertTo(Double::class.java).orElseThrow())
-        assertEquals(11.0, aProperty.convertTo(java.lang.Double::class.java).orElseThrow())
+        assertEquals(11.0, aProperty.convertTo(Double::class.javaObjectType).orElseThrow())
         assertEquals(BigDecimal("11"), aProperty.asBigDecimal().orElseThrow())
         assertEquals(BigInteger("11"), aProperty.convertTo(BigInteger::class.java).orElseThrow())
 

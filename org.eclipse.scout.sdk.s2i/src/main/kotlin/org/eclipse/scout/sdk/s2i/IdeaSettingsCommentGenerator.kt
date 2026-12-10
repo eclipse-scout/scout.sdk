@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2025 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -37,6 +37,7 @@ import org.eclipse.scout.sdk.core.util.Strings
 import org.eclipse.scout.sdk.s2i.environment.IdeaEnvironment.Factory.computeInReadAction
 import java.nio.file.Path
 import java.util.*
+import kotlin.jvm.optionals.getOrNull
 
 open class IdeaSettingsCommentGenerator : IDefaultElementCommentGeneratorSpi, ProjectActivity, DumbAware {
 
@@ -80,12 +81,12 @@ open class IdeaSettingsCommentGenerator : IDefaultElementCommentGeneratorSpi, Pr
 
     protected fun computeFileHeaderTemplateFor(target: ICompilationUnitGenerator<*>, fileTemplateManager: FileTemplateManager): String? {
         val pat = fileTemplateManager.getPattern(FileTemplateManager.FILE_HEADER_TEMPLATE_NAME) ?: return null
-        val pckName = target.packageName().orElse("")
+        val pckName = target.packageName().getOrNull() ?: ""
         val props = defaultProperties(fileTemplateManager)
         props[FileTemplate.ATTRIBUTE_DIR_PATH] = pckName.replace('.', '/')
         props[FileTemplate.ATTRIBUTE_PACKAGE_NAME] = pckName
-        props[FileTemplate.ATTRIBUTE_FILE_NAME] = target.fileName().orElse("")
-        props[FileTemplate.ATTRIBUTE_NAME] = target.elementName().orElse("")
+        props[FileTemplate.ATTRIBUTE_FILE_NAME] = target.fileName().getOrNull() ?: ""
+        props[FileTemplate.ATTRIBUTE_NAME] = target.elementName().getOrNull() ?: ""
         return pat.getText(props)
     }
 

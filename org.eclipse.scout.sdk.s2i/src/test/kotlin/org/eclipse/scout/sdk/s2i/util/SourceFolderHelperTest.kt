@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2025 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -12,10 +12,7 @@ package org.eclipse.scout.sdk.s2i.util
 import com.intellij.openapi.module.Module
 import com.intellij.openapi.module.ModuleManager
 import com.intellij.openapi.project.Project
-import com.intellij.openapi.roots.ContentEntry
-import com.intellij.openapi.roots.ModuleRootManager
-import com.intellij.openapi.roots.ModuleRootModel
-import com.intellij.openapi.roots.SourceFolder
+import com.intellij.openapi.roots.*
 import com.intellij.openapi.vfs.VirtualFile
 import junit.framework.TestCase
 import org.eclipse.scout.sdk.core.java.ISourceFolders
@@ -36,6 +33,7 @@ class SourceFolderHelperTest : TestCase() {
 
     private val m_project = mock(Project::class.java, "project")
     private val m_moduleManager = mock(ModuleManager::class.java, "moduleManager")
+    private val m_projectRootManager = mock(ProjectRootManager::class.java, "projectRootManager")
 
     private val m_findClasspathEntryMap: MutableMap<VirtualFile, IClasspathEntry> = HashMap()
     private val m_findClasspathEntry: (VirtualFile?) -> IClasspathEntry? = { m_findClasspathEntryMap[it] }
@@ -168,6 +166,7 @@ class SourceFolderHelperTest : TestCase() {
 
     private fun initProject() {
         `when`(m_project.getService(same(ModuleManager::class.java))).thenAnswer { m_moduleManager }
+        `when`(m_project.getService(same(ProjectRootManager::class.java))).thenAnswer { m_projectRootManager }
     }
 
     private fun initModules() {
@@ -387,8 +386,8 @@ class SourceFolderHelperTest : TestCase() {
         `when`(rm.module).thenAnswer { m }
 
         val mrm: ModuleRootManager = mock(ModuleRootManager::class.java, "$m - ModuleRootManager")
-        @Suppress("UnstableApiUsage", "DEPRECATION")
-        `when`(m.getComponent(same(ModuleRootManager::class.java))).thenAnswer { mrm }
+        @Suppress("JetBrainsInternalApiUsage")
+        `when`(m_projectRootManager.getModuleRootManager(same(m))).thenAnswer { mrm }
         `when`(mrm.contentEntries).thenAnswer { arrayOf(ce) }
 
         val vf = mock(VirtualFile::class.java, "$sf - VirtualFile")

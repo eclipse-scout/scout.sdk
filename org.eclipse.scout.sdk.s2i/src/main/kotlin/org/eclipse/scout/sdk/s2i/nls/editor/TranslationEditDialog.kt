@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2024 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -19,6 +19,7 @@ import org.eclipse.scout.sdk.core.s.nls.manager.TranslationManager
 import org.eclipse.scout.sdk.core.util.Strings
 import org.eclipse.scout.sdk.s2i.EclipseScoutBundle
 import java.util.stream.Collectors.toList
+import kotlin.jvm.optionals.getOrNull
 
 class TranslationEditDialog(project: Project, val translation: IStackedTranslation, manager: TranslationManager, initialLanguageShown: Language? = null) :
     AbstractTranslationDialog(project, translation.languagesOfAllStores().collect(toList()), manager, translation.key(), initialLanguageShown) {
@@ -36,7 +37,7 @@ class TranslationEditDialog(project: Project, val translation: IStackedTranslati
     override fun isDialogChanged() = languageTextFields().any {
         val language = it.key
         val textFieldContent = it.value.text
-        translation.text(language).orElse("") != Strings.notEmpty(textFieldContent).orElse("")
+        (translation.text(language).getOrNull() ?: "") != (Strings.notEmpty(textFieldContent).getOrNull() ?: "")
     }
 
     override fun doSave(result: Translation) {

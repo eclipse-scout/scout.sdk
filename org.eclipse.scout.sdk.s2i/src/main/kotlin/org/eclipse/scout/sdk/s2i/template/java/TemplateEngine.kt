@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2025 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -24,6 +24,7 @@ import org.eclipse.scout.sdk.s2i.util.VelocityRunner
 import java.util.Collections.emptyList
 import java.util.regex.MatchResult
 import java.util.regex.Pattern
+import kotlin.jvm.optionals.getOrNull
 
 class TemplateEngine(val templateDescriptor: TemplateDescriptor, val context: TemplateContext) {
 
@@ -35,10 +36,10 @@ class TemplateEngine(val templateDescriptor: TemplateDescriptor, val context: Te
         const val VALUE_OPTION_DEFAULT_VAL = "default"
         const val VALUE_OPTION_UNCHANGED = "unchanged"
 
-        private val DECLARING_TYPE_ARG_REGEX = Pattern.compile("\\\$declaringTypeArg\\(([\\w.]+),\\s*(\\d+),\\s*($VALUE_OPTION_BOX|$VALUE_OPTION_UNBOX|$VALUE_OPTION_DEFAULT_VAL|$VALUE_OPTION_UNCHANGED)\\)\\$")
-        private val ENCLOSING_INSTANCE_FQN_REGEX = Pattern.compile("\\\$enclosingInstanceInScopeFqn\\((.*)\\)\\$")
-        private val CLASS_ID_REGEX = Pattern.compile("\\\$newClassId\\(\\)\\$")
-        private val UNIQUE_ID_REGEX = Pattern.compile("\\\$newUniqueId\\((.+)\\)\\$")
+        private val DECLARING_TYPE_ARG_REGEX = Pattern.compile($$"\\$declaringTypeArg\\(([\\w.]+),\\s*(\\d+),\\s*($$VALUE_OPTION_BOX|$$VALUE_OPTION_UNBOX|$$VALUE_OPTION_DEFAULT_VAL|$$VALUE_OPTION_UNCHANGED)\\)\\$")
+        private val ENCLOSING_INSTANCE_FQN_REGEX = Pattern.compile($$"\\$enclosingInstanceInScopeFqn\\((.*)\\)\\$")
+        private val CLASS_ID_REGEX = Pattern.compile($$"\\$newClassId\\(\\)\\$")
+        private val UNIQUE_ID_REGEX = Pattern.compile($$"\\$newUniqueId\\((.+)\\)\\$")
     }
 
     private val m_resolvedTypeArgs = HashMap<Pair<String, Int>, String>()
@@ -51,11 +52,12 @@ class TemplateEngine(val templateDescriptor: TemplateDescriptor, val context: Te
     val keyStrokes = getKeyStrokeOptions()
 
     fun buildTemplate(): String {
+        val serialAnnotationEnabled = context.scoutApi.api(ISerialApi::class.java).getOrNull()?.isSerialAnnotationEnabled ?: false
         val templateSource = VelocityRunner()
             .withProperties(buildScoutRtConstants())
             .withProperty(TemplateDescriptor.PREDEFINED_CONSTANT_IN_EXTENSION, context.declaringClass.isInstanceOf(context.scoutApi.IExtension()))
             .withProperty(TemplateDescriptor.PREDEFINED_CONSTANT_MENU_SUPPORTED, menuTypes.isNotEmpty())
-            .withProperty(TemplateDescriptor.PREDEFINED_CONSTANT_SERIAL_ANNOTATION_ENABLED, context.scoutApi.api(ISerialApi::class.java).map { it.isSerialAnnotationEnabled }.orElse(false))
+            .withProperty(TemplateDescriptor.PREDEFINED_CONSTANT_SERIAL_ANNOTATION_ENABLED, serialAnnotationEnabled)
             .withPostProcessor(DECLARING_TYPE_ARG_REGEX, this::resolveDeclaringTypeArgument)
             .withPostProcessor(UNIQUE_ID_REGEX) { UniqueIds.next(it.group(1)) }
             .withPostProcessor(ENCLOSING_INSTANCE_FQN_REGEX, this::resolveEnclosingInstanceFqn)
@@ -109,9 +111,13 @@ class TemplateEngine(val templateDescriptor: TemplateDescriptor, val context: Te
             "$ctrl, \"C\"",
             "$ctrl, $shift, \"E\"",
             "$alt, $iKeyStroke.F11"
-        )
-            .map { "${context.scoutApi.AbstractAction().fqn()}.${context.scoutApi.AbstractAction().combineKeyStrokesMethodName()}($it)" }
-        return fKeys + actionKeys + cursors + combinedSamples
+        ).map { "${context.scoutApi.AbstractAction().fqn()}.${context.scoutApi.AbstractAction().combineKeyStrokesMethodName()}($it)" }
+        return buildList {
+            addAll(fKeys)
+            addAll(actionKeys)
+            addAll(cursors)
+            addAll(combinedSamples)
+        }
     }
 
     private fun menuTypeMapping(): Map<String, List<String>> {
@@ -174,7 +180,7 @@ class TemplateEngine(val templateDescriptor: TemplateDescriptor, val context: Te
             val owner = context.declaringClass.findEnclosingClass(typeArgDeclaringClassFqn, context.scoutApi, true)
             owner?.resolveTypeArgument(typeArgIndex, typeArgDeclaringClassFqn)
                 ?.getCanonicalText(false)
-                ?: Object::class.java.name
+                ?: Any::class.java.name
         }
         return when (postProcessing) {
             VALUE_OPTION_BOX -> JavaTypes.boxPrimitive(type)

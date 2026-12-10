@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2023 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -33,6 +33,7 @@ import org.eclipse.scout.sdk.s2i.environment.IdeaEnvironment.Factory.callInIdeaE
 import org.eclipse.scout.sdk.s2i.environment.IdeaProgress
 import java.nio.file.Path
 import java.nio.file.Paths
+import kotlin.jvm.optionals.getOrNull
 import kotlin.streams.asSequence
 
 open class UnusedTranslationInspection : GlobalInspectionTool() {
@@ -72,7 +73,7 @@ open class UnusedTranslationInspection : GlobalInspectionTool() {
         unusedKeys.forEach { createProblems(store, it, psiManager, inspectionManager, context, processor) }
 
     protected fun createProblems(store: ITranslationStore, unusedKey: String, psiManager: PsiManager, inspectionManager: InspectionManager, context: GlobalInspectionContext, processor: ProblemDescriptionsProcessor) {
-        val lang = store.get(unusedKey).get().languages().sorted().findFirst().orElse(Language.LANGUAGE_DEFAULT)
+        val lang = store.get(unusedKey).get().languages().sorted().findFirst().getOrNull() ?: Language.LANGUAGE_DEFAULT
         val propertiesFile = store.resolvePropertiesFile(lang, psiManager) ?: return
         val psiFile = propertiesFile.containingFile // don't pass the exact property but only the file and the property range instead. the property might become invalid when applying multiple fixes on the same file!
         val propertyElementRange = propertiesFile.findPropertyByKey(unusedKey)?.psiElement?.textRange

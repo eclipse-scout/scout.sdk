@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2025 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -33,6 +33,7 @@ import org.eclipse.scout.sdk.core.util.Strings
 import org.eclipse.scout.sdk.s2i.EclipseScoutBundle.message
 import java.util.logging.Level
 import javax.swing.ScrollPaneConstants
+import kotlin.jvm.optionals.getOrNull
 
 open class IdeaLogger : ISdkConsoleSpi, ProjectActivity, DumbAware {
 
@@ -78,7 +79,7 @@ open class IdeaLogger : ISdkConsoleSpi, ProjectActivity, DumbAware {
         var text = msg.text()
         val primaryThrowable = msg.firstThrowable()
         if (Strings.isBlank(text) && primaryThrowable.isPresent) {
-            text = Strings.notBlank(primaryThrowable.orElseThrow().message).orElse("Error")
+            text = Strings.notBlank<String>(primaryThrowable.orElseThrow().message).getOrNull() ?: "Error"
         }
         if (Strings.isBlank(text)) {
             return // no balloon for empty log message

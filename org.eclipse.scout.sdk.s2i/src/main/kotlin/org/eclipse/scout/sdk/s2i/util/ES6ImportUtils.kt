@@ -25,11 +25,12 @@ import org.eclipse.scout.sdk.core.util.Strings
 import org.eclipse.scout.sdk.s2i.resolveLocalPath
 import java.nio.file.Paths
 import java.util.*
+import kotlin.jvm.optionals.getOrNull
 
 object ES6ImportUtils {
 
     fun createOrUpdateImport(importedElement: INodeElement, importAlias: String?, modelOfImporter: INodeModule, importerElement: PsiElement) {
-        var importName = importedElement.moduleExportNames().stream().findAny().orElse(importedElement.name()) // use any of the exported names for the element
+        var importName = importedElement.moduleExportNames().stream().findAny().getOrNull() ?: importedElement.name() // use any of the exported names for the element
         val firstDot = importName.indexOf('.')
         if (firstDot > 0) importName = importName.take(firstDot)
 

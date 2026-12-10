@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2025 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -14,6 +14,7 @@ import org.eclipse.scout.sdk.core.util.FinalValue
 import javax.swing.text.AbstractDocument
 import javax.swing.text.AttributeSet
 import javax.swing.text.DocumentFilter
+import kotlin.jvm.optionals.getOrNull
 
 /**
  * A [JBTextField] that allows to specify a max length
@@ -46,7 +47,7 @@ class TextFieldWithMaxLen(text: String = "", columns: Int = 0, maxLength: Int = 
                 length.set(filter.maxLength)
             }
         }
-        return length.opt().orElse(UNLIMITED)
+        return length.opt().getOrNull() ?: UNLIMITED
     }
 
     private fun withDocument(runnable: (AbstractDocument) -> Unit) {

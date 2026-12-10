@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2025 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -11,6 +11,7 @@ package org.eclipse.scout.sdk.s2i.nls.editor
 
 import com.intellij.find.impl.RegExHelpPopup
 import com.intellij.icons.AllIcons
+import com.intellij.ide.setToolTipText
 import com.intellij.openapi.actionSystem.*
 import com.intellij.openapi.fileChooser.FileChooser
 import com.intellij.openapi.fileChooser.FileChooserDescriptor
@@ -23,6 +24,7 @@ import com.intellij.openapi.ui.MessageType
 import com.intellij.openapi.ui.popup.Balloon
 import com.intellij.openapi.ui.popup.JBPopupFactory
 import com.intellij.openapi.util.registry.Registry
+import com.intellij.openapi.util.text.HtmlChunk
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.ui.BalloonImpl
 import com.intellij.ui.DocumentAdapter
@@ -47,7 +49,6 @@ import org.eclipse.scout.sdk.s2i.resolvePsi
 import org.eclipse.scout.sdk.s2i.ui.IndexedFocusTraversalPolicy
 import org.eclipse.scout.sdk.s2i.ui.TextFieldWithMaxLen
 import org.eclipse.scout.sdk.s2i.util.Xlsx
-import org.eclipse.scout.sdk.s2i.util.compat.CompatibilityMethodCaller
 import java.awt.Desktop
 import java.awt.GridBagConstraints
 import java.awt.GridBagLayout
@@ -438,19 +439,8 @@ class NlsEditorContent(val project: Project, val translationManager: Translation
         override fun getActionUpdateThread() = ActionUpdateThread.EDT
 
         override fun actionPerformed(e: AnActionEvent) {
-            // Can be removed as soon as IJ 2025.1 is the newest supported version
-            val newFileSaverDescriptor = CompatibilityMethodCaller<FileSaverDescriptor>()
-                .withCandidate(FileSaverDescriptor::class.java, CompatibilityMethodCaller.CONSTRUCTOR_NAME, String::class.java, String::class.java) {
-                    // >= IJ 2025.1: no argument for extensions filter
-                    return@withCandidate it.invokeStatic(message("export.translations"), message("export.translations.desc"))
-                }
-                .withCandidate(FileSaverDescriptor::class.java, CompatibilityMethodCaller.CONSTRUCTOR_NAME, String::class.java, String::class.java, Array<String>::class.java) {
-                    // <= IJ 2024.3: with extra vararg argument for extension filters (not used)
-                    return@withCandidate it.invokeStatic(message("export.translations"), message("export.translations.desc"), emptyArray<String>())
-                }
-
             val extension = "xlsx"
-            val fileSaverDescriptor = newFileSaverDescriptor.invoke()
+            val fileSaverDescriptor = FileSaverDescriptor(message("export.translations"), message("export.translations.desc"))
             fileSaverDescriptor.withExtensionFilter(extension)
             var file = FileChooserFactory.getInstance().createSaveFileDialog(fileSaverDescriptor, project)
                 .save(null as VirtualFile? /* cast required (overloads) */, null)
@@ -520,7 +510,7 @@ class NlsEditorContent(val project: Project, val translationManager: Translation
             inheritedLayout.gridy = 0
             inheritedLayout.insets = JBUI.insetsLeft(16)
             m_hideInherited.addActionListener { filterChanged() }
-            m_hideInherited.toolTipText = message("hide.inherited.rows.desc", primaryStore.service().type().name())
+            m_hideInherited.setToolTipText(HtmlChunk.text(message("hide.inherited.rows.desc", primaryStore.service().type().name())))
             m_hideInherited.isFocusable = true
             add(m_hideInherited, inheritedLayout)
 
@@ -529,7 +519,7 @@ class NlsEditorContent(val project: Project, val translationManager: Translation
             readOnlyRowsLayout.gridy = 0
             readOnlyRowsLayout.insets = JBUI.insetsLeft(12)
             m_hideRowsWithOnlyReadOnly.addActionListener { filterChanged() }
-            m_hideRowsWithOnlyReadOnly.toolTipText = message("hide.dependency.translations.desc")
+            m_hideRowsWithOnlyReadOnly.setToolTipText(HtmlChunk.text(message("hide.dependency.translations.desc")))
             m_hideRowsWithOnlyReadOnly.isFocusable = true
             add(m_hideRowsWithOnlyReadOnly, readOnlyRowsLayout)
 
@@ -538,7 +528,7 @@ class NlsEditorContent(val project: Project, val translationManager: Translation
             readOnlyLanguagesLayout.gridy = 0
             readOnlyLanguagesLayout.insets = JBUI.insets(0, 12, 0, 4)
             m_hideLanguagesWithOnlyReadOnly.addActionListener { filterChanged() }
-            m_hideLanguagesWithOnlyReadOnly.toolTipText = message("hide.dependency.languages.desc")
+            m_hideLanguagesWithOnlyReadOnly.setToolTipText(HtmlChunk.text(message("hide.dependency.languages.desc")))
             m_hideLanguagesWithOnlyReadOnly.isFocusable = true
             add(m_hideLanguagesWithOnlyReadOnly, readOnlyLanguagesLayout)
         }

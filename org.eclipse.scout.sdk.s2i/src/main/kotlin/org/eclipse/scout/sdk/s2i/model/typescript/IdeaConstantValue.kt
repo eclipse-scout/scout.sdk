@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2025 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -44,13 +44,13 @@ open class IdeaConstantValue(val ideaModule: IdeaNodeModule, internal val elemen
         var unwrapped = element
         // unwraps until no longer possible or for max. 10 levels
         // necessary as the wrapper elements may be nested in different combinations
-        for (level in 0..9) {
-            unwrapped = when (unwrapped) {
-                is JSParenthesizedExpression -> unwrapped.innerExpression
-                is TypeScriptAsExpression -> unwrapped.expression
-                is JSNewExpression -> unwrapped.methodExpression
-                is TypeScriptExpressionWithTypeArguments -> unwrapped.expression
-                else -> return@computeIfAbsentAndGet unwrapped
+        repeat(10) {
+            unwrapped = when (val current = unwrapped) {
+                is JSParenthesizedExpression -> current.innerExpression
+                is TypeScriptAsExpression -> current.expression
+                is JSNewExpression -> current.methodExpression
+                is TypeScriptExpressionWithTypeArguments -> current.expression
+                else -> return@computeIfAbsentAndGet current
             }
         }
         return@computeIfAbsentAndGet unwrapped
@@ -93,19 +93,18 @@ open class IdeaConstantValue(val ideaModule: IdeaNodeModule, internal val elemen
 
                 IES6Class::class.java -> tryConvertToES6Class()
 
-                String::class.java,
-                java.lang.String::class.java -> tryConvertToString()
+                String::class.java -> tryConvertToString()
 
                 Boolean::class.java,
-                java.lang.Boolean::class.java -> tryConvertToBoolean()
+                Boolean::class.javaObjectType -> tryConvertToBoolean()
 
-                Integer::class.java,
+                Int::class.javaObjectType,
                 Int::class.java,
-                java.lang.Float::class.java,
+                Float::class.javaObjectType,
                 Float::class.java,
-                java.lang.Long::class.java,
+                Long::class.javaObjectType,
                 Long::class.java,
-                java.lang.Double::class.java,
+                Double::class.javaObjectType,
                 Double::class.java,
                 BigDecimal::class.java,
                 BigInteger::class.java -> tryConvertToNumber(expectedType)
@@ -168,32 +167,32 @@ open class IdeaConstantValue(val ideaModule: IdeaNodeModule, internal val elemen
         if (requestedNumberType.isInstance(value)) return value
 
         when (requestedNumberType) {
-            Float::class.java, java.lang.Float::class.java -> value.toFloat()
-            Double::class.java, java.lang.Double::class.java -> value.toDouble()
+            Float::class.java, Float::class.javaObjectType -> value.toFloat()
+            Double::class.java, Double::class.javaObjectType -> value.toDouble()
             else -> null
         }?.let { return it }
 
         when (value) {
             is BigInteger -> {
                 when (requestedNumberType) {
-                    Int::class.java, Integer::class.java -> value.intValueExact()
-                    Long::class.java, java.lang.Long::class.java -> value.longValueExact()
+                    Int::class.java, Int::class.javaObjectType -> value.intValueExact()
+                    Long::class.java, Long::class.javaObjectType -> value.longValueExact()
                     else -> null
                 }?.let { return it }
             }
 
             is BigDecimal -> {
                 when (requestedNumberType) {
-                    Int::class.java, Integer::class.java -> value.intValueExact()
-                    Long::class.java, java.lang.Long::class.java -> value.longValueExact()
+                    Int::class.java, Int::class.javaObjectType -> value.intValueExact()
+                    Long::class.java, Long::class.javaObjectType -> value.longValueExact()
                     else -> null
                 }?.let { return it }
             }
 
             else -> {
                 when (requestedNumberType) {
-                    Int::class.java, Integer::class.java -> value.toInt()
-                    Long::class.java, java.lang.Long::class.java -> value.toLong()
+                    Int::class.java, Int::class.javaObjectType -> value.toInt()
+                    Long::class.java, Long::class.javaObjectType -> value.toLong()
                     else -> null
                 }?.let { return it }
             }

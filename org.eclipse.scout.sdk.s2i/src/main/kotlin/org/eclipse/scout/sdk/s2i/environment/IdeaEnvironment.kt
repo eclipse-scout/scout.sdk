@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2025 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -49,6 +49,7 @@ import java.nio.file.Path
 import java.util.*
 import java.util.concurrent.Callable
 import java.util.concurrent.ConcurrentHashMap
+import kotlin.jvm.optionals.getOrNull
 import kotlin.streams.asStream
 
 
@@ -70,7 +71,7 @@ open class IdeaEnvironment private constructor(val project: Project) : AbstractE
          */
         fun <T> callInIdeaEnvironment(project: Project, title: String, task: (IdeaEnvironment, IdeaProgress) -> T): IFuture<T> {
             val result = FinalValue<T>()
-            val name = Strings.notBlank(title).orElseGet { toStringIfOverwritten(task).orElse(message("unnamed.task.x", task)) }
+            val name = Strings.notBlank(title).getOrNull() ?: toStringIfOverwritten(task).getOrNull() ?: message("unnamed.task.x", task)
             val job = OperationTask(name, project) { progress ->
                 callInIdeaEnvironmentSync(project, progress) { e, p ->
                     result.setIfAbsent(task(e, p))
