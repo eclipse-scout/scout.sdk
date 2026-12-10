@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2023 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -9,9 +9,6 @@
  */
 package org.eclipse.scout.sdk.core.java.builder.comment;
 
-import java.io.BufferedReader;
-import java.io.IOException;
-import java.io.StringReader;
 import java.util.regex.Pattern;
 
 import org.eclipse.scout.sdk.core.builder.ISourceBuilder;
@@ -20,7 +17,6 @@ import org.eclipse.scout.sdk.core.java.builder.IJavaBuilderContext;
 import org.eclipse.scout.sdk.core.java.model.api.IJavaEnvironment;
 import org.eclipse.scout.sdk.core.util.CoreUtils;
 import org.eclipse.scout.sdk.core.util.Ensure;
-import org.eclipse.scout.sdk.core.util.SdkException;
 import org.eclipse.scout.sdk.core.util.Strings;
 
 /**
@@ -113,24 +109,14 @@ public class CommentBuilder<TYPE extends ICommentBuilder<TYPE>> extends SourceBu
     }
     nl();
 
-    try (var inputReader = new BufferedReader(new StringReader(comment))) {
-      var line = inputReader.readLine();
-      while (line != null) {
-        if (!REGEX_COMMENT_PATTERN1.matcher(line).matches() && !REGEX_COMMENT_PATTERN2.matcher(line).matches()) {
-          if (REGEX_COMMENT_PATTERN3.matcher(line).matches()) {
-            append(line);
+    comment.lines()
+        .filter(line -> !REGEX_COMMENT_PATTERN1.matcher(line).matches() && !REGEX_COMMENT_PATTERN2.matcher(line).matches())
+        .forEach(line -> {
+          if (!REGEX_COMMENT_PATTERN3.matcher(line).matches()) {
+            append("* ");
           }
-          else {
-            append("* ").append(line);
-          }
-          nl();
-        }
-        line = inputReader.readLine();
-      }
-    }
-    catch (IOException e) {
-      throw new SdkException("Unable to format comment.", e);
-    }
+          append(line).nl();
+        });
 
     return appendBlockCommentEnd()
         .nl();

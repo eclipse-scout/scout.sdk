@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2023 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -22,7 +22,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
-@SuppressWarnings("ResultOfMethodCallIgnored")
+@SuppressWarnings({"DataFlowIssue", "ResultOfMethodCallIgnored", "WriteOnlyObject"})
 public class StagingTest {
 
   private File tempDir;
@@ -48,9 +48,6 @@ public class StagingTest {
     FileUtility.deleteFile(tempDir);
   }
 
-  /**
-   * @throws MojoExecutionException
-   */
   @Test
   public void testCreateCompositeRepo() throws MojoExecutionException {
     var stagingMojo = new StagingMojo();
@@ -75,9 +72,6 @@ public class StagingTest {
     }
   }
 
-  /**
-   * @throws MojoExecutionException
-   */
   @Test
   public void testCreateStageZip() throws MojoExecutionException {
     var stagingMojo = new StagingMojo();
@@ -86,9 +80,6 @@ public class StagingTest {
     assertTrue(zipFile.exists());
   }
 
-  /**
-   * @throws MojoExecutionException
-   */
   @Test
   public void testAppendChildXML() throws MojoExecutionException {
     var stagingMojo = new StagingMojo();
@@ -96,9 +87,6 @@ public class StagingTest {
     StagingMojo.appendChild(getTestXMLFile(), "test");
   }
 
-  /**
-   * @throws MojoExecutionException
-   */
   @Test
   public void testAppendChildJAR() throws MojoExecutionException {
     var stagingMojo = new StagingMojo();

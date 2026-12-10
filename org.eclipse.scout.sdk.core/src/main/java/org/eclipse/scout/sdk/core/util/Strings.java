@@ -306,7 +306,7 @@ public final class Strings {
    *           if the {@link CharSequence} is {@code null}.
    */
   public static int indexOf(char toBeFound, CharSequence searchIn, int start, int end) {
-    var limit = Math.max(Math.min(end, searchIn.length()), 0);
+    var limit = Math.clamp(end, 0, searchIn.length());
     //noinspection Convert2streamapi
     for (var i = start; i < limit; i++) {
       if (toBeFound == searchIn.charAt(i)) {

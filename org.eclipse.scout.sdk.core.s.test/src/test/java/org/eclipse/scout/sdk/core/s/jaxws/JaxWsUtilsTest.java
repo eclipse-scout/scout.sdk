@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2023 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -18,7 +18,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
 import java.io.Reader;
-import java.io.StringReader;
 import java.util.Arrays;
 import java.util.List;
 
@@ -258,7 +257,7 @@ public class JaxWsUtilsTest {
 
   protected static void assertBindingPathsIn(String xml, String wsdlName, List<String> expectedPaths) throws SAXException, IOException, ParserConfigurationException, XPathExpressionException {
     Document d;
-    try (Reader r = new StringReader(xml)) {
+    try (var r = Reader.of(xml)) {
       d = Xml.createDocumentBuilder().parse(new InputSource(r));
     }
     var bindingPathsFromPom = JaxWsUtils.getBindingPathsFromPom(d, wsdlName, ScoutApi.latest());

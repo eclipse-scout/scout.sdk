@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2025 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -54,13 +54,13 @@ public class AnnotationQuery<T> extends AbstractQuery<T> implements Predicate<IA
   public AnnotationQuery(IType containerType, JavaElementSpi owner) {
     m_containerType = containerType;
     m_ownerInLevelFinder = switch (owner) {
-      case TypeSpi ignored -> Optional::of;
+      case TypeSpi _ -> Optional::of;
       case MethodSpi methodSpi -> getMethodLookup(methodSpi);
-      case FieldSpi ignored -> level -> level.fields().withName(owner.getElementName()).first();
+      case FieldSpi _ -> level -> level.fields().withName(owner.getElementName()).first();
       case MethodParameterSpi param -> getMethodLookup(param.getDeclaringMethod())
           .andThen(method -> method
               .flatMap(m -> ((IMethod) m).parameters().item(param.getIndex())));
-      case PackageSpi ignored -> Optional::of;
+      case PackageSpi _ -> Optional::of;
       case null, default -> throw new IllegalArgumentException("Unsupported annotation container: " + (owner == null ? "null" : owner.getClass().getName()));
     };
   }

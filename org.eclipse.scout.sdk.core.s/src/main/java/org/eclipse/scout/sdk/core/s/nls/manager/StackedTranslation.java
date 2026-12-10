@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2025 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -35,9 +35,11 @@ public class StackedTranslation extends Translation implements IStackedTranslati
   private Map<Language, ITranslationEntry> m_entriesByLanguage; // created on first use
 
   protected StackedTranslation(SequencedCollection<ITranslationEntry> entries) {
-    super(entries.getFirst().key()); // element must exist
+    Ensure.isTrue(entries != null && !entries.isEmpty(), "A stacked translation requires at least one entry.");
+    //noinspection DataFlowIssue
     m_entries = entries.stream()
         .collect(toMap(ITranslationEntry::store, Function.identity(), Ensure::failOnDuplicates));
+    super(entries.getFirst().key());
   }
 
   @Override

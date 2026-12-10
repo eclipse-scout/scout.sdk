@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2023 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -9,7 +9,6 @@
  */
 package org.eclipse.scout.sdk.core.util;
 
-import org.eclipse.scout.sdk.core.log.FormattingTuple;
 import org.eclipse.scout.sdk.core.log.MessageFormatter;
 
 /**
@@ -40,14 +39,11 @@ public class SdkException extends RuntimeException {
    *          exception's cause if of type {@link Throwable} and not referenced in the message.
    */
   public SdkException(CharSequence message, Object... args) {
-    this(MessageFormatter.arrayFormat(message, args));
+    var format = MessageFormatter.arrayFormat(message, args);
+    super(format.message(), format.firstThrowable().orElse(null));
   }
 
   public SdkException(Throwable cause) {
     this("", cause);
-  }
-
-  protected SdkException(FormattingTuple format) {
-    super(format.message(), format.firstThrowable().orElse(null));
   }
 }

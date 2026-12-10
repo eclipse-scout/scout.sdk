@@ -62,7 +62,7 @@ public abstract class AbstractJob extends Job {
       try {
         Job.getJobManager().join(family, null);
       }
-      catch (OperationCanceledException e) {
+      catch (OperationCanceledException _) {
         //nop
       }
       catch (InterruptedException e) {

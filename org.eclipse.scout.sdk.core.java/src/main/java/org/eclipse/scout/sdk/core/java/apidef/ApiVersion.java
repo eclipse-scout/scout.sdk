@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2025 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -133,7 +133,7 @@ public class ApiVersion implements Comparable<ApiVersion> {
    * @return A copy of the first n segments of the version. Never returns {@code null}.
    */
   public int[] segments(int n) {
-    return Arrays.copyOf(m_segments, Math.max(0, Math.min(n, m_segments.length)));
+    return Arrays.copyOf(m_segments, Math.clamp(n, 0, m_segments.length));
   }
 
   /**

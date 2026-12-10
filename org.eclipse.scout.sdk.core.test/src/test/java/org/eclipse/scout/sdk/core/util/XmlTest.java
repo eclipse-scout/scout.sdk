@@ -16,7 +16,7 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
-import java.io.StringReader;
+import java.io.Reader;
 import java.nio.file.Files;
 import java.nio.file.Path;
 
@@ -40,7 +40,7 @@ public class XmlTest {
   @Test
   public void testGetFirstChildElement() throws SAXException, IOException, ParserConfigurationException {
     var b = Xml.createDocumentBuilder();
-    var xml = b.parse(new InputSource(new StringReader("<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"no\"?><root><!--comment--><element>whatever</element><element>another</element></root>")));
+    var xml = b.parse(new InputSource(Reader.of("<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"no\"?><root><!--comment--><element>whatever</element><element>another</element></root>")));
     var element = Xml.firstChildElement(xml.getDocumentElement(), "element").orElseThrow();
     assertEquals("whatever", element.getTextContent());
 
@@ -63,7 +63,7 @@ public class XmlTest {
         + "<element>whatever</element>"
         + "<element>another</element>"
         + "</root>";
-    var xml = b.parse(new InputSource(new StringReader(xmlContent)));
+    var xml = b.parse(new InputSource(Reader.of(xmlContent)));
 
     var xmlString = Xml.writeDocument(xml, false).toString();
     assertEquals(xmlContent, xmlString);

@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2025 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -138,7 +138,7 @@ public class ResourceTextField extends TextField {
           var newFile = Paths.get(path).toRealPath(); // fails on invalid path
           return newFile.toUri().toURL();
         }
-        catch (Exception ex) {
+        catch (Exception _) {
           // the supplied string is no valid path for this OS. Try as URL
           try {
             return new URI(path).toURL();

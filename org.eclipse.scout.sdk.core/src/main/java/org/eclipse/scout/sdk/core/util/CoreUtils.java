@@ -28,7 +28,6 @@ import java.util.Arrays;
 import java.util.Locale;
 import java.util.Objects;
 import java.util.Optional;
-import java.util.function.Supplier;
 import java.util.regex.Pattern;
 
 import org.eclipse.scout.sdk.core.log.SdkLog;
@@ -278,28 +277,6 @@ public final class CoreUtils {
       return false;
     }
     return !(Math.abs(d1 - d2) <= Math.abs(delta));
-  }
-
-  /**
-   * Executes the specified {@link Supplier} while the specified {@link ThreadLocal} has the specified context value.
-   *
-   * @param threadLocal
-   *     The {@link ThreadLocal} in which the context should be stored. The initial value of the
-   *     {@link ThreadLocal} must be {@code null}!
-   * @param context
-   *     The context to store. May be {@code null}.
-   * @param callable
-   *     The {@link Supplier} to execute. Must not be {@code null}.
-   */
-  public static <T, R> R callInContext(ThreadLocal<T> threadLocal, T context, Supplier<R> callable) {
-    var orig = threadLocal.get();
-    try {
-      setThreadLocal(threadLocal, context);
-      return callable.get();
-    }
-    finally {
-      setThreadLocal(threadLocal, orig);
-    }
   }
 
   private static <T> void setThreadLocal(ThreadLocal<T> tl, T context) {

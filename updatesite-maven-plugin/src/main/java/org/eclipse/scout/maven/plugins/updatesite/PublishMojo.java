@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2023 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -22,8 +22,8 @@ public class PublishMojo extends AbstractStagingMojo {
   @Parameter(property = "updatesite.staging.area", defaultValue = "/home/data/httpd/download.eclipse.org/scout/stagingArea")
   private String stagingArea;
 
+  @SuppressWarnings("DataFlowIssue")
   @Override
-  @SuppressWarnings("ConstantConditions")
   public void execute() throws MojoExecutionException {
     try {
       var input = getStageTargetDir();

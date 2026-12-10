@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2023 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -152,26 +152,26 @@ public final class FileUtility {
     return Files.readAllBytes(source.toPath());
   }
 
-  @SuppressWarnings({"squid:S1166", "squid:S1141", "NestedTryStatement"})
+  @SuppressWarnings("NestedTryStatement")
   public static void writeDOM(Document doc, File file) throws MojoExecutionException {
     try {
       var tf = TransformerFactory.newInstance();
       try {
         tf.setFeature(XMLConstants.FEATURE_SECURE_PROCESSING, true);
       }
-      catch (TransformerConfigurationException e) {
+      catch (TransformerConfigurationException _) {
         // nop
       }
       try {
         tf.setAttribute(XMLConstants.ACCESS_EXTERNAL_DTD, "");
       }
-      catch (IllegalArgumentException e) {
+      catch (IllegalArgumentException _) {
         // nop
       }
       try {
         tf.setAttribute(XMLConstants.ACCESS_EXTERNAL_STYLESHEET, "");
       }
-      catch (IllegalArgumentException e) {
+      catch (IllegalArgumentException _) {
         // nop
       }
       var transformer = tf.newTransformer();
@@ -195,7 +195,7 @@ public final class FileUtility {
     }
   }
 
-  @SuppressWarnings({"NestedTryStatement", "ResultOfMethodCallIgnored"})
+  @SuppressWarnings("ResultOfMethodCallIgnored")
   public static void extractArchive(File archiveFile, File targetDir) throws IOException {
     var destinationDir = targetDir.getCanonicalFile();
     var destinationPath = destinationDir.toPath();
@@ -247,7 +247,6 @@ public final class FileUtility {
    * @throws ParserConfigurationException
    *           if a {@link DocumentBuilder} cannot be created which satisfies the configuration requested.
    */
-  @SuppressWarnings({"squid:S1166", "HttpUrlsUsage"})
   public static DocumentBuilder createDocumentBuilder() throws ParserConfigurationException {
     var dbf = DocumentBuilderFactory.newInstance();
     Map<String, Boolean> features = new HashMap<>(5);
@@ -265,7 +264,7 @@ public final class FileUtility {
       try {
         dbf.setFeature(feature, enabled);
       }
-      catch (ParserConfigurationException e) {
+      catch (ParserConfigurationException _) {
         // nop
       }
     }

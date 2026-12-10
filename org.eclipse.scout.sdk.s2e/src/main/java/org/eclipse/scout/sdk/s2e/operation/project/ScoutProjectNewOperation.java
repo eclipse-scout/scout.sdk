@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2023 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -104,7 +104,7 @@ public class ScoutProjectNewOperation implements BiConsumer<EclipseEnvironment, 
       propertiesContentType.setDefaultCharset(propertiesEncodingName);
     }
     catch (CoreException e) {
-      SdkLog.warning("Unable to set default encoding for .properties files to '{}'.", propertiesEncodingName);
+      SdkLog.warning("Unable to set default encoding for .properties files to '{}'.", propertiesEncodingName, e);
     }
   }
 

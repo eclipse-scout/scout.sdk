@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2023 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -10,7 +10,6 @@
 package org.eclipse.scout.sdk.s2e.environment;
 
 import static java.util.stream.Collectors.toList;
-import static org.eclipse.scout.sdk.core.util.CoreUtils.callInContext;
 import static org.eclipse.scout.sdk.core.util.Ensure.newFail;
 
 import java.util.Collection;
@@ -34,7 +33,7 @@ import org.eclipse.scout.sdk.s2e.util.S2eUtils;
  */
 public final class WorkingCopyManager implements IWorkingCopyManager {
 
-  private static final ThreadLocal<IWorkingCopyManager> CURRENT = ThreadLocal.withInitial(() -> null);
+  private static final ScopedValue<IWorkingCopyManager> CURRENT = ScopedValue.newInstance();
   private final Set<ICompilationUnit> m_workingCopies;
   private volatile boolean m_open;
 
@@ -48,7 +47,10 @@ public final class WorkingCopyManager implements IWorkingCopyManager {
    *           if no {@link IWorkingCopyManager} is available for the current {@link Thread}.
    */
   public static IWorkingCopyManager currentWorkingCopyManager() {
-    return Ensure.notNull(CURRENT.get(), "No working-copy-manager available in the current context.");
+    if (!CURRENT.isBound()) {
+      throw newFail("No working-copy-manager available in the current context.");
+    }
+    return CURRENT.get();
   }
 
   /**
@@ -77,10 +79,7 @@ public final class WorkingCopyManager implements IWorkingCopyManager {
   }
 
   static void runWithWorkingCopyManager(Runnable r, IWorkingCopyManager wcm) {
-    callInContext(CURRENT, wcm, () -> {
-      r.run();
-      return null;
-    });
+    ScopedValue.where(CURRENT, wcm).run(r);
   }
 
   private WorkingCopyManager() {

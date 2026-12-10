@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2025 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -244,7 +244,7 @@ public class DerivedResourceManager implements IDerivedResourceManager {
         try {
           m_javaDeltaCheckJob.join(3000, null);
         }
-        catch (InterruptedException e) {
+        catch (InterruptedException _) {
           // nop
         }
       }
@@ -362,7 +362,7 @@ public class DerivedResourceManager implements IDerivedResourceManager {
         try {
           event = m_queueToConsume.take(); // blocks until deltas are available
         }
-        catch (InterruptedException e1) {
+        catch (InterruptedException _) {
           // nop
         }
         if (monitor.isCanceled()) {

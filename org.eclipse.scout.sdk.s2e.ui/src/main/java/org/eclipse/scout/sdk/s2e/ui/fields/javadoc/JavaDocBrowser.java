@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2023 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -9,7 +9,6 @@
  */
 package org.eclipse.scout.sdk.s2e.ui.fields.javadoc;
 
-import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
@@ -141,15 +140,8 @@ public final class JavaDocBrowser {
     }
 
     String style = null;
-    try (var reader = new BufferedReader(new InputStreamReader(FileLocator.toFileURL(url).openStream(), StandardCharsets.UTF_8))) {
-      var builder = new StringBuilder(256);
-      var line = reader.readLine();
-      while (line != null) {
-        builder.append(line);
-        builder.append('\n');
-        line = reader.readLine();
-      }
-      style = builder.toString();
+    try (var reader = new InputStreamReader(FileLocator.toFileURL(url).openStream(), StandardCharsets.UTF_8)) {
+      style = reader.readAllAsString();
     }
     catch (IOException ex) {
       SdkLog.info("Unable to read CSS Style for JavaDoc", ex);

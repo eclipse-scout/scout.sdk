@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2023 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -176,40 +176,41 @@ public class FinalValueTest {
     var latch = new CountDownLatch(1);
     var schedThreadMsg = "scheduled thread";
     var testThreadMsg = "test thread";
-    var executor = Executors.newSingleThreadExecutor();
+    try (var executor = Executors.newSingleThreadExecutor()) {
 
-    assertTimeout(Duration.ofSeconds(2), () -> {
-      executor.submit(() -> {
-        try {
-          // wait until test thread is invoking FinalValue producer's call method
-          setup.await(5, TimeUnit.SECONDS);
-          s.computeIfAbsent(() -> {
-            // release test thread
-            latch.countDown();
-            return schedThreadMsg;
-          });
-        }
-        catch (InterruptedException e) {
-          // nop
-        }
+      assertTimeout(Duration.ofSeconds(2), () -> {
+        executor.submit(() -> {
+          try {
+            // wait until test thread is invoking FinalValue producer's call method
+            assertTrue(setup.await(5, TimeUnit.SECONDS));
+            s.computeIfAbsent(() -> {
+              // release test thread
+              latch.countDown();
+              return schedThreadMsg;
+            });
+          }
+          catch (InterruptedException _) {
+            // nop
+          }
+        });
+
+        var value = s.computeIfAbsentAndGet(() -> {
+          setup.countDown();
+          try {
+            assertTrue(latch.await(5, TimeUnit.SECONDS));
+          }
+          catch (InterruptedException e) {
+            throw new SdkException(e);
+          }
+          return testThreadMsg;
+        });
+
+        assertTrue(s.isSet());
+        // exact assertion about value is not possible because execution order is not deterministic
+        assertTrue(schedThreadMsg.equals(value) || testThreadMsg.equals(value));
+
       });
-
-      var value = s.computeIfAbsentAndGet(() -> {
-        setup.countDown();
-        try {
-          latch.await(5, TimeUnit.SECONDS);
-        }
-        catch (InterruptedException e) {
-          throw new SdkException(e);
-        }
-        return testThreadMsg;
-      });
-
-      assertTrue(s.isSet());
-      // exact assertion about value is not possible because execution order is not deterministic
-      assertTrue(schedThreadMsg.equals(value) || testThreadMsg.equals(value));
-
-    });
+    }
   }
 
   private static void assertTestValue(FinalValue<String> s) {

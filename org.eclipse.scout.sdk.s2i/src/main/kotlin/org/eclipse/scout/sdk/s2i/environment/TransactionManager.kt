@@ -25,7 +25,6 @@ import com.intellij.psi.PsiDocumentManager
 import org.eclipse.scout.sdk.core.log.SdkLog
 import org.eclipse.scout.sdk.core.log.SdkLog.onTrace
 import org.eclipse.scout.sdk.core.util.CoreUtils
-import org.eclipse.scout.sdk.core.util.CoreUtils.callInContext
 import org.eclipse.scout.sdk.core.util.Ensure
 import org.eclipse.scout.sdk.core.util.FinalValue
 import org.eclipse.scout.sdk.s2i.EclipseScoutBundle.message
@@ -38,7 +37,7 @@ class TransactionManager(val project: Project, val transactionName: String? = nu
     companion object {
 
         const val BULK_UPDATE_LIMIT = 100 // see also com.intellij.openapi.application.impl.NonBlockingReadActionImpl.Submission.preventTooManySubmissions
-        private val CURRENT = ThreadLocal.withInitial<TransactionManager> { null }
+        private val CURRENT: ScopedValue<TransactionManager> = ScopedValue.newInstance()
 
         /**
          * Executes a task within a [TransactionManager] and commits all members on successful completion of the transaction.
@@ -85,7 +84,7 @@ class TransactionManager(val project: Project, val transactionName: String? = nu
          * @param transactionManager The [TransactionManager] under which the [callable] should be executed. Must not be null.
          * @param callable The task to execute. Must not be null.
          */
-        fun <R> callInExistingTransaction(transactionManager: TransactionManager, callable: () -> R): R = callInContext(CURRENT, transactionManager, callable)
+        fun <R> callInExistingTransaction(transactionManager: TransactionManager, callable: () -> R): R = ScopedValue.where(CURRENT, transactionManager).call<R, RuntimeException> { callable() }
 
         /**
          * Retrieves the [TransactionManager] of the current thread.
@@ -93,7 +92,7 @@ class TransactionManager(val project: Project, val transactionName: String? = nu
          * Throws an exception if there is no transaction registered on the current thread.
          * @return the [TransactionManager] of the current thread.
          */
-        fun current(): TransactionManager = Ensure.notNull(CURRENT.get(), "No transaction available in context")
+        fun current(): TransactionManager = if (CURRENT.isBound) CURRENT.get() else throw Ensure.newFail("No transaction available in context")
 
         /**
          * Executes the [callable] specified holding all necessary write locks.
@@ -292,10 +291,7 @@ class TransactionManager(val project: Project, val transactionName: String? = nu
     }
 
     private fun documentReady(document: Document?): Boolean {
-        if (document == null) {
-            return true // no document exists yet: new file
-        }
-        return document.isWritable
+        return document == null || document.isWritable // no document exists yet: new file
     }
 
     private fun commitTransaction(documentMappings: MutableMap<Path, Pair<VirtualFile, Document?>?>, progress: IdeaProgress) = m_members.entries.minOfOrNull { commitMembersAndPersist(it.key, it.value, documentMappings, progress) } ?: false

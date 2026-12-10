@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2023 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -18,7 +18,6 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.io.Reader;
-import java.io.StringReader;
 import java.io.StringWriter;
 import java.io.Writer;
 import java.net.URI;
@@ -131,7 +130,7 @@ public final class Xml {
    *     if there is an exception converting the {@link String}.
    */
   public static Document get(String rawXmlAsString) throws IOException {
-    try (Reader r = new StringReader(Ensure.notBlank(rawXmlAsString))) {
+    try (var r = Reader.of(Ensure.notBlank(rawXmlAsString))) {
       return createDocumentBuilder().parse(new InputSource(r));
     }
     catch (SAXException | ParserConfigurationException e) {
