@@ -15,6 +15,7 @@ import org.jetbrains.intellij.platform.gradle.models.ProductRelease
 import org.jetbrains.intellij.platform.gradle.tasks.RunIdeTask
 import org.jetbrains.intellij.platform.gradle.tasks.VerifyPluginTask
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+import org.jetbrains.kotlin.gradle.dsl.KotlinVersion
 import java.time.Clock
 import java.time.LocalDateTime.now
 import java.time.format.DateTimeFormatter
@@ -32,7 +33,7 @@ plugins {
     // See https://github.com/JetBrains/intellij-platform-gradle-plugin
     id("org.jetbrains.intellij.platform") version "2.20.1"
 
-    kotlin("jvm") version "2.4.10"
+    kotlin("jvm") version "2.4.21"
     id("io.github.rmanibus.maven-settings") version "0.8" // for maven settings
 }
 
@@ -106,6 +107,7 @@ intellijPlatform {
 kotlin {
     compilerOptions {
         jvmTarget = JvmTarget.fromTarget(targetJavaVersion.toString())
+        apiVersion = KotlinVersion.KOTLIN_2_4 // Kotlin stdlib bundled with the IntelliJ version of sinceBuild
     }
 }
 

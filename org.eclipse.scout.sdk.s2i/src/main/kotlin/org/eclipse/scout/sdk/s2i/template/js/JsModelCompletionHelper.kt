@@ -147,7 +147,7 @@ object JsModelCompletionHelper {
         val name = modelElement.name()
         val presentableName = modelElement.presentableName()
         var lookupString = when (modelElement) {
-            is JsObjectValueLookupElement -> if (completionInfo.isInLiteral) name else presentableName
+            is JsObjectValueLookupElement if !completionInfo.isInLiteral -> presentableName
             else -> name
         }
 

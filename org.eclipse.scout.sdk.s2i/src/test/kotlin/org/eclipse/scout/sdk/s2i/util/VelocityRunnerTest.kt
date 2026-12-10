@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2023 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -22,8 +22,8 @@ class VelocityRunnerTest : TestCase() {
         val result = VelocityRunner()
                 .withProperty("TEXTS", propertyValue)
                 .withProperty("dd", false)
-                .eval("start\$nls\$end\n\${TEXTS}.get()\n\$dd\n#if( \$dd )static #end class\$dollar")
-        assertEquals("start\$nls\$end\n${propertyValue}.get()\nfalse\n class$", result.toString())
+            .eval($$"start$nls$end\n${TEXTS}.get()\n$dd\n#if( $dd )static #end class$dollar")
+        assertEquals($$"start$nls$end\n$${propertyValue}.get()\nfalse\n class$", result.toString())
     }
 
     /**
@@ -33,7 +33,7 @@ class VelocityRunnerTest : TestCase() {
         val result = VelocityRunner()
                 .withProperty("xx", "zz")
                 .withPostProcessor(Pattern.compile("zz(\\d+)zz")) { '>' + it.group(1) + '<' }
-                .eval("\${xx}123\${xx}\${xx}456\${xx}")
+            .eval($$"${xx}123${xx}${xx}456${xx}")
         assertEquals(">123<>456<", result.toString())
     }
 }

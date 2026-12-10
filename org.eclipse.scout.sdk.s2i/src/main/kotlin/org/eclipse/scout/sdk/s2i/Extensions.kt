@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2025 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -280,7 +280,8 @@ fun Project.findAllTypesAnnotatedWith(annotation: String, scope: SearchScope, in
     options.isCaseSensitiveMatch = true
     options.isRecursiveSearch = true
     options.scope = scope
-    options.searchPattern = "@$annotation( )\nclass \$Class$ {}"
+    options.searchPattern = $$"@$$annotation( )\nclass $Class$ {}"
+    @Suppress("UsePropertyAccessSyntax")
     options.setFileType(JavaFileType.INSTANCE)
 
     val constraint = MatchVariableConstraint()
