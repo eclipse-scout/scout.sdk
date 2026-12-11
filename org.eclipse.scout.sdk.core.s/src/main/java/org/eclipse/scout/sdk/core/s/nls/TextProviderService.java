@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2023 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -18,7 +18,7 @@ import org.eclipse.scout.sdk.core.util.Ensure;
 /**
  * <h3>{@link TextProviderService}</h3>
  * <p>
- * Represents a Scout text provider service. This is a sub class of
+ * Represents a Scout text provider service. This is a subclass of
  * {@code org.eclipse.scout.rt.shared.services.common.text.ITextProviderService}.
  *
  * @since 7.0.0

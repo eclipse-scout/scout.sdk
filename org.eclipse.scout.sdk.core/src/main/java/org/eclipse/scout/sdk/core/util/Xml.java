@@ -75,8 +75,8 @@ public final class Xml {
    * Reads the content of the specified xml file into an XML {@link Document}.
    *
    * @param xmlFile
-   *     A {@link Path} pointing to the xml file. Must not be {@code null}.
-   * @return A {@link Document} with the content of the xml file.
+   *     A {@link Path} pointing to the XML file. Must not be {@code null}.
+   * @return A {@link Document} with the content of the XML file.
    * @throws IOException
    *     if there is an exception reading the file into the document.
    */
@@ -297,7 +297,7 @@ public final class Xml {
   }
 
   /**
-   * @return A safe pre configured {@link DocumentBuilderFactory}. All external entities are disabled to prevent XXE.
+   * @return A safe pre-configured {@link DocumentBuilderFactory}. All external entities are disabled to prevent XXE.
    */
   @SuppressWarnings("HttpUrlsUsage")
   public static DocumentBuilderFactory createDocumentBuilderFactory() {

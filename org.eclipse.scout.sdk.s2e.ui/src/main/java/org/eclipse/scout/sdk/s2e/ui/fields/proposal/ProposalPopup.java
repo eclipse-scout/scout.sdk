@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2023 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -329,7 +329,7 @@ class ProposalPopup extends Window {
         }
         if (proposal != null) {
           selection = new StructuredSelection(proposal);
-          m_tableViewer.setSelection(selection, true /* must reveal already even we reveal again afterwards! */);
+          m_tableViewer.setSelection(selection, true /* must reveal already even we reveal again afterward! */);
         }
       }
 
@@ -483,7 +483,7 @@ class ProposalPopup extends Window {
       shellBounds.height = Math.min(displayBounds.height / 2, shellBounds.height);
       shellBounds.width = Math.min(displayBounds.width / 2, shellBounds.width);
 
-      // check fit y axis
+      // check fit y-axis
       var yDiff = (displayBounds.y + displayBounds.height) - (shellBounds.y + shellBounds.height);
       if (yDiff < 0) {
         if (Math.abs(yDiff) <= MINIMUM_HEIGHT) {
@@ -496,7 +496,7 @@ class ProposalPopup extends Window {
         }
       }
 
-      // check x axis
+      // check x-axis
       var xDiff = (displayBounds.x + displayBounds.width) - (shellBounds.x + shellBounds.width);
       if (xDiff < 0) {
         // move left
@@ -514,8 +514,8 @@ class ProposalPopup extends Window {
       shell.setBounds(shellBounds);
       shell.layout();
 
-      // workaround: on some operating systems (e.g. ubuntu) the shell does not have the size we just applied in setBounds(). It actually is slightly smaller.
-      // therefore we remember the difference to correct it afterwards in close() where we save the last popup size.
+      // workaround: on some operating systems (e.g. Ubuntu) the shell does not have the size we just applied in setBounds(). It actually is slightly smaller.
+      // therefore we remember the difference to correct it afterward in close() where we save the last popup size.
       // this prevents the popup from getting smaller and smaller. See bugzilla 453515 for details.
       var sizeAfterSetBounds = shell.getSize();
       var deltaX = shellBounds.width - sizeAfterSetBounds.x;

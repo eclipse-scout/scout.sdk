@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2023 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -16,7 +16,7 @@ import org.eclipse.scout.sdk.core.java.model.api.IType;
 import org.eclipse.scout.sdk.core.s.java.apidef.IScoutApi;
 
 /**
- * <h3>{@link DataAnnotationDescriptor}</h3> Descriptor holding all meta data of a Data or PageData annotation.
+ * <h3>{@link DataAnnotationDescriptor}</h3> Descriptor holding all metadata of a Data or PageData annotation.
  */
 public class DataAnnotationDescriptor {
 
@@ -24,9 +24,9 @@ public class DataAnnotationDescriptor {
   private final IType m_superDataType;
   private final IType m_annotationHolder;
 
-  protected DataAnnotationDescriptor(IType dataType, IType superdataType, IType holder) {
+  protected DataAnnotationDescriptor(IType dataType, IType superDataType, IType holder) {
     m_dataType = dataType;
-    m_superDataType = superdataType;
+    m_superDataType = superDataType;
     m_annotationHolder = holder;
   }
 

@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2023 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -46,7 +46,7 @@ public interface IMetaValue {
 
   /**
    * @return A {@link Stream} of {@link IJavaElement}s that are children of this {@link IMetaValue}. The {@link Stream}
-   *         can only contain {@link IAnnotation}s as all oder values are no {@link IJavaElement}s.
+   *         can only contain {@link IAnnotation}s as all other values are no {@link IJavaElement}s.
    */
   Stream<IJavaElement> children();
 

@@ -75,7 +75,7 @@ public abstract class AbstractJob extends Job {
 
   /**
    * @return {@code true} if this {@link AbstractJob} has been started and was canceled. This can either be from outside
-   * (Job{@link #cancel()} or by the internal monitor ({@link IProgressMonitor#setCanceled(boolean)}).<br>
+   * (Job{@link #cancel()}) or by the internal monitor ({@link IProgressMonitor#setCanceled(boolean)}).<br>
    * If this {@link AbstractJob} did not start yet or was not canceled yet, this method returns {@code false}.
    */
   public boolean isCanceled() {

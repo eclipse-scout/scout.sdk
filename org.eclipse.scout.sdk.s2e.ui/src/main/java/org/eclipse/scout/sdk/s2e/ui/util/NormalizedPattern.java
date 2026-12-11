@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2023 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -87,7 +87,7 @@ public class NormalizedPattern {
    * @return The matching regions of the given text or {@code null} if there are no regions. See
    *         {@link SearchPattern#getMatchingRegions(String, String, int)}.
    */
-  @SuppressWarnings("squid:S1168") // as by javadoc
+  @SuppressWarnings("squid:S1168") // as by Javadoc
   public int[] getMatchingRegions(String elementText) {
     if (elementText == null) {
       return null;

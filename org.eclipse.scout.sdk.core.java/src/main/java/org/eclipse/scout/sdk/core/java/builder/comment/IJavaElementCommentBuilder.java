@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2023 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -96,7 +96,7 @@ public interface IJavaElementCommentBuilder<TYPE extends IJavaElementCommentBuil
    * </pre>
    *
    * @param ref
-   *          The {@link IType} to which a JavaDoc link should be added.
+   *          The {@link IType} to which a Javadoc link should be added.
    * @return A reference to this object.
    */
   TYPE appendLink(IType ref);
@@ -112,7 +112,7 @@ public interface IJavaElementCommentBuilder<TYPE extends IJavaElementCommentBuil
    * </pre>
    * 
    * @param ref
-   *          The {@link IType} to which a JavaDoc link should be added.
+   *          The {@link IType} to which a Javadoc link should be added.
    * @param label
    *          An optional label which may be appended to the link.
    * @return A reference to this object.

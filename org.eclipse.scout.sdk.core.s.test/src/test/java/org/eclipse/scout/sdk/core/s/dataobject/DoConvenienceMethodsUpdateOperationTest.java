@@ -74,7 +74,7 @@ public class DoConvenienceMethodsUpdateOperationTest {
         .source().orElseThrow()
         .toString());
 
-    // validate that the "withEnabled" method has a JavaDoc pointing to the original JavaDoc of the attribute
+    // validate that the "withEnabled" method has a Javadoc pointing to the original Javadoc of the attribute
     assertEquals("/**\n* See {@link #enabled()}.\n*/", childDo.methods().withName("withEnabled").first().orElseThrow()
         .javaDoc().orElseThrow().asCharSequence().toString());
   }

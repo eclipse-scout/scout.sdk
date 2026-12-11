@@ -1079,7 +1079,7 @@
         </plugin>
         <plugin>
           <!-- Required because the artifact 'org.eclipse.scout.rt.ui.html' exists twice on the classpath (binary jar & source jar) -->
-          <!-- This artifact contains json files in the binary and the source jar which is a resource duplicate. Can be ignored because the json file is not used by the test -->
+          <!-- This artifact contains JSON files in the binary and the source jar which is a resource duplicate. Can be ignored because the JSON file is not used by the test -->
           <groupId>org.basepom.maven</groupId>
           <artifactId>duplicate-finder-maven-plugin</artifactId>
           <configuration>

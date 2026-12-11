@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2023 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -77,7 +77,7 @@ public interface IMethod extends IMember {
    * Gets the {@link SourceRange} of the method declaration.<br>
    * This is the range from the method name to the end of the {@code throws} declaration.
    * <p>
-   * Note: Preceding modifiers (e.g. like {@code public}), the return type, annotations or comments (like javadoc) are
+   * Note: Preceding modifiers (e.g. like {@code public}), the return type, annotations or comments (like Javadoc) are
    * not part of the source range!
    * <p>
    * <br>

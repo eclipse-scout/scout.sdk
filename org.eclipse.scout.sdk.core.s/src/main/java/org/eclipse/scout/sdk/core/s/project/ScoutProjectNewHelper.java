@@ -241,11 +241,11 @@ public final class ScoutProjectNewHelper {
   }
 
   /**
-   * Gets all major Java versions (e.g. 8 or 11 or 17) that are officially supported by the Scout version given.
+   * Gets all major Java versions (e.g. 17 or 21 or 25) that are officially supported by the Scout version given.
    *
    * @param scoutVersion
-   *     The Scout version (e.g. 11.0.14 or 22.0-SNAPSHOT or LATEST).
-   * @return The supported major Java versions (e.g. 8 or 11 or 17) for the Scout version given. If the given Scout
+   *     The Scout version (e.g. 24.2.5 or 27.1-SNAPSHOT or LATEST).
+   * @return The supported major Java versions (e.g. 17 or 21 or 25) for the Scout version given. If the given Scout
    * version is invalid, the supported Java version of the newest Scout version is returned.
    */
   public static int[] getSupportedJavaVersions(CharSequence scoutVersion) {

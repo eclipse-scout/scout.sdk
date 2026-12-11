@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2023 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -36,7 +36,7 @@ public class DefaultResourceChangeEventFilter implements Predicate<IResourceChan
   public static final String DEBUG_EVENT = "org.eclipse.debug.";
   public static final String JDT_DEBUG_EVENT = "org.eclipse.jdt.internal.debug.";
   public static final String ANNOTATION_PROCESSING_JOB = "org.eclipse.core.internal.events.NotificationManager.NotifyJob";
-  public static final String ANOTATION_PROCESSING_BUILD = "org.eclipse.core.internal.events.AutoBuildJob";
+  public static final String ANNOTATION_PROCESSING_BUILD = "org.eclipse.core.internal.events.AutoBuildJob";
   public static final String EXTERNAL_FOLDER_UPDATE = "org.eclipse.jdt.internal.core.ExternalFoldersManager.RefreshJob";
   public static final String DEBUG_INIT = "org.eclipse.jdt.internal.debug.ui.JavaDebugOptionsManager.InitJob";
   public static final String REFRESH_JOB = "org.eclipse.core.internal.refresh.RefreshJob";
@@ -53,7 +53,7 @@ public class DefaultResourceChangeEventFilter implements Predicate<IResourceChan
 
   public DefaultResourceChangeEventFilter() {
     var defaultJobExclusionsFqn = new String[]{GIT_UPDATES, MAVEN_UPDATES, SONAR_UPDATE, WEB_TOOLS_UPDATE, DEBUG_EVENT,
-        JDT_DEBUG_EVENT, ANNOTATION_PROCESSING_JOB, ANOTATION_PROCESSING_BUILD, EXTERNAL_FOLDER_UPDATE, DEBUG_INIT,
+        JDT_DEBUG_EVENT, ANNOTATION_PROCESSING_JOB, ANNOTATION_PROCESSING_BUILD, EXTERNAL_FOLDER_UPDATE, DEBUG_INIT,
         REFRESH_JOB, WORKSPACE_INIT_JOB, TEAM_UPDATES, SEARCH, MARKER_UPDATE};
     m_excludedJobClassNamePrefixes = new ArrayList<>(defaultJobExclusionsFqn.length);
     addAll(m_excludedJobClassNamePrefixes, defaultJobExclusionsFqn);

@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2023 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -31,7 +31,7 @@ public enum ApiRequirement {
   AFTER(d -> d > 0),
 
   /**
-   * Specifies that the version must be lower (older) than a reference.
+   * Specifies that the version must be less (older) than a reference.
    */
   BEFORE(d -> d < 0);
 

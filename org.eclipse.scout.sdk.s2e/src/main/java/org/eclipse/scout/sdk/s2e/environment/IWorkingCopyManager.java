@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2023 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -47,7 +47,7 @@ public interface IWorkingCopyManager {
 
   /**
    * Tries to save and commit all working copies registered so far. The {@link IWorkingCopyManager} may be used to
-   * register more {@link ICompilationUnit compilation units} afterwards.
+   * register more {@link ICompilationUnit compilation units} afterward.
    *
    * @param monitor
    *          A {@link IProgressMonitor} or {@code null} to check if the operation has been canceled and to report

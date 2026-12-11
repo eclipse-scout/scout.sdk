@@ -22,8 +22,7 @@ import org.eclipse.scout.sdk.core.s.java.apidef.IScoutApi;
 import org.junit.jupiter.api.Test;
 
 /**
- * <h3>{@link ReplacingFormTest}</h3> Tests that a FormData has an @Replace annotation if the corresponding form as
- * an @Replace annotation.
+ * <h3>{@link ReplacingFormTest}</h3> Tests that a FormData has a @Replace annotation if the corresponding form as a @Replace annotation.
  *
  * @since 5.1.0
  */

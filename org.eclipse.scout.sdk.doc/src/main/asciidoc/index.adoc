@@ -150,9 +150,9 @@ The `org.eclipse.scout.sdk.core.java.model.api.IAnnotation` represents a Java an
 
 It may contain `IAnnotationElement` instances in case the annotation has attributes. `IAnnotationElement` instances have a value of type `IMetaValue` which corresponds to a compile-time constant (see <<Constant Values>>).
 
-Annotations can be wrapped with a typed annotation model simplifying the access to annotation element values as shown in <<source-annoation-element-values>>.
+Annotations can be wrapped with a typed annotation model simplifying the access to annotation element values as shown in <<source-annotation-element-values>>.
 
-[#source-annoation-element-values]
+[#source-annotation-element-values]
 [source,java,indent=0]
 .Print annotation element value
 ----
@@ -191,7 +191,7 @@ Nested types can be searched on the first level only or recursively.
 * `HierarchyInnerTypeQuery`: Used in `ITypes#innerTypes()`.
 Provides the same functionality as `InnerTypeQuery` but furthermore allows including inner types inherited from super classes.
 * `AnnotationQuery`: Available on all `IAnnotatable` models.
-Allows including annotations declared on super types, limiting to annotations with a certain annotation type name or using a managed (typed) annotation as shown in <<source-annoation-element-values>>.
+Allows including annotations declared on super types, limiting to annotations with a certain annotation type name or using a managed (typed) annotation as shown in <<source-annotation-element-values>>.
 * `FieldQuery`: Used in `IType#fields()`.
 Allows including fields declared on super types, filtering fields by name and flags (modifiers like `public` or `private`).
 See <<source-constant-value>> for an example.

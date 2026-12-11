@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2024 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -172,7 +172,7 @@ public class PropertiesGenerator implements ISourceGenerator<ISourceBuilder<?>> 
 
   protected Stream<String> getAsPropertiesEncodedLines() {
     var encoding = encoding().orElse(DEFAULT_ENCODING);
-    var escapeUnicode = StandardCharsets.ISO_8859_1.equals(encoding); // use encoded content (non Latin-1 characters are written as their appropriate unicode hexadecimal value) for ISO-8859-1 encoding
+    var escapeUnicode = StandardCharsets.ISO_8859_1.equals(encoding); // use encoded content (non Latin-1 characters are written as their appropriate Unicode hexadecimal value) for ISO-8859-1 encoding
     var content = escapeUnicode ? getWithUnicodeEscape() : getWithoutUnicodeEscape();
     return LINE_SEPARATOR_REGEX.splitAsStream(content)
         .filter(line -> !isComment(line));
@@ -183,7 +183,7 @@ public class PropertiesGenerator implements ISourceGenerator<ISourceBuilder<?>> 
     prop.putAll(m_properties);
 
     try (var out = new StringWriter()) {
-      prop.store(out, null); // store to Writer performs NO unicode escape
+      prop.store(out, null); // store to Writer performs NO Unicode escape
       return out.getBuffer();
     }
     catch (IOException e) {
@@ -196,7 +196,7 @@ public class PropertiesGenerator implements ISourceGenerator<ISourceBuilder<?>> 
     prop.putAll(m_properties);
 
     try (var out = new ByteArrayOutputStream()) {
-      prop.store(out, null); // store to OutputStream performs unicode escape
+      prop.store(out, null); // store to OutputStream performs Unicode escape
       return out.toString(StandardCharsets.ISO_8859_1);
     }
     catch (IOException e) {

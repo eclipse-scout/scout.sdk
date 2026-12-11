@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2025 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -238,7 +238,6 @@ public class StagingMojo extends AbstractStagingMojo {
       var conn = u.openConnection();
       var outFile = new File(outputDir, jarName);
       getLog().info("Downloading " + path + " to " + outFile);
-      //noinspection NestedTryStatement
       try (var inputStream = conn.getInputStream(); var f = new FileOutputStream(outFile)) {
         FileUtility.copy(inputStream, f);
       }

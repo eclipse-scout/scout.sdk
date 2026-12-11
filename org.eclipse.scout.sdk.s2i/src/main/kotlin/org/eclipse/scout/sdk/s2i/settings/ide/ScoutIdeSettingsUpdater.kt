@@ -124,7 +124,7 @@ class ScoutIdeSettingsUpdater(val mavenManager: MavenProjectsManager) : MavenPro
                 }
             }
         }
-        return dest.toString().replace('\\', '/') // replace windows path separator as IJ path substitution only works on unix file separators.
+        return dest.toString().replace('\\', '/') // replace windows path separator as IJ path substitution only works on Unix file separators.
     }
 
     private fun getEcjDir(project: Project): Path {

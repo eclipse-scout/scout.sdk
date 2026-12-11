@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2023 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -28,7 +28,7 @@ public interface ICommentBuilder<TYPE extends ICommentBuilder<TYPE>> extends ISo
   TYPE appendBlockCommentStart();
 
   /**
-   * Appends a JavaDoc block comment start expression (without trailing space). The start expression is {@code /**}
+   * Appends a Javadoc block comment start expression (without trailing space). The start expression is {@code /**}
    *
    * @return This builder
    */
@@ -53,7 +53,7 @@ public interface ICommentBuilder<TYPE extends ICommentBuilder<TYPE>> extends ISo
   TYPE appendBlockComment(String comment);
 
   /**
-   * Appends the given comment text as JavaDoc block comment. Line delimiters within the specified text are preserved and
+   * Appends the given comment text as Javadoc block comment. Line delimiters within the specified text are preserved and
    * prefixed with a comment star.
    *
    * @param comment

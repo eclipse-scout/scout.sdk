@@ -43,7 +43,7 @@ public final class JsonPointer {
    * </ul>
    * 
    * @param pointer
-   *          The pointer path. It points to the root element of the json structure if {@code null}.
+   *          The pointer path. It points to the root element of the JSON structure if {@code null}.
    * @return The compiled {@link JsonPointer}
    */
   public static JsonPointer compile(CharSequence pointer) {

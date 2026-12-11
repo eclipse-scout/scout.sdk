@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2023 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -325,7 +325,7 @@ public final class ScoutTemplateProposalFactory {
       m_contentAssistFacade.removeCompletionListener(this);
 
       // the session end event is executed in the SWT thread. but the end event is fired before the content assist changes are applied.
-      // therefore it is not possible to close the environment already. instead schedule another SWT task which will be executed afterwards.
+      // therefore it is not possible to close the environment already. instead schedule another SWT task which will be executed afterward.
       m_display.asyncExec(this::scheduleEnvironmentClose);
     }
 

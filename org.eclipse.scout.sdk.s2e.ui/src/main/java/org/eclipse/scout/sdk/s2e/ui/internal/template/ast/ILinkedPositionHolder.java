@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2023 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -64,7 +64,7 @@ public interface ILinkedPositionHolder {
    * @param groupId
    *          The id of the group that should present the proposal
    * @param hierarchyBaseTypeFqn
-   *          The fully qualified name of the base type whose abstract sub classes should be shown.
+   *          The fully qualified name of the base type whose abstract subclasses should be shown.
    */
   void addLinkedPositionProposalsHierarchy(String groupId, String hierarchyBaseTypeFqn);
 }

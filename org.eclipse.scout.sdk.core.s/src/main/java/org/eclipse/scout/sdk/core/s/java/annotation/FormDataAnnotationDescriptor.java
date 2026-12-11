@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2023 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -86,7 +86,7 @@ public class FormDataAnnotationDescriptor {
       while (declaringType.isPresent()) {
         var declaringTypeFormDataAnnotation = of(declaringType.orElseThrow());
         if (isIgnore(declaringTypeFormDataAnnotation)) {
-          // super type is embedded into a ignored form field. Hence this field is ignored as well. Adjust parsed annotation.
+          // super type is embedded into an ignored form field. Hence, this field is ignored as well. Adjust parsed annotation.
           descriptorToFill.setSdkCommand(SdkCommand.IGNORE);
           break;
         }
@@ -94,10 +94,10 @@ public class FormDataAnnotationDescriptor {
       }
     }
 
-    // If a replace annotation is present, the original field defines the attributes of the form data. In that case these attributes can be ignored for a formData annotation on a level.
+    // If a Replace annotation is present, the original field defines the attributes of the form data. In that case these attributes can be ignored for a formData annotation on a level.
     // An exception are attributes that are cumulative and may be added on any level. Those may be added even though the @Replace annotation is available.
-    // A field that is once marked so that a DTO should be created, can never be set to ignore again. But an ignored field may be changed to create. Afterwards it can never be set to ignore again.
-    // Therefore ignored fields may define all attributes and they are inherited from the first level that declares it to be created.
+    // A field that is once marked so that a DTO should be created, can never be set to ignore again. But an ignored field may be changed to create. Afterward it can never be set to ignore again.
+    // Therefore, ignored fields may define all attributes, and they are inherited from the first level that declares it to be created.
     // Forms are excluded from this rule: If a form has a @Replace annotation, it even though may define a different dto.
     var cumulativeAttribsOnly = replaceAnnotationPresent && !isIgnore(descriptorToFill) && !type.isInstanceOf(api.IForm());
 

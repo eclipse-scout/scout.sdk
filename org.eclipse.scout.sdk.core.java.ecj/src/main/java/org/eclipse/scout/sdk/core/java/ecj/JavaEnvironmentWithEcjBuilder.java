@@ -214,7 +214,7 @@ public class JavaEnvironmentWithEcjBuilder<T extends JavaEnvironmentWithEcjBuild
    *
    * @param sourceFolder
    *          a path relative to the current working directory (see {@link #currentDirectory()}) pointing to a folder
-   *          containing the java files. Must not be {@code null}.
+   *          containing the Java files. Must not be {@code null}.
    * @return this
    */
   public T withSourceFolder(String sourceFolder) {
@@ -226,9 +226,9 @@ public class JavaEnvironmentWithEcjBuilder<T extends JavaEnvironmentWithEcjBuild
    *
    * @param sourceFolder
    *          a path relative to the current working directory (see {@link #currentDirectory()}) pointing to a folder
-   *          containing the java files. Must not be {@code null}.
+   *          containing the Java files. Must not be {@code null}.
    * @param encoding
-   *          The {@link Charset} to use when loading the content of the java files. May be {@code null}.
+   *          The {@link Charset} to use when loading the content of the Java files. May be {@code null}.
    * @return this
    */
   public T withSourceFolder(String sourceFolder, Charset encoding) {
@@ -258,7 +258,7 @@ public class JavaEnvironmentWithEcjBuilder<T extends JavaEnvironmentWithEcjBuild
    *
    * @param sourcePath
    *          an absolute source path. Must not be {@code null}. Can point to a directory, zip file or jar file
-   *          containing the java files.
+   *          containing the Java files.
    * @return this
    */
   public T withAbsoluteSourcePath(String sourcePath) {
@@ -270,9 +270,9 @@ public class JavaEnvironmentWithEcjBuilder<T extends JavaEnvironmentWithEcjBuild
    *
    * @param sourcePath
    *          an absolute source path. Must not be {@code null}. Can point to a directory, zip file or jar file
-   *          containing the java files.
+   *          containing the Java files.
    * @param encoding
-   *          The {@link Charset} to use when loading the content of the java files. May be {@code null}.
+   *          The {@link Charset} to use when loading the content of the Java files. May be {@code null}.
    * @return this
    */
   public T withAbsoluteSourcePath(String sourcePath, Charset encoding) {

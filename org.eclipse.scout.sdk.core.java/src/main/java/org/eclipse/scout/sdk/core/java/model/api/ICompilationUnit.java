@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2023 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -98,10 +98,10 @@ public interface ICompilationUnit extends IJavaElement {
   Optional<IType> resolveTypeBySimpleName(String simpleName);
 
   /**
-   * Gets the java doc source of this {@link ICompilationUnit}. This is the java doc added on top of the java file
+   * Gets the Javadoc source of this {@link ICompilationUnit}. This is the Javadoc added on top of the java file
    * (before the imports).
    *
-   * @return The {@link SourceRange} for the java doc of this {@link ICompilationUnit}.
+   * @return The {@link SourceRange} for the Javadoc of this {@link ICompilationUnit}.
    */
   Optional<SourceRange> javaDoc();
 
@@ -124,7 +124,7 @@ public interface ICompilationUnit extends IJavaElement {
   Optional<Path> absolutePath();
 
   /**
-   * @return The name of this {@link ICompilationUnit}. This is the name of the java file.<br>
+   * @return The name of this {@link ICompilationUnit}. This is the name of the Java file.<br>
    *         E.g. "MyClass.java"
    */
   @Override

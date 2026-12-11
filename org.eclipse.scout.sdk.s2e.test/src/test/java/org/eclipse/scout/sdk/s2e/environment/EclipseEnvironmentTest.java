@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2023 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -172,7 +172,6 @@ public class EclipseEnvironmentTest {
     try (var e = new EclipseEnvironment(); var adapter = spy(e)) {
       doAnswer(invocation -> new JavaEnvironmentWithJdt(invocation.getArgument(0), null)).when(adapter).createNewJavaEnvironmentFor(any());
       var javaProject = MockFactory.createJavaProjectMock();
-      //noinspection NestedTryStatement
       try (var env = (JavaEnvironmentWithJdt) adapter.toScoutJavaEnvironment(javaProject).unwrap()) {
         assertNotNull(env);
         assertSame(javaProject, env.javaProject());
@@ -216,7 +215,7 @@ public class EclipseEnvironmentTest {
           var fileContent = memoryFileSystem.computeIfAbsent(pathOfFile, k -> new StringBuilder());
           var file = mock(IFile.class);
           try {
-            when(file.exists()).thenAnswer(i -> memoryFileSystem.get(pathOfFile).length() > 0);
+            when(file.exists()).thenAnswer(i -> !memoryFileSystem.get(pathOfFile).isEmpty());
             when(file.getContents()).thenAnswer(i -> new CharSequenceInputStream(memoryFileSystem.get(pathOfFile), StandardCharsets.UTF_8));
             when(file.getType()).thenReturn(IResource.FILE);
             when(file.getParent()).thenReturn(folder);

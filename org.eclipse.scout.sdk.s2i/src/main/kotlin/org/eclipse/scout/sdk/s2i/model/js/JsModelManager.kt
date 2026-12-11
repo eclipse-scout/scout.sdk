@@ -149,7 +149,7 @@ class JsModelManager(val project: Project) : NodeModulesProviderSpi, Disposable 
 
         private fun isRelevant(element: PsiElement): Boolean {
             try {
-                // do not use element.language.isKindOf here as it mighty throw NPE for some languages (e.g. Xml)
+                // do not use element.language.isKindOf here as it mighty throw NPE for some languages (e.g. XML)
                 if (PsiUtilCore.getElementType(element) != JSTokenTypes.IDENTIFIER && element !is JSElement) return false // skips PsiWhiteSpace, but does not skip e.g. identifiers (like class names)
 
                 val insideFunction = PsiTreeUtil.getParentOfType(element, JSFunction::class.java, false) != null

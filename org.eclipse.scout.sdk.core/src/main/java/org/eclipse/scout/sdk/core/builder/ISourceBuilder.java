@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2023 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -128,7 +128,7 @@ public interface ISourceBuilder<TYPE extends ISourceBuilder<TYPE>> {
   TYPE append(long l);
 
   /**
-   * Appends the {@link CharSequence} given to this builder and adds a line separator afterwards.
+   * Appends the {@link CharSequence} given to this builder and adds a line separator afterward.
    * 
    * @param s
    *          The {@link CharSequence} to append. Must not be {@code null}.

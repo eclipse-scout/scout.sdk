@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2023 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -68,7 +68,7 @@ public class NlsFilterComponent extends Composite {
   public void columnsChanged() {
     Map<Language, String> oldContents = new HashMap<>(m_filterFields.size());
     if (!m_filterFields.isEmpty()) {
-      // dispose old text fields and backup the filter text to restore it afterwards in the new fields
+      // dispose old text fields and backup the filter text to restore it afterward in the new fields
       for (var entry : m_filterFields.entrySet()) {
         oldContents.put(entry.getKey(), entry.getValue().getText());
         entry.getValue().dispose();

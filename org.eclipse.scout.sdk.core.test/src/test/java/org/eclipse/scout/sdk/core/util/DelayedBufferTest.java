@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2023 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -11,6 +11,7 @@ package org.eclipse.scout.sdk.core.util;
 
 import static java.util.Collections.unmodifiableList;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -73,7 +74,7 @@ public class DelayedBufferTest {
         var myWork = super.getMyWork();
         workerStarted.countDown();
         try {
-          secondElementSubmitted.await(DELAY * 2, TimeUnit.MILLISECONDS);
+          assertTrue(secondElementSubmitted.await(DELAY * 2, TimeUnit.MILLISECONDS));
         }
         catch (InterruptedException e) {
           throw new SdkException(e);
@@ -82,7 +83,7 @@ public class DelayedBufferTest {
       }
     };
     worker.submit("1");
-    workerStarted.await(DELAY * 2, TimeUnit.MILLISECONDS);
+    assertTrue(workerStarted.await(DELAY * 2, TimeUnit.MILLISECONDS));
     worker.submit("2");
     secondElementSubmitted.countDown();
     worker.awaitAllProcessed(DELAY * 2, TimeUnit.MILLISECONDS);
@@ -100,7 +101,7 @@ public class DelayedBufferTest {
       List<String> getMyWork() {
         workerStarted.countDown();
         try {
-          secondElementSubmitted.await(DELAY * 2, TimeUnit.MILLISECONDS);
+          assertTrue(secondElementSubmitted.await(DELAY * 2, TimeUnit.MILLISECONDS));
         }
         catch (InterruptedException e) {
           throw new SdkException(e);
@@ -109,7 +110,7 @@ public class DelayedBufferTest {
       }
     };
     worker.submit("1");
-    workerStarted.await(DELAY * 2, TimeUnit.MILLISECONDS);
+    assertTrue(workerStarted.await(DELAY * 2, TimeUnit.MILLISECONDS));
     worker.submit("2");
     secondElementSubmitted.countDown();
     worker.awaitAllProcessed(DELAY * 2, TimeUnit.MILLISECONDS);
@@ -140,6 +141,7 @@ public class DelayedBufferTest {
   @AfterAll
   public static void cleanup() throws InterruptedException {
     try {
+      //noinspection ResultOfMethodCallIgnored
       m_executor.awaitTermination(4, TimeUnit.SECONDS);
     }
     finally {

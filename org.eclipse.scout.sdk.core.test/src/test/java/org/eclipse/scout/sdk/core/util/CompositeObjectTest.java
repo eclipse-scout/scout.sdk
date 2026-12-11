@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2023 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -70,7 +70,6 @@ public class CompositeObjectTest {
   }
 
   @Test
-  @SuppressWarnings("ResultOfMethodCallIgnored")
   public void testCompareTo() {
     var o1 = new CompositeObject(1, 2, 3);
     var o2 = new CompositeObject(1, 2, 3);

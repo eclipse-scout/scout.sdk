@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2023 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -137,7 +137,7 @@ public class ContentAssistContextInfo {
 
   /**
    * @return computes the innermost {@link IJavaElement} that surrounds the offset of the invocation (see
-   *         {@link #getOffset()}. May return {@code null} in case no element could be computed.
+   *         {@link #getOffset()}). May return {@code null} in case no element could be computed.
    */
   public IJavaElement computeEnclosingElement() {
     try {

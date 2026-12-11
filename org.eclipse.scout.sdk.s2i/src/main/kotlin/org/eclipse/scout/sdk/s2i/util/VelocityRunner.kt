@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2023 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -45,9 +45,7 @@ class VelocityRunner {
 
     fun eval(template: String): CharSequence {
         var evaluated = evalVelocity(template)
-        for (postProcessor in m_postProcessors) {
-            val pattern = postProcessor.key
-            val replacer = postProcessor.value
+        for ((pattern, replacer) in m_postProcessors) {
             evaluated = pattern.matcher(evaluated).replaceAll(replacer)
         }
         return evaluated

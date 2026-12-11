@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2023 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -174,7 +174,7 @@ public abstract class AbstractTranslationProposal implements IJavaCompletionProp
   }
 
   @Override
-  @SuppressWarnings("squid:S1168") // should return null as by javadoc
+  @SuppressWarnings("squid:S1168") // should return null as by Javadoc
   public char[] getTriggerCharacters() {
     return null;
   }

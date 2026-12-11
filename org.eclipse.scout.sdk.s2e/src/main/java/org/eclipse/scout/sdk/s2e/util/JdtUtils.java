@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2025 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -163,7 +163,7 @@ public final class JdtUtils {
    * @param filter
    *          A filter to decide which matches are accepted or {@code null} if all matches should be accepted.
    * @return A {@link Set} containing the {@link IType}s sorted ascending by simple name and fully qualified name
-   *         afterwards.
+   *         afterward.
    */
   public static Set<IType> findTypesInStrictHierarchy(IJavaProject sourceProject, IType baseType, IProgressMonitor monitor, Predicate<IType> filter) {
     if (!exists(baseType) || !exists(baseType.getParent()) || !exists(sourceProject)) {

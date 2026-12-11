@@ -227,7 +227,7 @@ open class EnterprisePluginRepoPublisher(val pluginToDeploy: Path, val repoDir: 
         val fileName = oldPluginZipNormalized.substring(lastSlash + 1)
         try {
             Files.delete(repoDir.resolve(PLUGINS_SUB_DIR_NAME).resolve(fileName))
-        } catch (e: NoSuchFileException) {
+        } catch (_: NoSuchFileException) {
             println("File $oldPluginZip cannot be deleted because it cannot be found. Skipping.")
         }
     }

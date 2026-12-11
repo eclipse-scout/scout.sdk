@@ -142,7 +142,7 @@ public final class SpiWithEcjUtils {
         .orElse(null);
   }
 
-  //public only for junit testing purposes
+  //public only for JUnit testing purposes
   static TypeSpi bindingToType(JavaEnvironmentWithEcj env, TypeBinding b, Supplier<? extends TypeBinding> newElementLookupStrategy) {
     return bindingToType(env, b, null, newElementLookupStrategy);
   }

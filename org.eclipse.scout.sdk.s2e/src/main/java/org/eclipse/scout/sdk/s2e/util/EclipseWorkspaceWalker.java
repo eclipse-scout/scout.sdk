@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2024 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -61,11 +61,11 @@ import org.eclipse.scout.sdk.s2e.environment.AbstractJob;
 /**
  * <h3>{@link EclipseWorkspaceWalker}</h3>
  * <p>
- * Supports visiting all files within a Eclipse workspace.
+ * Supports visiting all files within an Eclipse workspace.
  * </p>
  * <p>
- * By default project output directories, hidden paths (leading dot) and node_modules folders are skipped. This
- * behaviour may be changed using the methods {@link #withExtensionsAccepted(String...)},
+ * By default, project output directories, hidden paths (leading dot) and node_modules folders are skipped. This
+ * behavior may be changed using the methods {@link #withExtensionsAccepted(String...)},
  * {@link #withFilter(BiPredicate)}, {@link #withSkipHiddenPaths(boolean)}, {@link #withSkipNodeModules(boolean)} and
  * {@link #withSkipOutputLocation(boolean)}.
  * </p>

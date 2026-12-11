@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2023 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -99,7 +99,7 @@ public interface IJavaElementGenerator<TYPE extends IJavaElementGenerator<TYPE>>
   TYPE withElementNameFunc(Function<IJavaBuilderContext, String> nameSupplier);
 
   /**
-   * Sets the {@link ISourceGenerator} providing the javadoc comment for this {@link IJavaElementGenerator}.
+   * Sets the {@link ISourceGenerator} providing the Javadoc comment for this {@link IJavaElementGenerator}.
    *
    * @param commentGenerator
    *          The generator for the comment or {@code null} if no comment should be generated.
@@ -108,7 +108,7 @@ public interface IJavaElementGenerator<TYPE extends IJavaElementGenerator<TYPE>>
   TYPE withComment(ISourceGenerator<IJavaElementCommentBuilder<?>> commentGenerator);
 
   /**
-   * @return The generator of the javadoc comment of this {@link IJavaElementGenerator}.
+   * @return The generator of the Javadoc comment of this {@link IJavaElementGenerator}.
    */
   Optional<ISourceGenerator<IJavaElementCommentBuilder<?>>> comment();
 

@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2023 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -140,7 +140,7 @@ public class MissingTranslationQuery implements IFileQuery {
     int keyGroup;
 
     if (match.groupCount() > 1) {
-      // pattern with optional literal delimiter: '"' for java, ''' for js
+      // pattern with optional literal delimiter: '"' for Java, ''' for js
       // check if the literal delimiter is present. if not present: not possible to detect the real key -> add to error list.
       keyGroup = 2;
       var noLiteral = Strings.isEmpty(match.group(1)) || Strings.isEmpty(match.group(3));

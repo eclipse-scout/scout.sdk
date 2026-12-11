@@ -199,7 +199,7 @@ public final class CoreUtils {
       return child;
     }
 
-    // Normalize paths to remove . and .. segments
+    // Normalize paths to remove "." and ".." segments
     base = base.normalize();
     child = child.normalize();
 

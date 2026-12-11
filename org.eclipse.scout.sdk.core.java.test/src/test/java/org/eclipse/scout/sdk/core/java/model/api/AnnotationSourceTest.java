@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2023 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -12,8 +12,8 @@ package org.eclipse.scout.sdk.core.java.model.api;
 import static org.eclipse.scout.sdk.core.testing.CoreTestingUtils.removeWhitespace;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertSame;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import org.eclipse.scout.sdk.core.builder.BuilderContext;
 import org.eclipse.scout.sdk.core.java.builder.expression.ExpressionBuilder;
@@ -226,7 +226,7 @@ public class AnnotationSourceTest {
     var av = a.element(key).orElseThrow();
     var mv = av.value();
     assertEquals(MetaValueType.Array, mv.type());
-    assertTrue(mv instanceof IArrayMetaValue);
+    assertInstanceOf(IArrayMetaValue.class, mv);
     var elements = ((IArrayMetaValue) mv).metaValueArray();
     assertEquals(aptSources.length, elements.length);
     for (var i = 0; i < elements.length; i++) {

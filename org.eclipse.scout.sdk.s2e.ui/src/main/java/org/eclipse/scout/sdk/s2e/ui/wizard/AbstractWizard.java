@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2023 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -53,7 +53,7 @@ public abstract class AbstractWizard extends Wizard {
   /**
    * may be overwritten to provide a special dialog settings key.
    *
-   * @return a dialog settings key (default is the fqn of the wizard.
+   * @return a dialog settings key (default is the fqn of the wizard).
    */
   protected String getDialogSettingsKey() {
     return getClass().getName();
@@ -80,8 +80,6 @@ public abstract class AbstractWizard extends Wizard {
 
   /**
    * Helper method to initialize this wizard using a primary page.
-   * <p>
-   * By default help is activated and a default page image is set.
    *
    * @param pageClass
    *          The page class that should be created.

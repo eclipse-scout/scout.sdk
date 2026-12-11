@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2023 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -66,7 +66,7 @@ public class Wellformer {
     if (m.javaDoc().isPresent()) {
       var javaDoc = m.javaDoc().orElseThrow();
       if (EMPTY_COMMENT_REGEX.matcher(javaDoc.asCharSequence()).matches()) {
-        // workaround for a bug in the javadoc formatter. See bug 491387 for details.
+        // workaround for a bug in the Javadoc formatter. See bug 491387 for details.
         var javaDocEndRel = javaDoc.length() + 1 + m_lineDelimiter.length();
         builder.append("/**").append(m_lineDelimiter).append(" *").append(m_lineDelimiter).append(" */"); // default empty comment
         builder.append(source.subSequence(javaDocEndRel, source.length()));

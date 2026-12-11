@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2023 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -56,7 +56,7 @@ public interface IObjectLiteral extends INodeElement {
    * and then using {@link #find(JsonPointer)} instead.</b>
    * 
    * @param jsonPointer
-   *          The json pointer {@link String} or {@code null} (in that case the root element is returned).
+   *          The JSON pointer {@link String} or {@code null} (in that case the root element is returned).
    * @return The {@link IConstantValue} of the element described by the path of the pointer or an empty {@link Optional}
    *         if the element cannot be found.
    */

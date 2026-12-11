@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2023 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -102,7 +102,7 @@ public class SupersQuery extends AbstractQuery<IES6Class> {
   }
 
   /**
-   * Limit the super classes or interfaces to the ones having exactly the given name. Default is no filtering by name.
+   * Limit the super classes or interfaces to the ones having exactly the given name. Default is not filtering by name.
    * 
    * @param name
    *          The name or {@code null} if no filtering by name is required.

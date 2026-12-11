@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2023 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -23,7 +23,6 @@ import org.eclipse.jface.dialogs.IDialogSettings;
 import org.eclipse.jface.layout.GridDataFactory;
 import org.eclipse.jface.viewers.BaseLabelProvider;
 import org.eclipse.jface.viewers.ILabelProvider;
-import org.eclipse.jface.viewers.Viewer;
 import org.eclipse.scout.sdk.s2e.ui.fields.javadoc.JavaDocBrowser;
 import org.eclipse.scout.sdk.s2e.ui.fields.proposal.IDialogSettingsProvider;
 import org.eclipse.scout.sdk.s2e.ui.fields.proposal.IProposalContentProvider;
@@ -58,10 +57,6 @@ public abstract class AbstractContentProviderAdapter extends BaseLabelProvider
     m_searchRanges = new HashMap<>();
     m_proposalsLock = new Object();
     m_decoratingWorkbenchLabelProvider = WorkbenchLabelProvider.getDecoratingWorkbenchLabelProvider();
-  }
-
-  @Override
-  public void inputChanged(Viewer viewer, Object oldInput, Object newInput) {
   }
 
   @Override
@@ -182,7 +177,7 @@ public abstract class AbstractContentProviderAdapter extends BaseLabelProvider
       }
 
       // Do not pass the input monitor to loadProposals() to ensure the load is not canceled.
-      // We want to completely load on the first request and filter only afterwards.
+      // We want to completely load on the first request and filter only afterward.
       loadedProposals = loadProposals(new NullProgressMonitor());
       if (loadedProposals == null) {
         loadedProposals = emptyList();

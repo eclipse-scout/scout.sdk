@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2023 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -56,7 +56,7 @@ public @interface ExtendWithTestingEnvironment {
 
   /**
    * Configures the {@link IJavaEnvironment} factory to use to create the {@link IJavaEnvironment} that will be used to
-   * create DTOs in it. By default an {@link EmptyJavaEnvironmentFactory} factory will be used.
+   * create DTOs in it. By default, an {@link EmptyJavaEnvironmentFactory} factory will be used.
    */
   ExtendWithJavaEnvironmentFactory dto() default @ExtendWithJavaEnvironmentFactory(EmptyJavaEnvironmentFactory.class);
 
@@ -68,7 +68,7 @@ public @interface ExtendWithTestingEnvironment {
   boolean flushToDisk() default false;
 
   /**
-   * Specifies whether to ensure that created resources do not have compile errors. The default is {@code true}. Turning
+   * Specifies whether to ensure that created resources do not have compile-errors. The default is {@code true}. Turning
    * this property off can be useful when testing the creation of multiple cyclic classes. Here, you must then manually
    * ensure that there are no compile errors.
    */

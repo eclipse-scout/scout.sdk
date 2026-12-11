@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2023 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -270,12 +270,12 @@ public final class SdkLog {
   }
 
   /**
-   * Returns the object given if at least the debug level ({@link Level#FINE}) is active. Otherwise it returns
+   * Returns the object given if at least the debug level ({@link Level#FINE}) is active. Otherwise, it returns
    * {@code null}.
    * 
    * @param t
    *          The object
-   * @return the object given if at least the debug level ({@link Level#FINE}) is active. Otherwise it returns
+   * @return the object given if at least the debug level ({@link Level#FINE}) is active. Otherwise, it returns
    *         {@code null}.
    */
   public static <T> T onDebug(T t) {
@@ -283,12 +283,12 @@ public final class SdkLog {
   }
 
   /**
-   * Returns the object given if at least the trace level ({@link Level#FINER}) is active. Otherwise it returns
+   * Returns the object given if at least the trace level ({@link Level#FINER}) is active. Otherwise, it returns
    * {@code null}.
    * 
    * @param t
    *          The object
-   * @return the object given if at least the trace level ({@link Level#FINER}) is active. Otherwise it returns
+   * @return the object given if at least the trace level ({@link Level#FINER}) is active. Otherwise, it returns
    *         {@code null}.
    */
   public static <T> T onTrace(T t) {

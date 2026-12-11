@@ -29,7 +29,7 @@ public final class JavaUtils {
    * Removes all comments in the given java source.
    *
    * @param methodBody
-   *          The java source
+   *          The Java source
    * @return The source with all comments (single line & multi line) removed.
    */
   public static String removeComments(CharSequence methodBody) {

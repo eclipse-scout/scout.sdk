@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2023 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -53,7 +53,7 @@ import org.eclipse.scout.sdk.core.log.MessageFormatter;
  *       .setWorkRemaining(someCollection.size());
  *
  *   for (final Object item : someCollection) {
- *     // If progress has been canceled, newChild() will abort with an exception. Therefore no check for canceled must pollute the method logic.
+ *     // If progress has been canceled, newChild() will abort with an exception. Therefore, no check for canceled must pollute the method logic.
  *     doWorkOnElement(item, loopProgress.newChild(1));
  *   }
  *

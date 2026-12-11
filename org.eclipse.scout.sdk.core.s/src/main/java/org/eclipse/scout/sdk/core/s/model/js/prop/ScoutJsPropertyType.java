@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2023 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -46,7 +46,6 @@ import org.eclipse.scout.sdk.core.util.visitor.TreeVisitResult;
  */
 public class ScoutJsPropertyType {
 
-  @SuppressWarnings("StaticCollection")
   private static final Set<String> DATA_TYPE_NAMES_SUPPORTING_CHILD_MODELS = dataTypeNamesSupportingModels();
 
   private final IDataType m_dataType; // dataType may be null in case the property is based on a Field and the field has no datatype (cannot be detected. e.g. in JavaScript: this.myField = null)
@@ -120,7 +119,7 @@ public class ScoutJsPropertyType {
 
   /**
    * Checks if this data type supports the declaration of a child model. Example of a table child model:
-   * 
+   *
    * <pre>
    * id: 'MyTableField',
    * table: {
@@ -129,7 +128,7 @@ public class ScoutJsPropertyType {
    * },
    * columns: []
    * </pre>
-   * 
+   *
    * @return {@code true} if this data type supports the declaration as child model.
    */
   public boolean isChildModelSupported() {
@@ -171,7 +170,7 @@ public class ScoutJsPropertyType {
 
   /**
    * @return All {@link ScoutJsProperty properties} that this data type has (including all supers). Only contains a
-   *         value if this {@link ScoutJsPropertyType} points to a {@link IScoutJsObject}.
+   * value if this {@link ScoutJsPropertyType} points to a {@link IScoutJsObject}.
    */
   public Stream<ScoutJsProperty> possibleChildProperties() {
     return m_childProperties
@@ -222,9 +221,9 @@ public class ScoutJsPropertyType {
   /**
    * Checks if this data type is assignable from the given {@link IDataType}. In other words: Checks if the given
    * {@link IDataType} could be assigned to a variable with this data type.
-   * 
+   *
    * @param child
-   *          The {@link IDataType} to check if it can be assigned to this data type. Must not be {@code null}.
+   *     The {@link IDataType} to check if it can be assigned to this data type. Must not be {@code null}.
    * @return {@code true} if the given {@link IDataType} can be assigned to this {@link #dataType() data type}.
    * @see DataTypeAssignableEvaluator
    */
@@ -246,7 +245,7 @@ public class ScoutJsPropertyType {
 
   /**
    * @return Gets the {@link IScoutJsEnum} this data type points to. Use {@link #isEnumLike()} to check if enums are
-   *         available.
+   * available.
    * @see #isEnumLike()
    */
   public Stream<IScoutJsEnum> scoutJsEnums() {
@@ -270,7 +269,7 @@ public class ScoutJsPropertyType {
 
   /**
    * @return {@code true} if this data type is an array (and therefore the {@link #declaringProperty()} contains an
-   *         array of this {@link #dataType()}).
+   * array of this {@link #dataType()}).
    */
   public boolean isArray() {
     return m_dataType != null && m_dataType.flavor() == DataTypeFlavor.Array;

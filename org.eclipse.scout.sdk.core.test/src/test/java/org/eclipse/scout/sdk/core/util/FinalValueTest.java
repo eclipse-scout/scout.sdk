@@ -179,7 +179,7 @@ public class FinalValueTest {
     try (var executor = Executors.newSingleThreadExecutor()) {
 
       assertTimeout(Duration.ofSeconds(2), () -> {
-        executor.submit(() -> {
+        var scheduled = executor.submit(() -> {
           try {
             // wait until test thread is invoking FinalValue producer's call method
             assertTrue(setup.await(5, TimeUnit.SECONDS));
@@ -208,7 +208,7 @@ public class FinalValueTest {
         assertTrue(s.isSet());
         // exact assertion about value is not possible because execution order is not deterministic
         assertTrue(schedThreadMsg.equals(value) || testThreadMsg.equals(value));
-
+        scheduled.get(5, TimeUnit.SECONDS);
       });
     }
   }

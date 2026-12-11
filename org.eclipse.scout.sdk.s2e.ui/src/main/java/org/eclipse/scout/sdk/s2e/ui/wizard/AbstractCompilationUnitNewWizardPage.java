@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2023 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -369,8 +369,7 @@ public abstract class AbstractCompilationUnitNewWizardPage extends AbstractWizar
   /**
    * Gets the validation status for a potential new class in the given source folder, below the given package with given
    * name.<br>
-   * The method does no check for java classes, but checks if there already exists a resource with the target name (case
-   * insensitive).
+   * The method does no check for java classes, but checks if there already exists a resource with the target name (case-insensitive).
    *
    * @param srcFolder
    *          The source folder

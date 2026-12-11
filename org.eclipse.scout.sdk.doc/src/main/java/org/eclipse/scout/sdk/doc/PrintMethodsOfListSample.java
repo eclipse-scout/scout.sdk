@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2023 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -23,7 +23,7 @@ import org.eclipse.scout.sdk.core.log.SdkLog;
 @SuppressWarnings("MethodMayBeStatic")
 public class PrintMethodsOfListSample {
 
-  public static void main(String[] args) {
+  static void main(String[] args) {
     new PrintMethodsOfListSample().printMethodsOfList();
   }
 

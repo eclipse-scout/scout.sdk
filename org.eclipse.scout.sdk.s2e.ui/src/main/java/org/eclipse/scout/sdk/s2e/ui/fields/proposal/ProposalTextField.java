@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2025 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -83,7 +83,7 @@ public class ProposalTextField extends TextField {
    *          One of {@link #TYPE_INITIAL_SHOW_POPUP}, {@link TextField#TYPE_LABEL}, {@link TextField#TYPE_HYPERLINK},
    *          {@link TextField#TYPE_IMAGE}
    * @param labelWidth
-   *          The with of the label component. This includes the image if available.
+   *          The width of the label component. This includes the image if available.
    */
   public ProposalTextField(Composite parent, int type, int labelWidth) {
     super(parent, type, labelWidth);
@@ -456,7 +456,7 @@ public class ProposalTextField extends TextField {
           }
           break;
         case SWT.KeyDown:
-          // do not use SWT.MOD1 here because in eclipse ctrl is used for code completion even on mac!
+          // do not use SWT.MOD1 here because in eclipse ctrl is used for code completion even on Mac!
           if (event.keyCode == SWT.SPACE && (event.stateMask & SWT.CTRL) == SWT.CTRL) {
             if (!m_popup.isVisible()) {
               updateProposals();

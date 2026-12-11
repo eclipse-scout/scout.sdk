@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2023 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -181,7 +181,7 @@ public final class EventListenerList {
    * automatically be removed from the list as soon as they are no longer referenced.
    * <p>
    * <b>Important:</b><br>
-   * Ensure to keep an explicit reference to the listener as long as needed. Otherwise it will be collected too early!
+   * Ensure to keep an explicit reference to the listener as long as needed. Otherwise, it will be collected too early!
    *
    * @since 7.0.0
    */

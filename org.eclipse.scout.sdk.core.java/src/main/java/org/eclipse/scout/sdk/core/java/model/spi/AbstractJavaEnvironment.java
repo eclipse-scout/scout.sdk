@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2023 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -123,7 +123,7 @@ public abstract class AbstractJavaEnvironment implements JavaEnvironmentSpi {
   public void reload() {
     synchronized (lock()) {
       // this includes all TypeSPIs as well. So no need to include m_typeCache from here.
-      Iterable<JavaElementSpi> detachedSpiElements = new ArrayList<>(allElements()); // create a new list here because the elements are cleared afterwards in reinitialize
+      Iterable<JavaElementSpi> detachedSpiElements = new ArrayList<>(allElements()); // create a new list here because the elements are cleared afterward in reinitialize
 
       // includes all previously detached APIs including a reference to an SPI element that belongs to the currently closing compiler instance.
       var detachedApisBySpi = m_detachedApis

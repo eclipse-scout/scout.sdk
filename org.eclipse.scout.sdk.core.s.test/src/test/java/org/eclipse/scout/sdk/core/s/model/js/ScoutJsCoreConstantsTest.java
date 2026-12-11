@@ -60,7 +60,7 @@ public class ScoutJsCoreConstantsTest {
     var classMap = buildClassMap();
     var location = downloadAndExtractModule(ScoutJsCoreConstants.SCOUT_JS_CORE_MODULE_NAME);
     if (location == null) {
-      return; // test not supported (Scout RT too old or not yet available)
+      return; // test not supported (module not yet available)
     }
     assertApiExists(classMap, location);
   }

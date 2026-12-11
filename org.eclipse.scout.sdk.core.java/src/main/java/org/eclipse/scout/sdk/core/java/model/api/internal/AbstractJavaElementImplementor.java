@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2023 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -121,11 +121,6 @@ public abstract class AbstractJavaElementImplementor<SPI extends JavaElementSpi>
   public int hashCode() {
     //noinspection NonFinalFieldReferencedInHashCode
     return m_spi.hashCode();
-  }
-
-  @Override
-  public boolean equals(Object obj) {
-    return obj == this;
   }
 
   @Override

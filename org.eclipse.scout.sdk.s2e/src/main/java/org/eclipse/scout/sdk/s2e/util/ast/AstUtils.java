@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2023 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -54,7 +54,7 @@ public final class AstUtils {
    * Gets all children of the given {@link ASTNode}.
    *
    * @param node
-   *          The parent node.
+   *     The parent node.
    * @return A {@link Deque} holding the children.
    */
   public static Deque<ASTNode> getChildren(ASTNode node) {
@@ -67,7 +67,7 @@ public final class AstUtils {
    * Gets the IType from an {@link AbstractTypeDeclaration}.
    *
    * @param td
-   *          The type declaration for which the {@link IType} should be returned.
+   *     The type declaration for which the {@link IType} should be returned.
    * @return The {@link IType} or {@code null} if no {@link IType} could be resolved.
    */
   public static IType getTypeBinding(AbstractTypeDeclaration td) {
@@ -90,9 +90,9 @@ public final class AstUtils {
    * simple type.
    *
    * @param innerTypeSimpleName
-   *          The {@link SimpleName} of the new inner type.
+   *     The {@link SimpleName} of the new inner type.
    * @param innerTypeDeclaringType
-   *          The {@link TypeDeclaration} in which the new inner type will be created.
+   *     The {@link TypeDeclaration} in which the new inner type will be created.
    * @return A {@link Type} to be used as return type for a getter method returning the given type.
    */
   public static Type getInnerTypeReturnType(SimpleName innerTypeSimpleName, TypeDeclaration innerTypeDeclaringType) {
@@ -147,13 +147,13 @@ public final class AstUtils {
   }
 
   /**
-   * Gets the binding resolver instance of the givn {@link AST}.
+   * Gets the binding resolver instance of the given {@link AST}.
    *
    * @param ast
-   *          The {@link AST} for which the binding resolver should be extracted.
+   *     The {@link AST} for which the binding resolver should be extracted.
    * @return The binding resolver
    * @throws SdkException
-   *           if it could not be extracted
+   *     if it could not be extracted
    */
   public static Object getBindingResolver(AST ast) {
     try {
@@ -167,14 +167,13 @@ public final class AstUtils {
   }
 
   /**
-   * Gets the {@link CompilationUnitScope} of the given {@link AST} using the given binding resolver (see
-   * {@link #getBindingResolver(AST)}.
+   * Gets the {@link CompilationUnitScope} of the given {@link AST} using the given binding resolver (see {@link #getBindingResolver(AST)}).
    *
    * @param resolver
-   *          The resolver of the {@link AST}
+   *     The resolver of the {@link AST}
    * @return the {@link CompilationUnitScope}.
    * @throws SdkException
-   *           if there was an error accessing the {@link CompilationUnitScope}.
+   *     if there was an error accessing the {@link CompilationUnitScope}.
    */
   public static CompilationUnitScope getCompilationUnitScope(Object resolver) {
     try {
@@ -191,9 +190,9 @@ public final class AstUtils {
    * Adds the given {@link Annotation} to the given body.
    *
    * @param a
-   *          The {@link Annotation} to add.
+   *     The {@link Annotation} to add.
    * @param owner
-   *          The owner where the {@link Annotation} should be added.
+   *     The owner where the {@link Annotation} should be added.
    */
   @SuppressWarnings("unchecked")
   public static void addAnnotationTo(Annotation a, BodyDeclaration owner) {
@@ -209,11 +208,11 @@ public final class AstUtils {
 
   /**
    * Gets all declaring {@link TypeDeclaration}s of the given {@link TypeDeclaration}. The given start declaration is
-   * also part of the resuling {@link Deque} and can be found at the first position. The {@link Deque} holds the
+   * also part of the resulting {@link Deque} and can be found at the first position. The {@link Deque} holds the
    * declaring types from inside out (meaning the primary type can be accessed using {@link Deque#getLast()}).
    *
    * @param start
-   *          The start type declaration
+   *     The start type declaration
    * @return A {@link Deque} with all declaring types
    */
   public static Deque<TypeDeclaration> getDeclaringTypes(TypeDeclaration start) {
@@ -233,7 +232,7 @@ public final class AstUtils {
    * Gets all {@link Annotation} on the given {@link BodyDeclaration}.
    *
    * @param owner
-   *          The owner of the {@link Annotation}s.
+   *     The owner of the {@link Annotation}s.
    * @return All {@link Annotation}s on the given owner.
    */
   public static Deque<Annotation> getAnnotations(BodyDeclaration owner) {
@@ -247,10 +246,10 @@ public final class AstUtils {
   }
 
   /**
-   * Returns a unique identifier of a method. The identifier looks like 'methodname(param1DataType,param2DataType)'.
+   * Returns a unique identifier of a method. The identifier looks like 'methodName(param1DataType,param2DataType)'.
    *
    * @param md
-   *          The method for which the identifier should be created
+   *     The method for which the identifier should be created
    * @return The created identifier
    */
   @SuppressWarnings("unchecked")
@@ -267,9 +266,9 @@ public final class AstUtils {
    * {@link Annotation} must be added before the returned node.
    *
    * @param owner
-   *          The owner of the {@link Annotation}.
+   *     The owner of the {@link Annotation}.
    * @param newAnnotation
-   *          The new {@link Annotation} that should be added.
+   *     The new {@link Annotation} that should be added.
    * @return The
    */
   public static ASTNode getAnnotationSibling(BodyDeclaration owner, Annotation newAnnotation) {
@@ -297,9 +296,9 @@ public final class AstUtils {
    * Checks if the given {@link ITypeBinding} is {@code instanceof} the given fully qualified name.
    *
    * @param hierarchyType
-   *          The type to check.
+   *     The type to check.
    * @param fqn
-   *          The fully qualified name to search in the super hierarchy of the given type.
+   *     The fully qualified name to search in the super hierarchy of the given type.
    * @return {@code true} if the given name is in the super hierarchy of the given type.
    */
   public static boolean isInstanceOf(ITypeBinding hierarchyType, String fqn) {
@@ -319,11 +318,11 @@ public final class AstUtils {
    * Method to visit the super type hierarchy of a given type. The given type itself is not visited.
    *
    * @param type
-   *          the type whose super hierarchy is to be visited
+   *     the type whose super hierarchy is to be visited
    * @param visitor
-   *          the visitor
+   *     the visitor
    * @return {@code true} if all types were visited, or {@code false} if the visiting got aborted because the
-   *         {@code visit} method returned {@code false} for a type
+   * {@code visit} method returned {@code false} for a type
    */
   public static boolean visitHierarchy(ITypeBinding type, ITypeBindingVisitor visitor) {
     Set<ITypeBinding> visited = new HashSet<>();
@@ -358,9 +357,9 @@ public final class AstUtils {
    * </p>
    *
    * @param node
-   *          the node
+   *     the node
    * @param nodeType
-   *          the node type constant from {@link ASTNode}
+   *     the node type constant from {@link ASTNode}
    * @return the closest ancestor of {@code node} whose type is {@code nodeType}, or {@code null} if none
    */
   public static ASTNode getParent(ASTNode node, int nodeType) {
@@ -375,11 +374,11 @@ public final class AstUtils {
    * Gets the next node after the given position inside the given node that fulfills the given filter.
    *
    * @param n
-   *          The parent nodes whose children are checked.
+   *     The parent nodes whose children are checked.
    * @param pos
-   *          The position. The next node after this position is returned.
+   *     The position. The next node after this position is returned.
    * @param filter
-   *          The filter that the node must fulfill or {@code null} if no additional filter is required.
+   *     The filter that the node must fulfill or {@code null} if no additional filter is required.
    * @return The next node after the given pos or {@code null} if there is no such node.
    */
   public static ASTNode getNextNode(ASTNode n, int pos, Predicate<ASTNode> filter) {
@@ -390,11 +389,11 @@ public final class AstUtils {
    * Gets the last node before the given position inside the given node that fulfills the given filter.
    *
    * @param n
-   *          The parent nodes whose children are checked.
+   *     The parent nodes whose children are checked.
    * @param pos
-   *          The position. The node before this position is returned.
+   *     The position. The node before this position is returned.
    * @param filter
-   *          The filter that the node must fulfill or {@code null} if no additional filter is required.
+   *     The filter that the node must fulfill or {@code null} if no additional filter is required.
    * @return The last node before the given pos or {@code null} if there is no such node.
    */
   public static ASTNode getPreviousNode(ASTNode n, int pos, Predicate<ASTNode> filter) {
@@ -426,7 +425,7 @@ public final class AstUtils {
    * Gets the fully qualified name of the given type.
    *
    * @param type
-   *          The type whose name should be returned.
+   *     The type whose name should be returned.
    * @return The fully qualified name of the given type. Inner types are separated using '$'.
    */
   public static String getFullyQualifiedName(TypeDeclaration type) {
@@ -437,9 +436,9 @@ public final class AstUtils {
    * Gets the fully qualified name of the given type inside the given declaring type.
    *
    * @param type
-   *          The type whose name should be returned.
+   *     The type whose name should be returned.
    * @param declaringType
-   *          The declaring type of the type above.
+   *     The declaring type of the type above.
    * @return The fully qualified name of the given type. Inner types are separated using '$'.
    */
   public static String getFullyQualifiedName(TypeDeclaration type, TypeDeclaration declaringType) {
@@ -450,9 +449,9 @@ public final class AstUtils {
    * Gets the fully qualified name of the given type.
    *
    * @param type
-   *          The type whose name should be returned.
+   *     The type whose name should be returned.
    * @param innerTypeSeparator
-   *          The separator for inner types.
+   *     The separator for inner types.
    * @return The fully qualified name of the given type.
    */
   public static String getFullyQualifiedName(TypeDeclaration type, char innerTypeSeparator) {
@@ -463,11 +462,11 @@ public final class AstUtils {
    * Gets the fully qualified name of the given type inside the given declaring type.
    *
    * @param type
-   *          The type whose name should be returned.
+   *     The type whose name should be returned.
    * @param declaringType
-   *          The declaring type of the type above.
+   *     The declaring type of the type above.
    * @param innerTypeSeparator
-   *          The separator for inner types.
+   *     The separator for inner types.
    * @return The fully qualified name of the given type.
    */
   public static String getFullyQualifiedName(TypeDeclaration type, TypeDeclaration declaringType, char innerTypeSeparator) {
@@ -493,11 +492,11 @@ public final class AstUtils {
    * Gets the fully qualified name of the given types inside the given {@link CompilationUnit}.
    *
    * @param parentTypes
-   *          The declaring types list (see {@link #getDeclaringTypes(TypeDeclaration)}).
+   *     The declaring types list (see {@link #getDeclaringTypes(TypeDeclaration)}).
    * @param cu
-   *          The {@link CompilationUnit} in which the given types are
+   *     The {@link CompilationUnit} in which the given types are
    * @return The fully qualified name of the given declaring types in the given {@link CompilationUnit}. Inner types are
-   *         separated using '$'.
+   * separated using '$'.
    */
   public static String getFullyQualifiedName(Deque<TypeDeclaration> parentTypes, CompilationUnit cu) {
     return getFullyQualifiedName(parentTypes, cu, JavaTypes.C_DOLLAR);
@@ -507,11 +506,11 @@ public final class AstUtils {
    * Gets the fully qualified name of the given types inside the given {@link CompilationUnit}.
    *
    * @param parentTypes
-   *          The declaring types list (see {@link #getDeclaringTypes(TypeDeclaration)}).
+   *     The declaring types list (see {@link #getDeclaringTypes(TypeDeclaration)}).
    * @param cu
-   *          The {@link CompilationUnit} in which the given types are
+   *     The {@link CompilationUnit} in which the given types are
    * @param innerTypeSeparator
-   *          The separator for inner types.
+   *     The separator for inner types.
    * @return The fully qualified name of the given declaring types in the given {@link CompilationUnit}.
    */
   public static String getFullyQualifiedName(Deque<TypeDeclaration> parentTypes, CompilationUnit cu, char innerTypeSeparator) {

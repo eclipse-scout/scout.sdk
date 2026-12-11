@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2023 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -73,7 +73,7 @@ public interface IDerivedResourceManager {
 
   /**
    * Gets the filter used to decide whether an {@link IResourceChangeEvent} should be processed or not.<br>
-   * By default the {@link DefaultResourceChangeEventFilter} is used.
+   * By default, the {@link DefaultResourceChangeEventFilter} is used.
    *
    * @return The {@link Predicate} deciding whether an {@link IResourceChangeEvent} should be processed by this
    *         {@link IDerivedResourceManager}. If {@code null} is returned, all events are processed (no filtering).

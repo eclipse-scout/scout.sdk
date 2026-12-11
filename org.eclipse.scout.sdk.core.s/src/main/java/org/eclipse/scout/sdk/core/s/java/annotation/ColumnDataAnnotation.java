@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2023 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -84,7 +84,7 @@ public class ColumnDataAnnotation extends AbstractManagedAnnotation {
       return sdkColumnCommand;
     }
 
-    // we are replacing. Only if the parent is set to IGNORE and we are set to CREATE we have to create anything.
+    // we are replacing. Only if the parent is set to IGNORE, and we are set to CREATE we have to create anything.
     // otherwise the column data is already available and nothing has to be done (IGNORE).
     var replacedType = type.superClass();
     if (replacedType.isPresent()) {

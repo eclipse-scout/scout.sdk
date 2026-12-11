@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2025 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -51,7 +51,7 @@ public final class MavenArtifactVersions {
    * <p>
    * For binary jars the version is taken from the {@link Name#IMPLEMENTATION_VERSION} manifest header.<br>
    * For source folders it is taken from the parent pom.xml<br>
-   * Source or javadoc jar files are not supported.
+   * Source or Javadoc jar files are not supported.
    * </p>
    *
    * @param artifactId

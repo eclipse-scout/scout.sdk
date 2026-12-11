@@ -135,7 +135,7 @@ public final class WorkingCopyManager implements IWorkingCopyManager {
       return tryToSave;
     }
     finally {
-      // remove and mark as closed even there was an error in the unregister
+      // remove and mark as closed even there was an error in unregister
       m_workingCopies.clear();
     }
   }

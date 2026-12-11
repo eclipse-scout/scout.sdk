@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2023 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -357,7 +357,7 @@ public class EclipseEnvironment extends AbstractEnvironment {
    *
    * @param env
    *          The {@link IEnvironment} to narrow.
-   * @return The casted {@link EclipseEnvironment} or an {@link IllegalArgumentException} if it is no instance of
+   * @return The cast {@link EclipseEnvironment} or an {@link IllegalArgumentException} if it is no instance of
    *         {@link EclipseEnvironment}. Never returns {@code null}.
    */
   public static EclipseEnvironment narrow(IEnvironment env) {

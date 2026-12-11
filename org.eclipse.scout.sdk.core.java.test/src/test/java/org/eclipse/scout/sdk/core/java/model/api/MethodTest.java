@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2023 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -12,6 +12,7 @@ package org.eclipse.scout.sdk.core.java.model.api;
 import static org.eclipse.scout.sdk.core.java.model.api.Flags.isDefaultMethod;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.FileNotFoundException;
@@ -139,7 +140,7 @@ public class MethodTest {
     assertEquals("ClassWithConstructors(String other) throws IOException", secondConstr.sourceOfDeclaration().orElseThrow().asCharSequence().toString());
 
     var declarationType = env.requireType(ClassWithConstructors.class.getName()).requireCompilationUnit().types().first().orElseThrow();
-    assertTrue(declarationType.unwrap() instanceof DeclarationTypeWithEcj);
+    assertInstanceOf(DeclarationTypeWithEcj.class, declarationType.unwrap());
     assertEquals(2, declarationType.methods().stream().count());
 
     var declarationMethod = declarationType.methods().first().orElseThrow();

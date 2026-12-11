@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2023 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -16,7 +16,7 @@ import org.eclipse.scout.sdk.core.util.Ensure;
 /**
  * <h3>{@link DepthFirstVisitorTypeAdapter}</h3>
  * <p>
- * IDepthFirstVisitor wrapper that narrows the elements to be visited to a specific sub-type. All non-matching elements
+ * IDepthFirstVisitor wrapper that narrows the elements to be visited to a specific subtype. All non-matching elements
  * are normally visited ({@link TreeVisitResult#CONTINUE}) but not delegated to the wrapped, more-specific visitor.
  *
  * @since 8.0.0
@@ -59,7 +59,7 @@ public class DepthFirstVisitorTypeAdapter<T, U extends T> implements IDepthFirst
   }
 
   /**
-   * Wraps the specified sub-type-visitor. Only elements of that sub-type are passed to the wrapped visitor. All other
+   * Wraps the specified sub-type-visitor. Only elements of that subtype are passed to the wrapped visitor. All other
    * elements are skipped.
    *
    * @param visitor

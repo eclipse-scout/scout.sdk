@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2025 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -141,7 +141,7 @@ class NlsEditor(val project: Project, private val m_virtualFile: VirtualFile) : 
         val title = m_virtualFile.name
         val icon = Messages.getQuestionIcon()
         val result = if (parent == null) Messages.showYesNoDialog(project, message, title, icon) else Messages.showYesNoDialog(parent, message, title, icon)
-        setReloadCheckNecessary(false) // reload will be scheduled just afterwards or user not interested in the changes
+        setReloadCheckNecessary(false) // reload will be scheduled just afterward or user not interested in the changes
         if (result != Messages.YES) return@invokeLater
 
         FileDocumentManager.getInstance().saveAllDocuments()
@@ -158,7 +158,7 @@ class NlsEditor(val project: Project, private val m_virtualFile: VirtualFile) : 
 
             setReloadCheckNecessary(true)
             if (isEditorActive()) {
-                // editor has the focus. do the reload-check right now (short delay in case there are more events coming directly afterwards)
+                // editor has the focus. do the reload-check right now (short delay in case there are more events coming directly afterward)
                 m_scheduledReload?.cancel(true)
                 m_scheduledReload = AppExecutorUtil.getAppScheduledExecutorService().schedule({
                     m_scheduledReload = null

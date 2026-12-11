@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2023 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -47,7 +47,7 @@ public class JobFutureTest {
 
   @Test
   public void testWhenDoneAfterDone() {
-    var result = "testresult";
+    var result = "testResult";
     var i = new AtomicInteger(0);
     var future = createFixtureJobFuture(result);
 
@@ -131,7 +131,7 @@ public class JobFutureTest {
     var release = new CountDownLatch(1);
     var future = createFixtureJobFuture("", () -> {
       try {
-        release.await(1, TimeUnit.MINUTES);
+        assertTrue(release.await(1, TimeUnit.MINUTES));
       }
       catch (InterruptedException e) {
         throw new SdkException(e);
@@ -160,7 +160,7 @@ public class JobFutureTest {
     var future = createFixtureJobFuture("", () -> {
       jobStarted.countDown();
       try {
-        release.await(1, TimeUnit.MINUTES);
+        assertTrue(release.await(1, TimeUnit.MINUTES));
       }
       catch (InterruptedException e) {
         throw new SdkException(e);
@@ -168,7 +168,7 @@ public class JobFutureTest {
     });
     future.job().schedule();
 
-    jobStarted.await(1, TimeUnit.MINUTES);
+    assertTrue(jobStarted.await(1, TimeUnit.MINUTES));
     TimeoutException te = null;
     try {
       future.get(100, TimeUnit.MILLISECONDS);
@@ -209,7 +209,7 @@ public class JobFutureTest {
       protected void execute(IProgressMonitor monitor) {
         futureStarted.countDown();
         try {
-          futureCanceled.await(1, TimeUnit.MINUTES);
+          assertTrue(futureCanceled.await(1, TimeUnit.MINUTES));
         }
         catch (InterruptedException e) {
           throw new SdkException(e);
@@ -221,7 +221,7 @@ public class JobFutureTest {
       }
     });
     future.job().schedule();
-    futureStarted.await(1, TimeUnit.MINUTES);
+    assertTrue(futureStarted.await(1, TimeUnit.MINUTES));
     future.cancel(false);
     assertTrue(future.isCancelled());
     futureCanceled.countDown();
@@ -239,7 +239,7 @@ public class JobFutureTest {
 
   @Test
   public void testWhenDoneBeforeDone() {
-    var result = "testresult";
+    var result = "testResult";
     var i = new AtomicInteger(0);
     var future = createFixtureJobFuture(result);
     var postTask = future.thenRun(i::incrementAndGet);

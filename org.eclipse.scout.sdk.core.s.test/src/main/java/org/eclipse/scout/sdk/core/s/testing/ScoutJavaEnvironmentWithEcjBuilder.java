@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2023 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -25,7 +25,7 @@ public class ScoutJavaEnvironmentWithEcjBuilder<T extends ScoutJavaEnvironmentWi
         .withParseMethodBodies(true) // required for testing
         .exclude(".*" + Pattern.quote(".scout.sdk.") + ".*target/test-classes") // exclude sdk
         .exclude(".*[\\/]org[\\/]apache[\\/]maven[\\/].*") // exclude Maven runtime
-        .exclude(".*[\\/]org[\\/]junit[\\/].*"); // exclude jUnit 5 (only used in SDK)
+        .exclude(".*[\\/]org[\\/]junit[\\/].*"); // exclude JUnit 5 (only used in SDK)
   }
 
   public T withScoutServer(boolean withServer) {

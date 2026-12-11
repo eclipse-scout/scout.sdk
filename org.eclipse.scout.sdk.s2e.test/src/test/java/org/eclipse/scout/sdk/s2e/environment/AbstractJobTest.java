@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2023 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -63,14 +63,11 @@ public class AbstractJobTest {
   public void testCallerStackTraceRun() {
     SdkLog.setLogLevel(Level.FINE); // so that detailed log is created (caller trace)
     try {
-      var trace = new AtomicReference<String>();
       var j = new RunnableJob("", () -> {
       }) {
         @Override
         protected String getCallerStackTrace() {
-          var result = super.getCallerStackTrace();
-          trace.set(result);
-          return result;
+          return super.getCallerStackTrace();
         }
       };
       j.run(new NullProgressMonitor());
@@ -134,7 +131,7 @@ public class AbstractJobTest {
 
   @Test
   public void testWaitForFamily() throws InterruptedException {
-    var family = "testfamily";
+    var family = "testFamily";
     var familyJobStarted = new CountDownLatch(1);
     var waitingJobStarted = new CountDownLatch(1);
     var blockCondition = new CountDownLatch(1);
@@ -144,7 +141,7 @@ public class AbstractJobTest {
       protected void execute(IProgressMonitor monitor) {
         familyJobStarted.countDown();
         try {
-          blockCondition.await(1, TimeUnit.MINUTES);
+          assertTrue(blockCondition.await(1, TimeUnit.MINUTES));
         }
         catch (InterruptedException e) {
           throw new SdkException(e);
@@ -157,7 +154,7 @@ public class AbstractJobTest {
       }
     };
     j.schedule();
-    familyJobStarted.await(1, TimeUnit.MINUTES);
+    assertTrue(familyJobStarted.await(1, TimeUnit.MINUTES));
 
     var waitingThread = new AtomicReference<Thread>();
     var waitingJob = new AbstractJob("waiting on a") {
@@ -169,7 +166,7 @@ public class AbstractJobTest {
       }
     };
     waitingJob.schedule();
-    waitingJobStarted.await(1, TimeUnit.MINUTES);
+    assertTrue(waitingJobStarted.await(1, TimeUnit.MINUTES));
 
     assertNull(waitingJob.getResult()); // ensure not finished
     assertNull(j.getResult()); // ensure not finished

@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2023 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -18,7 +18,7 @@ import org.eclipse.scout.sdk.core.s.model.js.prop.ScoutJsPropertyType;
 import org.eclipse.scout.sdk.core.typescript.model.api.IDataType;
 
 /**
- * Override for properties in the Scout JS Core for which they is known that they are of type string.
+ * Override for properties in the Scout JS Core for which is known that they are of type string.
  */
 public class KnownStringPropertiesOverride implements IPropertyDataTypeOverride {
 

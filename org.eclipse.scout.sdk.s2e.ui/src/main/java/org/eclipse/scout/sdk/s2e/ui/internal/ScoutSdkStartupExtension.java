@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2023 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -12,7 +12,7 @@ package org.eclipse.scout.sdk.s2e.ui.internal;
 import org.eclipse.ui.IStartup;
 
 /**
- * This class is called as soon as the eclipse IDE UI is shown.<br>
+ * This class is called as soon as the Eclipse IDE UI is shown.<br>
  * It ensures that the scout SDK plug-ins get activated.<br>
  * This is important to ensure e.g. that the automatic DTO update is executed (even if no scout sdk classes are loaded).
  *

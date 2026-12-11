@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2023 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -25,7 +25,7 @@ import org.eclipse.scout.sdk.core.s.dataobject.DoContextResolvers.IDoContextReso
 import org.junit.jupiter.api.extension.ExtendWith;
 
 /**
- * An testing extension for {@link DoContextResolvers}. Registers an {@link IDoContextResolver} which always returns the
+ * A testing extension for {@link DoContextResolvers}. Registers an {@link IDoContextResolver} which always returns the
  * classes configured.<br>
  * Requires {@link ExtendWithTestingEnvironment} or {@link ExtendWithJavaEnvironmentFactory} to present to configure the
  * classpath in which the configured classes are searched.

@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2023 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -97,7 +97,7 @@ public class MissingTranslationQueryTest {
     searchIn(query, "test10.js", "abc /*session.text('ii') */def \r\nnextline"); // ignore because in comment
     searchIn(query, "test11.js", "abc session.text('ii'+suffix) def \r\nnextline"); // ignore because of suffix concatenation
     searchIn(query, "test12.js", "abc session.text('" + existingKey + "', param, param2) def \r\nnextline"); // ignored because key exists
-    searchIn(query, "test13.js", "abc ${textKey:ee} def"); // ignored because json pattern is not in string
+    searchIn(query, "test13.js", "abc ${textKey:ee} def"); // ignored because JSON pattern is not in string
     searchIn(query, "test14.js", "abc '${textKey:ee}' def // " + TranslationPatterns.IGNORE_MARKER); // ignored by marker
     searchIn(query, jsTestFile15, "abc \"${textKey:ee}\" def"); // finding
     searchIn(query, jsTestFile16, "abc session.text(\"ff\") def"); // finding

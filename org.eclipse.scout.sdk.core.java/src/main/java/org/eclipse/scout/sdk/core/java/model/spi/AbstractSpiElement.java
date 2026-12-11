@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2023 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -69,7 +69,7 @@ public abstract class AbstractSpiElement<API> {
   protected <T, R> R withNewElement(Function<T, R> function) {
     var newSpi = internalFindNewElement();
     if (newSpi == null) {
-      // after a new resolve the item can always be missing afterwards (e.g. it was deleted in the source)
+      // after a new resolve the item can always be missing afterward (e.g. it was deleted in the source)
       return null;
     }
     return function.apply((T) newSpi);

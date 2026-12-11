@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2023 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -54,8 +54,8 @@ public interface IDepthFirstVisitor<T> {
    * @param index
    *          The index of the current element in the list of children of the parent. The root element on which the
    *          visit was started has always the index {@code 0} even if it is not the first in the list of its parent!
-   * @return {@code true} if the visit should continue (same as {@link TreeVisitResult#CONTINUE}. {@code false} if the
-   *         visit should be canceled (same as {@link TreeVisitResult#TERMINATE}.
+   * @return {@code true} if the visit should continue (same as {@link TreeVisitResult#CONTINUE}). {@code false} if the
+   *         visit should be canceled (same as {@link TreeVisitResult#TERMINATE}).
    */
   boolean postVisit(T element, int level, int index);
 }

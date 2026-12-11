@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2023 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -71,7 +71,7 @@ public class CompilationUnitInfo {
    * @param packageName
    *          The package of the compilation unit or {@code null} or an empty string if the default package.
    * @param fileName
-   *          The compilation unit file name wit the java file suffix ({@code .java}). Must not be {@code null} or
+   *          The compilation unit file name wit the Java file suffix ({@code .java}). Must not be {@code null} or
    *          empty.
    */
   public CompilationUnitInfo(Path sourceFolder, String packageName, String fileName) {

@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2023 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -264,7 +264,7 @@ public class WorkingCopyTransformerTest {
 
   /**
    * If changes in this method are necessary also update the corresponding example on {@link IWorkingCopyTransformer}
-   * class javadoc.
+   * class Javadoc.
    *
    * @param env
    *          The environment passed

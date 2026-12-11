@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2023 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -544,7 +544,7 @@ public interface ITypeGenerator<TYPE extends ITypeGenerator<TYPE>> extends IMemb
    * @param methodSortOrderProvider
    *          Optional {@link Function} called for each unimplemented method which is automatically added. The
    *          {@link Function} gets the {@link IMethodGenerator} of the unimplemented method that will be added as input
-   *          and returns the desired order for this method (may be {@code null}).
+   *          and returns the desired order for this method (might be {@code null}).
    * @return This generator.
    * @throws IllegalArgumentException
    *           if the generation is running without an {@link IJavaEnvironment}. See

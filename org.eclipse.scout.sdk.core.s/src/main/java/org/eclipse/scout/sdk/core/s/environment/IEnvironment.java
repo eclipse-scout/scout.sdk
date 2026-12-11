@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2023 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -113,14 +113,14 @@ public interface IEnvironment extends AutoCloseable {
 
   /**
    * Executes the specified {@link ICompilationUnitGenerator} using the {@link IJavaEnvironment} of the specified
-   * {@link IClasspathEntry} as context. Afterwards the result is written asynchronously to a Java file in a package as
+   * {@link IClasspathEntry} as context. Afterward the result is written asynchronously to a Java file in a package as
    * specified by {@link ICompilationUnitGenerator#packageName()} within the specified {@link IClasspathEntry}.
    * <p>
    * <b>Notes:</b>
    * <ul>
    * <li>The execution of the {@link ICompilationUnitGenerator} is done in the calling thread and only the write
    * operation is executed asynchronously!</li>
-   * <li>The async write operation runs in the same transaction as the calling thread. Therefore at some point the
+   * <li>The async write operation runs in the same transaction as the calling thread. Therefore, at some point the
    * calling thread must wait for the async write operation to complete to ensure its result is registered in the
    * transaction before committing it!</li>
    * <li>The resulting {@link IFuture} can be used to wait for the write operation to complete.<br>
@@ -166,7 +166,7 @@ public interface IEnvironment extends AutoCloseable {
    * <p>
    * <b>Notes:</b>
    * <ul>
-   * <li>The async write operation runs in the same transaction as the calling thread. Therefore at some point the
+   * <li>The async write operation runs in the same transaction as the calling thread. Therefore, at some point the
    * calling thread must wait for the async write operation to complete to ensure its result is registered in the
    * transaction before committing it!</li>
    * <li>The resulting {@link IFuture} can be used to wait for the write operation to complete.<br>
@@ -211,7 +211,7 @@ public interface IEnvironment extends AutoCloseable {
    * <p>
    * <b>Notes:</b>
    * <ul>
-   * <li>The async write operation runs in the same transaction as the calling thread. Therefore at some point the
+   * <li>The async write operation runs in the same transaction as the calling thread. Therefore, at some point the
    * calling thread must wait for the async write operation to complete to ensure its result is registered in the
    * transaction before committing it!</li>
    * <li>The resulting {@link IFuture} can be used to wait for the write operation to complete.<br>
@@ -293,7 +293,7 @@ public interface IEnvironment extends AutoCloseable {
    * <ul>
    * <li>The execution of the {@link ISourceGenerator} is done in the calling thread and only the write operation is
    * executed asynchronously!</li>
-   * <li>The async write operation runs in the same transaction as the calling thread. Therefore at some point the
+   * <li>The async write operation runs in the same transaction as the calling thread. Therefore, at some point the
    * calling thread must wait for the async write operation to complete to ensure its result is registered in the
    * transaction before committing it!</li>
    * <li>The resulting {@link IFuture} can be used to wait for the write operation to complete.<br>
@@ -322,7 +322,7 @@ public interface IEnvironment extends AutoCloseable {
    * <ul>
    * <li>The execution of the {@link ISourceGenerator} is done in the calling thread and only the write operation is
    * executed asynchronously!</li>
-   * <li>The async write operation runs in the same transaction as the calling thread. Therefore at some point the
+   * <li>The async write operation runs in the same transaction as the calling thread. Therefore, at some point the
    * calling thread must wait for the async write operation to complete to ensure its result is registered in the
    * transaction before committing it!</li>
    * <li>The resulting {@link IFuture} can be used to wait for the write operation to complete.<br>

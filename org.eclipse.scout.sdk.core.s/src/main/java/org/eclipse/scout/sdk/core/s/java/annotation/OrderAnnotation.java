@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2023 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -206,7 +206,7 @@ public class OrderAnnotation extends AbstractManagedAnnotation {
     f.setGroupingUsed(false);
     var newOrderStr = Strings.removeSuffix(f.format(order), JavaTypes.C_DOT + "0");
     if (order > Integer.MAX_VALUE && newOrderStr.indexOf(JavaTypes.C_DOT) < 0) {
-      // we must specify the double data type because we do not have a decimal separator and we do not fit into an integer literal.
+      // we must specify the double data type because we do not have a decimal separator, and we do not fit into an integer literal.
       newOrderStr += 'd';
     }
     return newOrderStr;

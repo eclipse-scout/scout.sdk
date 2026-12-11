@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2023 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -146,7 +146,7 @@ public class MethodOverrideGenerator<TYPE extends IMethodGenerator<TYPE, BODY>, 
     // clear annotations of parameters
     innerGenerator.parameters().forEach(IAnnotatableGenerator::withoutAllAnnotations);
 
-    // apply return type (may be narrowed)
+    // apply return type (might be narrowed)
     returnTypeFunc().ifPresent(innerGenerator::withReturnTypeFunc);
 
     if (isFromInterface) {

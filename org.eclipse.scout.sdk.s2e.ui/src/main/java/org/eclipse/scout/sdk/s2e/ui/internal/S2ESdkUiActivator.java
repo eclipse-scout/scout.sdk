@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2023 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -66,7 +66,7 @@ public class S2ESdkUiActivator extends AbstractUIPlugin {
     var isLoggingConfiguredInWorkspace = !getPreferenceStore().isDefault(SdkLog.LOG_LEVEL_PROPERTY_NAME);
     if (!isLoggingConfiguredInWorkspace && !isLoggingConfiguredInSystem && (Platform.inDebugMode() || Platform.inDevelopmentMode())) {
       // nothing is specified in the workspace and in the system: use full logging in debug mode by default
-      // note: This value is not stored in the workspace preferences! Therefore not shown in the preference page.
+      // note: This value is not stored in the workspace preferences! Therefore, not shown in the preference page.
       //       This is because it is only valid for this one debug launch and should not touch the actual workspace setting
       SdkLog.setLogLevel(Level.INFO);
     }

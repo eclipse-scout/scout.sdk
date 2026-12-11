@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2023 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -229,7 +229,7 @@ public class CharSequenceInputStream extends InputStream {
      *
      * Since the bbuf is re-used, in general it's necessary to re-encode the data.
      *
-     * It should be possible to apply some optimisations however:
+     * It should be possible to apply some optimizations however:
      * + use mark/reset on the cbuf and bbuf. This would only work if the buffer had not been (re)filled since
      * the mark. The code would have to catch InvalidMarkException - does not seem possible to check if mark is
      * valid otherwise. + Try saving the state of the cbuf before each fillBuffer; it might be possible to

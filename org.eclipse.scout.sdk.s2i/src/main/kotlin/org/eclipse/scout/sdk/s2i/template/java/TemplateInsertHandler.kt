@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2025 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -140,17 +140,17 @@ class TemplateInsertHandler(val templateDescriptor: TemplateDescriptor, val scou
 
         private fun resolveInnerTypeGetterContainer(createdClass: PsiClass): Pair<PsiClass, String>? {
             val containingModule = createdClass.containingModule() ?: return null
-            for (info in m_templateDescriptor.innerTypeGetterInfos()) {
-                val container = if (info.lookupType == TemplateDescriptor.InnerTypeGetterLookupType.CLOSEST) {
-                    val innerTypeGetterBase = containingModule.findTypeByName(info.definitionClassFqn) ?: continue
+            for ((definitionClassFqn, methodName, lookupType) in m_templateDescriptor.innerTypeGetterInfos()) {
+                val container = if (lookupType == TemplateDescriptor.InnerTypeGetterLookupType.CLOSEST) {
+                    val innerTypeGetterBase = containingModule.findTypeByName(definitionClassFqn) ?: continue
                     findEnclosingInstanceInScope(innerTypeGetterBase, createdClass, alwaysTrue(), false)
                 } else {
                     PsiTreeUtil.collectParents(createdClass, PsiClass::class.java, false) { it is PsiFile }
-                        .lastOrNull { it.isInstanceOf(info.definitionClassFqn) }
+                        .lastOrNull { it.isInstanceOf(definitionClassFqn) }
                 }
 
                 if (container != null) {
-                    return container to info.methodName
+                    return container to methodName
                 }
             }
             return null

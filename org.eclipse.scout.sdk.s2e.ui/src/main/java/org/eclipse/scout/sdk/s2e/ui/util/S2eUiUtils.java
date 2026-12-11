@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2025 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -84,7 +84,7 @@ public final class S2eUiUtils {
    */
   public static PackageContainer getClientPackageOfSelection(ISelection selection) {
 
-    Comparator<IJavaElement> elementComparator = new Comparator<>() {
+    var elementComparator = new Comparator<IJavaElement>() {
 
       @Override
       public int compare(IJavaElement o1, IJavaElement o2) {
@@ -206,7 +206,7 @@ public final class S2eUiUtils {
   }
 
   /**
-   * Opens the given {@link IEditorInput} in the editor with the given Id
+   * Opens the given {@link IEditorInput} in the editor with the given Id.
    *
    * @param input
    *          The {@link IEditorInput} to open.

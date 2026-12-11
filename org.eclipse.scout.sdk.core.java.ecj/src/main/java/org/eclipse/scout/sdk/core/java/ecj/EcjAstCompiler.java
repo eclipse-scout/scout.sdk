@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2024 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -72,7 +72,7 @@ public class EcjAstCompiler extends org.eclipse.jdt.internal.compiler.Compiler {
     result.ignoreSourceFolderWarningOption = true;
     result.analyseResourceLeaks = false;
     result.ignoreMethodBodies = true;
-    result.docCommentSupport = true; //we want javadoc start and end positions
+    result.docCommentSupport = true; //we want Javadoc start and end positions
     result.isAnnotationBasedNullAnalysisEnabled = false; // do not enable (performance and NPE in JDT compiler)
     result.storeAnnotations = true; // also parse annotations
     return result;

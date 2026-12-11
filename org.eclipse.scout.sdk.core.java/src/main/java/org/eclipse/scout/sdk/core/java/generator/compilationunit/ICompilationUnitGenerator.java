@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2023 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -42,7 +42,7 @@ public interface ICompilationUnitGenerator<TYPE extends ICompilationUnitGenerato
 
   /**
    * @return The filename of this {@link ICompilationUnitGenerator}. This will be the {@link #elementName()} with the
-   *         {@link JavaTypes#JAVA_FILE_SUFFIX}.
+   * {@link JavaTypes#JAVA_FILE_SUFFIX}.
    */
   Optional<String> fileName();
 
@@ -50,7 +50,7 @@ public interface ICompilationUnitGenerator<TYPE extends ICompilationUnitGenerato
    * Sets the name of this {@link ICompilationUnitGenerator}. The name may include the ".java" file suffix or not.
    *
    * @param newName
-   *          The new name (optionally including the ".java" file suffix) or {@code null}.
+   *     The new name (optionally including the ".java" file suffix) or {@code null}.
    * @return This generator
    */
   @Override
@@ -70,7 +70,7 @@ public interface ICompilationUnitGenerator<TYPE extends ICompilationUnitGenerato
    * Sets the {@link PackageGenerator} of this {@link ICompilationUnitGenerator}.
    *
    * @param generator
-   *          The new {@link PackageGenerator}.
+   *     The new {@link PackageGenerator}.
    * @return this generator.
    */
   TYPE withPackage(PackageGenerator generator);
@@ -79,14 +79,14 @@ public interface ICompilationUnitGenerator<TYPE extends ICompilationUnitGenerato
    * Sets the package of this {@link ICompilationUnitGenerator}.
    *
    * @param name
-   *          The new package name.
+   *     The new package name.
    * @return this generator.
    */
   TYPE withPackageName(String name);
 
   /**
    * @return The main {@link ITypeGenerator} in this {@link ICompilationUnitGenerator}. The main type is the one having
-   *         the {@code public} modifier.
+   * the {@code public} modifier.
    */
   Optional<ITypeGenerator<?>> mainType();
 
@@ -94,8 +94,7 @@ public interface ICompilationUnitGenerator<TYPE extends ICompilationUnitGenerato
    * Adds the specified import to this {@link ICompilationUnitGenerator}.
    *
    * @param name
-   *          The import to add without leading import keyword or trailing semicolon. Must not be blank (see
-   *          {@link Strings#isBlank(CharSequence)}.
+   *     The import to add without leading import keyword or trailing semicolon. Must not be blank (see {@link Strings#isBlank(CharSequence)}).
    * @return This generator.
    */
   TYPE withImport(CharSequence name);
@@ -104,7 +103,7 @@ public interface ICompilationUnitGenerator<TYPE extends ICompilationUnitGenerato
    * Removes the specified import from this {@link ICompilationUnitGenerator}.
    *
    * @param name
-   *          The import to remove without leading import keyword or trailing semicolon.
+   *     The import to remove without leading import keyword or trailing semicolon.
    * @return This generator.
    */
   TYPE withoutImport(CharSequence name);
@@ -118,8 +117,7 @@ public interface ICompilationUnitGenerator<TYPE extends ICompilationUnitGenerato
    * Adds the specified static import to this {@link ICompilationUnitGenerator}.
    *
    * @param name
-   *          The static import to add without leading import keyword or trailing semicolon. Must not be blank (see
-   *          {@link Strings#isBlank(CharSequence)}.
+   *     The static import to add without leading import keyword or trailing semicolon. Must not be blank (see {@link Strings#isBlank(CharSequence)}).
    * @return This generator.
    */
   TYPE withStaticImport(CharSequence name);
@@ -128,7 +126,7 @@ public interface ICompilationUnitGenerator<TYPE extends ICompilationUnitGenerato
    * Removes the specified static import from this {@link ICompilationUnitGenerator}.
    *
    * @param name
-   *          The static import to remove without leading import keyword or trailing semicolon.
+   *     The static import to remove without leading import keyword or trailing semicolon.
    * @return This generator.
    */
   TYPE withoutStaticImport(CharSequence name);
@@ -154,11 +152,11 @@ public interface ICompilationUnitGenerator<TYPE extends ICompilationUnitGenerato
    * Adds the specified {@link ITypeGenerator} to this {@link ICompilationUnitGenerator}.
    *
    * @param generator
-   *          The {@link ITypeGenerator} to add. Must not be {@code null}.
+   *     The {@link ITypeGenerator} to add. Must not be {@code null}.
    * @param sortObjects
-   *          Optional elements used to define the position of the {@link ITypeGenerator} within this
-   *          {@link ICompilationUnitGenerator}. May be {@code null} or omitted (in that case a default position is
-   *          calculated). The generators are sorted according to the natural order of the elements specified.
+   *     Optional elements used to define the position of the {@link ITypeGenerator} within this
+   *     {@link ICompilationUnitGenerator}. May be {@code null} or omitted (in that case a default position is
+   *     calculated). The generators are sorted according to the natural order of the elements specified.
    * @return This generator.
    * @see TypeGenerator#create()
    */
@@ -168,8 +166,8 @@ public interface ICompilationUnitGenerator<TYPE extends ICompilationUnitGenerato
    * Removes all the {@link ITypeGenerator TypeGenerators} for which the given {@link Predicate} returns {@code true}.
    *
    * @param removalFilter
-   *          A {@link Predicate} that decides if an {@link ITypeGenerator} should be removed. May be {@code null}. In
-   *          that case all {@link ITypeGenerator TypeGenerators} are removed.
+   *     A {@link Predicate} that decides if an {@link ITypeGenerator} should be removed. May be {@code null}. In
+   *     that case all {@link ITypeGenerator TypeGenerators} are removed.
    * @return This generator.
    */
   TYPE withoutType(Predicate<ITypeGenerator<?>> removalFilter);
@@ -180,7 +178,7 @@ public interface ICompilationUnitGenerator<TYPE extends ICompilationUnitGenerato
    * A footer is appended after the last {@link ITypeGenerator} of this {@link ICompilationUnitGenerator}.
    *
    * @param footerGenerator
-   *          The {@link ISourceGenerator} to add. May be {@code null}. In that case this method does nothing.
+   *     The {@link ISourceGenerator} to add. May be {@code null}. In that case this method does nothing.
    * @return This generator.
    */
   TYPE withFooter(ISourceGenerator<ICommentBuilder<?>> footerGenerator);

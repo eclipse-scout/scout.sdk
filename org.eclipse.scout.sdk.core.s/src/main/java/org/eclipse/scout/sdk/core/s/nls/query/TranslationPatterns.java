@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2023 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -247,7 +247,7 @@ public final class TranslationPatterns {
     public static final String ATTRIBUTE_NAME = "key";
     public static final String SCOUT_MESSAGE_TAG_NAME = "scout:message";
     public static final AbstractTranslationPattern INSTANCE = new HtmlScoutMessagePattern();
-    public static final Pattern REGEX = Pattern.compile("\\s+" + ATTRIBUTE_NAME + "=['\"](" + NLS_KEY_PAT + ")[\"']"); // there is no 'key' attribute in html. so no need to check for the scout:message tag
+    public static final Pattern REGEX = Pattern.compile("\\s+" + ATTRIBUTE_NAME + "=['\"](" + NLS_KEY_PAT + ")[\"']"); // there is no 'key' attribute in HTML. so no need to check for the scout:message tag
 
     protected HtmlScoutMessagePattern() {
     }

@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2023 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -67,11 +67,11 @@ public interface IMember extends IAnnotatable {
   Optional<IType> declaringType();
 
   /**
-   * Gets the java doc source range for this {@link IMember}.
+   * Gets the Javadoc source range for this {@link IMember}.
    * <p>
    * It starts with '/**' and ends with '&#42;/' including these start and end delimiters.
    *
-   * @return The {@link SourceRange} for the java doc of this {@link IMember}.
+   * @return The {@link SourceRange} for the Javadoc of this {@link IMember}.
    */
   Optional<SourceRange> javaDoc();
 

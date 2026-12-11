@@ -234,7 +234,7 @@ public final class ClassIdValidationJob extends AbstractJob {
         try {
           S2eUtils.waitForJdt();
 
-          // get the class id type outside of the validation job
+          // get the class id type outside the validation job
           // because with the job rule a search cannot be performed -> IllegalArgumentException: Attempted to beginRule
           var classIds = ScoutApi.allKnown()
               .map(IScoutApi::ClassId)
@@ -246,14 +246,14 @@ public final class ClassIdValidationJob extends AbstractJob {
             return;
           }
 
-          // cancel currently running job. we are starting a new one right afterwards
+          // cancel currently running job. we are starting a new one right afterward
           Job.getJobManager().cancel(CLASS_ID_VALIDATION_JOB_FAMILY);
 
           // start the new validation
           new ClassIdValidationJob(classIds, showToUser).schedule(TimeUnit.SECONDS.toMillis(1));
         }
         catch (IllegalStateException e) {
-          // can happen e.g. when the preference nodes are changed: "java.lang.IllegalStateException: Preference node "org.eclipse.jdt.core" has been removed."
+          // can happen e.g. when the preference nodes are changed: java.lang.IllegalStateException: Preference node "org.eclipse.jdt.core" has been removed.
           // in that case we just ignore the event and check back later.
           SdkLog.info("Could not schedule class id validation.", e);
         }
