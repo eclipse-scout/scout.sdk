@@ -11,7 +11,7 @@
 <feature
     id="org.eclipse.scout.sdk-feature"
     label="%featureName"
-    version="14.0.0.qualifier"
+    version="15.0.0.qualifier"
     provider-name="%providerName"
     plugin="org.eclipse.scout.sdk.s2e"
     license-feature="org.eclipse.license"
@@ -30,14 +30,14 @@
   </license>
 
   <url>
-    <update label="%updateSiteName" url="https://download.eclipse.org/releases/2026-09/"/>
-    <discovery label="%updateSiteName" url="https://download.eclipse.org/releases/2026-09/"/>
+    <update label="%updateSiteName" url="https://download.eclipse.org/releases/2026-12/"/>
+    <discovery label="%updateSiteName" url="https://download.eclipse.org/releases/2026-12/"/>
   </url>
 
   <requires>
-    <import feature="org.eclipse.platform" version="4.34.0" match="greaterOrEqual"/>
-    <import feature="org.eclipse.jdt" version="3.20.700" match="greaterOrEqual"/>
-    <import feature="org.eclipse.m2e.feature" version="2.7.0" match="greaterOrEqual"/>
+    <import feature="org.eclipse.platform" version="4.42.0" match="greaterOrEqual"/>
+    <import feature="org.eclipse.jdt" version="3.20.800" match="greaterOrEqual"/>
+    <import feature="org.eclipse.m2e.feature" version="2.11.100" match="greaterOrEqual"/>
   </requires>
 
   <plugin

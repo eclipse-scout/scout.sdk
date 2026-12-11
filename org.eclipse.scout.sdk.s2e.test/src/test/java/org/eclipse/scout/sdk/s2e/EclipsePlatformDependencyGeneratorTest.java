@@ -13,6 +13,7 @@ import java.io.IOException;
 import java.net.URI;
 import java.net.URISyntaxException;
 import java.util.Map.Entry;
+import java.util.concurrent.TimeUnit;
 import java.util.stream.Collectors;
 
 import javax.xml.xpath.XPathExpressionException;
@@ -76,6 +77,11 @@ public class EclipsePlatformDependencyGeneratorTest {
 
   private static boolean isNewestRelease(Node node, long newestRelease) {
     var ts = Xml.childElementsWithTagName(node, "timestamp").getFirst().getTextContent();
-    return Long.parseLong(ts) == newestRelease;
+    var diff = Math.abs(Long.parseLong(ts) - newestRelease);
+
+    // not all dependencies of a release share exactly the same timestamp.
+    // count all artifacts within 3 days before the newest as part of the newest release
+    var tolerance = TimeUnit.DAYS.toMillis(3);
+    return diff < tolerance;
   }
 }
