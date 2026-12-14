@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2023 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -9,63 +9,55 @@
  */
 package org.eclipse.scout.sdk.s2i.environment
 
-import com.intellij.openapi.progress.ProgressIndicator
-import com.intellij.openapi.util.Ref
-import junit.framework.TestCase
-import org.mockito.ArgumentMatchers
-import org.mockito.Mockito
+import com.intellij.openapi.progress.util.ProgressIndicatorBase
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Test
 
-class IdeaProgressTest : TestCase() {
+class IdeaProgressTest {
 
-    private fun runWithIndicatorMock(test: (percent: Ref<Double>, progress: IdeaProgress) -> Unit) {
-        val percent = Ref.create<Double>()
-        val indicator = Mockito.mock(ProgressIndicator::class.java)
-        Mockito.`when`(indicator.setFraction(ArgumentMatchers.anyDouble())).thenAnswer { inv ->
-            percent.set(inv.getArgument(0))
-        }
-        val progress = IdeaProgress(indicator)
-        test(percent, progress)
-    }
+    private val m_indicator = ProgressIndicatorBase()
+    private val m_progress = IdeaProgress(m_indicator)
 
-    fun testProgressWithChild() = runWithIndicatorMock { percent, progress ->
-        val delta = 0.0000001
+    private fun assertFraction(expected: Double) = assertEquals(expected, m_indicator.fraction, 0.0000001)
 
-        progress.init(10, "MyProgress")
-        assertEquals(0.0, percent.get(), delta)
+    @Test
+    fun testProgressWithChild() {
+        m_progress.init(10, "MyProgress")
+        assertFraction(0.0)
 
-        progress.worked(3)
-        assertEquals(0.3, percent.get(), delta)
+        m_progress.worked(3)
+        assertFraction(0.3)
 
-        val child = progress.newChild(2)
-        assertEquals(0.3, percent.get(), delta)
+        val child = m_progress.newChild(2)
+        assertFraction(0.3)
 
         child.init(4, "Child")
-        assertEquals(0.3, percent.get(), delta)
+        assertFraction(0.3)
 
         child.worked(3)
-        assertEquals(0.45, percent.get(), delta)
+        assertFraction(0.45)
 
         child.setWorkRemaining(2)
-        assertEquals(0.4, percent.get(), delta)
+        assertFraction(0.4)
 
         child.worked(2)
-        assertEquals(0.5, percent.get(), delta)
+        assertFraction(0.5)
 
-        progress.worked(2)
-        assertEquals(0.7, percent.get(), delta)
+        m_progress.worked(2)
+        assertFraction(0.7)
 
-        progress.setWorkRemaining(1)
-        assertEquals(0.9, percent.get(), delta)
+        m_progress.setWorkRemaining(1)
+        assertFraction(0.9)
     }
 
-    fun testNewChildEnhancesProgress() = runWithIndicatorMock { percent, progress ->
-        val delta = 0.0000001
-        progress.init(10, "test")
-        progress.newChild(2)
-        assertEquals(0.0, percent.get(), delta)
-        progress.newChild(3)
-        assertEquals(0.2, percent.get(), delta)
-        progress.newChild(1)
-        assertEquals(0.5, percent.get(), delta)
+    @Test
+    fun testNewChildEnhancesProgress() {
+        m_progress.init(10, "test")
+        m_progress.newChild(2)
+        assertFraction(0.0)
+        m_progress.newChild(3)
+        assertFraction(0.2)
+        m_progress.newChild(1)
+        assertFraction(0.5)
     }
 }

@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2025 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -65,14 +65,8 @@ abstract class AbstractWidgetMapTest(val modelPath: String, fixturePath: String 
 
     fun testWidgetMap() {
         WidgetMapUpdater.update(myModelFile, myFixture.project)
-        assertEqualsIgnoreWhitespaces(Files.readString(Paths.get("$testDataPath/$modelPath/${expectedModelFileName()}")), psiManager.findFile(myModelFile)!!.text)
-    }
-
-    protected fun assertEqualsIgnoreWhitespaces(expected: CharSequence?, actual: CharSequence) {
-        if (expected == null) {
-            assertNull(actual)
-            return
-        }
+        val expected = Files.readString(Paths.get("$testDataPath/$modelPath/${expectedModelFileName()}"))
+        val actual = psiManager.findFile(myModelFile)!!.text
         assertEquals(CoreTestingUtils.removeWhitespace(expected), CoreTestingUtils.removeWhitespace(actual))
     }
 }

@@ -14,7 +14,6 @@ import org.eclipse.scout.sdk.core.typescript.model.api.IES6Class
 import org.eclipse.scout.sdk.core.typescript.model.api.IVariable
 import org.eclipse.scout.sdk.core.typescript.model.api.Modifier
 import org.eclipse.scout.sdk.s2i.model.AbstractModelTest
-import org.junit.Assert
 import java.math.BigDecimal
 import java.math.BigInteger
 
@@ -77,8 +76,8 @@ class IdeaJavaScriptVariableTest : AbstractModelTest("javascript/moduleWithEnums
         val arr = enumValue.property("ARR").orElseThrow()
         assertEquals(IConstantValue.ConstantValueType.Array, arr.type())
         val arrValue = arr.convertTo(Array<Array<String>>::class.java).orElseThrow()
-        Assert.assertArrayEquals(arrayOf("1", "2", "3"), arrValue[0])
-        Assert.assertArrayEquals(arrayOf("a", "b", "c"), arrValue[1])
+        assertOrderedEquals(arrValue[0], "1", "2", "3")
+        assertOrderedEquals(arrValue[1], "a", "b", "c")
         assertEquals(Array<String>::class.java, arrValue[0]::class.java)
 
         val constArrValue = arr.asArray().orElseThrow()[1]

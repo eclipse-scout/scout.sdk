@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2024 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -9,12 +9,10 @@
  */
 package org.eclipse.scout.sdk.s2i.model
 
-import com.intellij.util.containers.isEmpty
 import org.eclipse.scout.sdk.core.typescript.TypeScriptTypes
 import org.eclipse.scout.sdk.core.typescript.model.api.IDataType
 import org.eclipse.scout.sdk.core.typescript.model.api.IDataType.DataTypeFlavor
 import org.eclipse.scout.sdk.core.typescript.model.api.IES6Class
-import org.eclipse.scout.sdk.core.typescript.model.api.IField
 import org.eclipse.scout.sdk.core.typescript.model.api.Modifier
 
 abstract class AbstractES6ClassTest(val es6ClassName: String, fixturePath: String = "typescript/moduleWithExternalImports") : AbstractModelTest(fixturePath) {
@@ -68,35 +66,21 @@ abstract class AbstractES6ClassTest(val es6ClassName: String, fixturePath: Strin
 
     protected fun assertFieldDefAndInfer(expectedField: ExpectedField, es6Class: IES6Class) {
         assertFieldDef(expectedField, es6Class)
-
-        if (!isAssignmentPossible()) return
-
-        assertFieldInfer(expectedField, es6Class)
-    }
-
-    protected fun assertFieldDef(expectedField: ExpectedField, es6Class: IES6Class) {
-        expectedField.infer = false
-        assertField(expectedField, es6Class)
-    }
-
-    protected fun assertFieldInfer(expectedField: ExpectedField, es6Class: IES6Class) {
-        expectedField.infer = true
-        assertField(expectedField, es6Class)
-    }
-
-    protected fun assertField(expectedField: ExpectedField, es6Class: IES6Class) {
-        val field = es6Class.field(expectedField.name()).orElse(null)
-        assertNotNull(field)
-        assertEquals(expectedField.optional(), field.isOptional)
-        assertDataType(expectedField, field)
-    }
-
-    protected fun assertDataType(expectedField: ExpectedField, field: IField) {
-        if (!expectedField.isAssertDataType()) {
-            return
+        if (isAssignmentPossible()) {
+            assertFieldInfer(expectedField, es6Class)
         }
+    }
 
-        assertDataType(expectedField.dataType, field.dataType().orElseThrow())
+    protected fun assertFieldDef(expectedField: ExpectedField, es6Class: IES6Class) = assertField(expectedField, false, es6Class)
+
+    protected fun assertFieldInfer(expectedField: ExpectedField, es6Class: IES6Class) = assertField(expectedField, true, es6Class)
+
+    protected fun assertField(expectedField: ExpectedField, infer: Boolean, es6Class: IES6Class) {
+        val field = es6Class.field(expectedField.name(infer)).orElseThrow()
+        assertEquals(expectedField.optional(), field.isOptional)
+        if (!infer || isInferPossible(expectedField)) {
+            assertDataType(expectedField.dataType, field.dataType().orElseThrow())
+        }
     }
 
     protected fun assertDataType(expectedDataType: ExpectedDataType, dataType: IDataType) {
@@ -105,43 +89,32 @@ abstract class AbstractES6ClassTest(val es6ClassName: String, fixturePath: Strin
         }
         assertEquals(TypeScriptTypes.isPrimitive(expectedDataType.name), dataType.isPrimitive)
         assertEquals(expectedDataType.flavor, dataType.flavor())
-        val remainingExpectedComponentDataTypes = expectedDataType.componentDataTypes.toMutableSet()
-        assertTrue(
-            dataType.childTypes()
-                .map {
-                    remainingExpectedComponentDataTypes.removeIf { expectedComponentDataType ->
-                        try {
-                            assertDataType(expectedComponentDataType, it)
-                            true
-                        } catch (e: AssertionError) {
-                            false
-                        }
-                    }
-                }
-                .filter { !it }
-                .isEmpty())
-
+        assertDataTypesMatch(expectedDataType.componentDataTypes, dataType.childTypes().toList())
         assertEquals(expectedDataType.arrayDimension, dataType.arrayDimension())
-
         if (expectedDataType.isES6Class) {
             assertTrue(dataType is IES6Class)
         }
+        assertDataTypesMatch(expectedDataType.typeArguments, dataType.typeArguments().toList())
+    }
 
-        val remainingExpectedTypeArguments = expectedDataType.typeArguments.toMutableSet()
-        assertTrue(
-            dataType.typeArguments()
-                .map {
-                    remainingExpectedTypeArguments.removeIf { expectedTypeArgument ->
-                        try {
-                            assertDataType(expectedTypeArgument, it)
-                            true
-                        } catch (e: AssertionError) {
-                            false
-                        }
-                    }
-                }
-                .filter { !it }
-                .isEmpty())
+    /**
+     * Asserts that each of the [actual] data types matches exactly one of the [expected] data types and vice versa.
+     */
+    private fun assertDataTypesMatch(expected: Set<ExpectedDataType>, actual: List<IDataType>) {
+        val remaining = expected.toMutableList()
+        actual.forEach { dataType ->
+            val match = remaining.firstOrNull { matches(it, dataType) }
+            assertNotNull("Unexpected data type '${dataType.name()}'.", match)
+            remaining.remove(match)
+        }
+        assertTrue("Missing data types: ${remaining.map { it.name }}.", remaining.isEmpty())
+    }
+
+    private fun matches(expectedDataType: ExpectedDataType, dataType: IDataType) = try {
+        assertDataType(expectedDataType, dataType)
+        true
+    } catch (_: AssertionError) {
+        false
     }
 
     protected open fun isAssignmentPossible() = true
@@ -401,14 +374,9 @@ abstract class AbstractES6ClassTest(val es6ClassName: String, fixturePath: Strin
         val dataType: ExpectedDataType,
         val optional: Boolean = false
     ) {
-
-        var infer = false
-
-        fun name() = if (infer) name + "Infer" else name + "Def"
+        fun name(infer: Boolean) = name + if (infer) "Infer" else "Def"
 
         fun optional() = optional && isOptionalPossible()
-
-        fun isAssertDataType() = !(infer && !isInferPossible(this))
     }
 
     protected inner class ExpectedDataType(

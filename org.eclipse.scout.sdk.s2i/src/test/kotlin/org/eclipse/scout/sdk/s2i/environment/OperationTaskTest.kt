@@ -15,6 +15,7 @@ import org.junit.jupiter.api.Assertions
 import java.util.concurrent.CancellationException
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
 
 class OperationTaskTest : BasePlatformTestCase() {
 
@@ -47,11 +48,18 @@ class OperationTaskTest : BasePlatformTestCase() {
             second.set(true)
         }
 
-        val canceler = CancelThread(taskStarted, cancelPerformed, t)
+        val cancelResult = AtomicBoolean()
+        val canceler = Thread({
+            taskStarted.await(1, TimeUnit.MINUTES)
+            cancelResult.set(t.cancel())
+            cancelPerformed.countDown()
+        }, "cancel thread")
         canceler.start()
 
         val f = t.schedule<Any>()
+        canceler.join(TimeUnit.MINUTES.toMillis(1))
 
+        assertTrue(cancelResult.get())
         assertTrue(first.get())
         assertFalse(second.isSet)
         assertTrue(f.isCancelled)
@@ -65,13 +73,5 @@ class OperationTaskTest : BasePlatformTestCase() {
         t.schedule<Any>().awaitDoneThrowingOnErrorOrCancel()
         val result = t.cancel()
         assertTrue(result)
-    }
-
-    private inner class CancelThread(private val m_waitUntilTaskReady: CountDownLatch, private val m_canceled: CountDownLatch, private val m_task: OperationTask) : Thread("cancel thread") {
-        override fun run() {
-            m_waitUntilTaskReady.await(1, TimeUnit.MINUTES)
-            assertTrue(m_task.cancel())
-            m_canceled.countDown()
-        }
     }
 }

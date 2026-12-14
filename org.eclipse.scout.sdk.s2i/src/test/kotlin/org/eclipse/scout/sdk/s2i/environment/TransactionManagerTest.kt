@@ -9,60 +9,42 @@
  */
 package org.eclipse.scout.sdk.s2i.environment
 
-import com.intellij.openapi.project.Project
-import junit.framework.TestCase
-import org.mockito.Mockito.mock
+import com.intellij.testFramework.fixtures.BasePlatformTestCase
 import java.nio.file.Path
-import java.nio.file.Paths
 
-class TransactionManagerTest : TestCase() {
+class TransactionManagerTest : BasePlatformTestCase() {
 
     fun testReplacement() {
-        val mgr = TransactionManager(mock(Project::class.java))
+        val mgr = TransactionManager(project)
 
-        val member0 = TestingMember(Paths.get("test.java"))
+        val member0 = TestingMember(Path.of("test.java"))
         mgr.register(member0)
         assertEquals(1, mgr.size())
 
-        mgr.register(TestingMember(Paths.get("test.java"), false))
+        mgr.register(TestingMember(Path.of("test.java"), false))
         assertEquals(2, mgr.size())
 
-        mgr.register(TestingMember(Paths.get("test2.java")))
+        mgr.register(TestingMember(Path.of("test2.java")))
         assertEquals(3, mgr.size())
 
-        mgr.register(TestingMember(Paths.get("test3.java")))
+        mgr.register(TestingMember(Path.of("test3.java")))
         assertEquals(4, mgr.size())
 
-        val member1 = TestingMember(Paths.get("test.java"))
+        val member1 = TestingMember(Path.of("test.java"))
         mgr.register(member1) // replaces the first and the second item
         assertEquals(3, mgr.size())
         val members = mgr.members()
         assertEquals(0, members.count { it === member0 })
         assertEquals(1, members.count { it === member1 })
 
-        // assert the member1 is stored at the original location (order is not affected if overwriting)
+        // member1 is stored at the location of the replaced member
         assertSame(member1, members.first())
     }
 
-    fun testTransactionManager() {
-        val mgr = TransactionManager(mock(Project::class.java))
-        val member1 = TestingMember(Paths.get("test.java"))
-        val member2 = TestingMember(Paths.get("test.java"), false)
-        val member3 = TestingMember(Paths.get("test.js"))
-        val member4 = TestingMember(Paths.get("a.xml"))
-        mgr.register(member1)
-        mgr.register(member2)
-        mgr.register(member3)
-        mgr.register(member4)
-        assertEquals(4, mgr.size())
-    }
-
     private class TestingMember(val file: Path, val replaces: Boolean = true) : TransactionMember {
-        override fun file(): Path {
-            return file
-        }
+        override fun file() = file
 
-        override fun commit(progress: IdeaProgress): Boolean = true
+        override fun commit(progress: IdeaProgress) = true
 
         override fun replaces(member: TransactionMember) = replaces
     }

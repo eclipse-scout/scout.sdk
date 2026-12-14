@@ -9,6 +9,7 @@
  */
 package org.eclipse.scout.sdk.s2i
 
+import com.intellij.openapi.application.PathManager
 import com.intellij.openapi.application.WriteAction
 import com.intellij.openapi.roots.LanguageLevelProjectExtension
 import com.intellij.pom.java.LanguageLevel
@@ -37,8 +38,12 @@ abstract class AbstractTestCaseWithRunningClasspathModule : JavaCodeInsightFixtu
         moduleBuilder
             .addJdk(jreHome.toString())
             .setLanguageLevel(m_javaLanguageLevel)
+        val ideHome = PathManager.getHomeDir()
+        val pluginsDir = PathManager.getPluginsDir()
+        // all libraries of the running classpath except the IDE and the plugins
         JreInfo.runningUserClassPath(jreHome)
             .filter { it.isRegularFile() }
+            .filter { !it.startsWith(ideHome) && !it.startsWith(pluginsDir) }
             .forEach { moduleBuilder.addLibrary(it.fileName.toString(), it.toString()) }
     }
 }

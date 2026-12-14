@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2023 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -36,7 +36,6 @@ class IdeaTypeScriptEnumTest : AbstractModelTest("typescript/moduleWithEnums") {
         val constEnumComponentType = (constEnumTypeArgument as ITypeOf).dataType().orElseThrow()
         assertEquals("Const", constEnumComponentType.name())
         val constEnumObjectLiteral = constEnumComponentType.objectLiteral().orElseThrow()
-        assertNotNull("FIRST", constEnumObjectLiteral.property("FIRST").orElseThrow())
         assertEquals("a", constEnumObjectLiteral.property("FIRST").orElseThrow().asString().orElseThrow())
         assertEquals("c", constEnumObjectLiteral.property("THIRD").orElseThrow().asString().orElseThrow())
         assertEquals("string", constEnumObjectLiteral.property("THIRD").orElseThrow().dataType().orElseThrow().name())
@@ -54,7 +53,6 @@ class IdeaTypeScriptEnumTest : AbstractModelTest("typescript/moduleWithEnums") {
         val noConstEnumComponentType = (noConstEnumTypeArgument as ITypeOf).dataType().orElseThrow()
         assertEquals("NoConst", noConstEnumComponentType.name())
         val noConstEnumObjectLiteral = noConstEnumComponentType.objectLiteral().orElseThrow()
-        assertNotNull("first", noConstEnumObjectLiteral.property("first").orElseThrow())
         assertEquals(1, noConstEnumObjectLiteral.property("first").orElseThrow().convertTo(Int::class.java).orElseThrow())
         assertEquals(3, noConstEnumObjectLiteral.property("third").orElseThrow().convertTo(Int::class.java).orElseThrow())
         assertEquals("number", noConstEnumObjectLiteral.property("third").orElseThrow().dataType().orElseThrow().name())

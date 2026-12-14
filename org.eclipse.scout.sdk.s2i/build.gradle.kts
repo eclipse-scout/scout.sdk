@@ -53,7 +53,11 @@ dependencies {
     api("org.eclipse.scout.sdk:org.eclipse.scout.sdk.core.java.ecj:$scoutSdkVersion")
     implementation("org.apache.poi:poi-ooxml:6.0.0")
     testImplementation("org.mockito:mockito-core:5.25.0")
-    testImplementation("junit:junit:4.13.2")
+    testImplementation(platform("org.junit:junit-bom:6.1.3"))
+    testImplementation("org.junit.jupiter:junit-jupiter")
+    testRuntimeOnly("org.junit.platform:junit-platform-launcher")
+    testRuntimeOnly("org.junit.vintage:junit-vintage-engine") // runs the JUnit 3/4 based IntelliJ test cases on the JUnit Platform
+    testImplementation("junit:junit:4.13.2") // required by the IntelliJ test framework
     testRuntimeOnly("org.eclipse.scout.rt:org.eclipse.scout.rt.client:$scoutRtVersion") {
         // conflicts with the older version shipped with IJ. Exclude the Scout version to ensure the version is compatible with IJ.
         exclude(group = "io.opentelemetry.semconv", module = "opentelemetry-semconv")
@@ -67,11 +71,7 @@ dependencies {
         bundledPlugins(listOf("com.intellij.java", "org.jetbrains.idea.maven", "com.intellij.copyright", "com.intellij.properties", "JavaScript", "com.intellij.structuralSearch"))
         pluginVerifier()
         testFramework(TestFrameworkType.Platform)
-        testFramework(TestFrameworkType.JUnit5)
         testFramework(TestFrameworkType.Plugin.Java)
-        testFramework(TestFrameworkType.Plugin.JavaScript)
-        testFramework(TestFrameworkType.Plugin.Maven)
-        testFramework(TestFrameworkType.Bundled)
     }
 }
 
@@ -128,6 +128,7 @@ tasks {
     }
 
     withType<Test> {
+        useJUnitPlatform()
         // see com.intellij.openapi.vfs.newvfs.impl.VfsRootAccess
         // this Property allows AbstractTestCaseWithRunningClasspathModule to access all libraries of the running user classpath
         systemProperty("NO_FS_ROOTS_ACCESS_CHECK", project.findProperty("NO_FS_ROOTS_ACCESS_CHECK") ?: "true")

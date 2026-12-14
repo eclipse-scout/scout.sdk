@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2023 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -11,16 +11,16 @@ package org.eclipse.scout.sdk.s2i.template.js
 
 import org.eclipse.scout.sdk.core.s.model.js.ScoutJsCoreConstants
 
-class LayerJsModelCompletionContributorTest : AbstractJsModelCompletionContributorTest() {
+class LayerJsModelCompletionContributorTest : AbstractJsModelCompletionContributorWithLayerTest() {
 
     override fun getDirectory(): String = LAYER_NAMESPACE
 
     override fun getDependencies(): List<Pair<String, String>> = listOf(SCOUT_WITHOUT_CLASS_REFERENCE_DIR to SCOUT_MODULE_NAME)
 
-    override fun getNameCompletionWidgetExpectedFileContents(finishLookupName: String) =
+    override fun getNameCompletionWidgetExpectedFileContents() =
         arrayOf(", $CHILD_PROPERTY_NAME: { ${ScoutJsCoreConstants.PROPERTY_NAME_ID}: '${JsModelCompletionHelper.ID_DEFAULT_TEXT}', ${ScoutJsCoreConstants.PROPERTY_NAME_OBJECT_TYPE}: }")
 
-    override fun getNameCompletionWidgetArrayExpectedFileContents(finishLookupName: String) =
+    override fun getNameCompletionWidgetArrayExpectedFileContents() =
         arrayOf(", $FIELDS_PROPERTY_NAME: [{ ${ScoutJsCoreConstants.PROPERTY_NAME_ID}: '${JsModelCompletionHelper.ID_DEFAULT_TEXT}', ${ScoutJsCoreConstants.PROPERTY_NAME_OBJECT_TYPE}: }]")
 
     override fun getNameCompletionAdditionalWidgetInExistingArrayExpectedFileContents(objectType: String, importName: String?, importModule: String?): Array<String?> =

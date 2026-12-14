@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2023 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -77,9 +77,7 @@ abstract class AbstractPackageJsonTest(fixturePath: String) : BasePlatformTestCa
     }
 
     protected fun assertVersion(expectedVersion: String, module: INodeModule) {
-        val packageJson = module.packageJson()
-        assertNotNull(packageJson)
-        assertEquals(expectedVersion, packageJson.version())
+        assertEquals(expectedVersion, module.packageJson().version())
     }
 
     protected fun getOrCreateModule(relPath: String) = VfsUtil.findFile(myFixtureRoot.resolve(relPath), true)

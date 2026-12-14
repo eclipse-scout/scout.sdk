@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2023 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -49,10 +49,12 @@ abstract class AbstractModelTest(val fixturePath: String) : BasePlatformTestCase
     protected fun npmInstall(dependencies: Set<String>) {
         if (dependencies.isEmpty()) return
 
-        val availableModules = Files.walk(allFixturesRoot, 3)
-            .filter { it.fileName.toString() == IPackageJson.FILE_NAME }
-            .map { TestingPackageJsonHelper.parse(it.parent) }
-            .collect(toMap(IPackageJson::name, Function.identity()))
+        val availableModules = Files.walk(allFixturesRoot, 3).use { paths ->
+            paths
+                .filter { it.fileName.toString() == IPackageJson.FILE_NAME }
+                .map { TestingPackageJsonHelper.parse(it.parent) }
+                .collect(toMap(IPackageJson::name, Function.identity()))
+        }
         val requiredModules = dependencies
             .map { availableModules[it] ?: throw SdkException("Dependency '{}' of '{}' could not be found.", it, myFixtureRoot.resolve(IPackageJson.FILE_NAME)) }
 

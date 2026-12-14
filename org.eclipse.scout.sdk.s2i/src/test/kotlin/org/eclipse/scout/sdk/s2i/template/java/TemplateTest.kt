@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2023 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -12,6 +12,7 @@ package org.eclipse.scout.sdk.s2i.template.java
 import com.intellij.codeInsight.completion.CompletionType
 import com.intellij.codeInsight.lookup.impl.LookupImpl
 import junit.framework.AssertionFailedError
+import org.eclipse.scout.sdk.core.java.JavaTypes
 import org.eclipse.scout.sdk.core.java.ecj.JavaEnvironmentWithEcjBuilder
 import org.eclipse.scout.sdk.core.java.testing.SdkJavaAssertions
 import org.eclipse.scout.sdk.core.s.classid.ClassIds
@@ -176,11 +177,11 @@ class TemplateTest : AbstractTestCaseWithRunningClasspathModule() {
     }
 
     private fun doCompletionAndAssertNoCompileErrors(testClassName: String, finishLookupName: String) {
-        val psiFile = myFixture.configureByFile(testClassName + org.eclipse.scout.sdk.core.java.JavaTypes.JAVA_FILE_SUFFIX)
+        val psiFile = myFixture.configureByFile(testClassName + JavaTypes.JAVA_FILE_SUFFIX)
         myFixture.complete(CompletionType.BASIC, 1)
         val lookupElementToSelect = myFixture.lookupElements
             ?.filter { it.getUserData(TemplateHelper.SCOUT_LOOKUP_ELEMENT_MARKER) ?: false }
-            ?.first { it.lookupString == finishLookupName }
+            ?.firstOrNull { it.lookupString == finishLookupName }
             ?: throw AssertionFailedError("No LookupElement with name '$finishLookupName' found in completion list.")
         val lookup = myFixture.lookup as LookupImpl
         lookup.finishLookup('\n', lookupElementToSelect)

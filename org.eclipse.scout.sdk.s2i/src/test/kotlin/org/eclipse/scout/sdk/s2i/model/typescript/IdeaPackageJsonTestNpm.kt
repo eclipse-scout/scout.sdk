@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2023 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -21,7 +21,6 @@ class IdeaPackageJsonTestNpm : AbstractPackageJsonTest("npm") {
         assertEquals("23.1.0-snapshot", json.propertyAsString("version").orElseThrow())
         assertFalse(json.propertyAsString("missing").isPresent)
         assertEquals(BigDecimal("1"), json.findPropertyAsNumber(JsonPointer.compile("/numeric1")).orElseThrow())
-        assertEquals(BigDecimal("1.34"), json.findPropertyAsNumber(JsonPointer.compile("/numeric2")).orElseThrow())
         assertEquals(BigDecimal("1.34"), json.findPropertyAsNumber(JsonPointer.compile("/numeric2")).orElseThrow())
         assertEquals(listOf("s", BigDecimal("1"), BigDecimal("1234.6789"), false, mapOf<String, Any>("inArr" to true, "strInArr" to "strInArr")), json.findPropertyAsArray(JsonPointer.compile("/arr")).orElseThrow())
         assertTrue(json.findPropertyAsBoolean(JsonPointer.compile("/bool")).orElseThrow())

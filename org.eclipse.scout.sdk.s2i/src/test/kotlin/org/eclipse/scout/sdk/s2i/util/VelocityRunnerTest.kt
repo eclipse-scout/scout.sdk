@@ -9,30 +9,33 @@
  */
 package org.eclipse.scout.sdk.s2i.util
 
-import junit.framework.TestCase
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Test
 import java.util.regex.Pattern
 
-class VelocityRunnerTest : TestCase() {
+class VelocityRunnerTest {
 
     /**
-     * tests that properties are replaced and that if variables can be used
+     * Tests that properties are replaced and that if variables can be used.
      */
+    @Test
     fun testReplaceAndIf() {
         val propertyValue = "propVal"
         val result = VelocityRunner()
-                .withProperty("TEXTS", propertyValue)
-                .withProperty("dd", false)
+            .withProperty("TEXTS", propertyValue)
+            .withProperty("dd", false)
             .eval($$"start$nls$end\n${TEXTS}.get()\n$dd\n#if( $dd )static #end class$dollar")
         assertEquals($$"start$nls$end\n$${propertyValue}.get()\nfalse\n class$", result.toString())
     }
 
     /**
-     * Tests that the post processors are executed after the velocity evaluation
+     * Tests that the post processors are executed after the velocity evaluation.
      */
+    @Test
     fun testWithPostProcessor() {
         val result = VelocityRunner()
-                .withProperty("xx", "zz")
-                .withPostProcessor(Pattern.compile("zz(\\d+)zz")) { '>' + it.group(1) + '<' }
+            .withProperty("xx", "zz")
+            .withPostProcessor(Pattern.compile("zz(\\d+)zz")) { '>' + it.group(1) + '<' }
             .eval($$"${xx}123${xx}${xx}456${xx}")
         assertEquals(">123<>456<", result.toString())
     }
