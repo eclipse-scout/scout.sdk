@@ -108,6 +108,7 @@ kotlin {
     compilerOptions {
         jvmTarget = JvmTarget.fromTarget(targetJavaVersion.toString())
         apiVersion = KotlinVersion.KOTLIN_2_4 // Kotlin stdlib bundled with the IntelliJ version of sinceBuild
+        moduleName = project.name // same Kotlin module name as the IDE build
     }
 }
 
