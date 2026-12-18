@@ -67,7 +67,7 @@ dependencies {
     testImplementation("org.eclipse.scout.sdk:org.eclipse.scout.sdk.core.typescript.test:$scoutSdkVersion")
 
     intellijPlatform {
-        intellijIdeaUltimate("2026.3.2")
+        intellijIdea("2026.3.2")
 //        intellijIdea("271-EAP-SNAPSHOT") { this.useInstaller = false } // EAP
         bundledPlugins(listOf("com.intellij.java", "org.jetbrains.idea.maven", "com.intellij.copyright", "com.intellij.properties", "JavaScript", "com.intellij.structuralSearch"))
         pluginVerifier()
