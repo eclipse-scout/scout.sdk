@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2023 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -121,6 +121,7 @@ class IdeaNodeModules(val project: Project) {
 
         // remove everything that is mapped to a module contained in dependentModules
         m_modules.values.removeIf { it in dependentModules }
+        m_packageJsonLocationByFile.entries.removeIf { !it.key.isValid || it.value?.isValid == false }
 
         return dependentModules
     }
@@ -136,7 +137,8 @@ class IdeaNodeModules(val project: Project) {
         val remainingModules = m_modules.values.toMutableSet()
 
         val result = mutableSetOf<IdeaNodeModule>()
-        var current = modules.filter { it in remainingModules }.toSet()
+        // modules whose directory or package.json no longer exists are removed as well
+        var current = remainingModules.filter { it in modules || !it.isValid() }.toSet()
 
         while (current.isNotEmpty()) {
             // add to result

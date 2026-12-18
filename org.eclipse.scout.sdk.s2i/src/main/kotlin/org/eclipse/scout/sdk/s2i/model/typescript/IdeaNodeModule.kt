@@ -25,6 +25,7 @@ import org.eclipse.scout.sdk.core.log.SdkLog
 import org.eclipse.scout.sdk.core.typescript.IWebConstants
 import org.eclipse.scout.sdk.core.typescript.model.api.INodeElement
 import org.eclipse.scout.sdk.core.typescript.model.api.INodeModule
+import org.eclipse.scout.sdk.core.typescript.model.api.IPackageJson
 import org.eclipse.scout.sdk.core.typescript.model.api.internal.NodeModuleImplementor
 import org.eclipse.scout.sdk.core.typescript.model.spi.*
 import org.eclipse.scout.sdk.core.util.FinalValue
@@ -58,6 +59,11 @@ class IdeaNodeModule(val moduleInventory: IdeaNodeModules, internal val nodeModu
     override fun resolveContainingFile(): Path? = packageJson().containingFile().orElse(null)
 
     override fun packageJson(): PackageJsonSpi = m_packageJsonSpi.computeIfAbsentAndGet { nodeElementFactory().createPackageJson(nodeModuleDir) }
+
+    /**
+     * @return `true` if the module directory and its package.json still exist.
+     */
+    internal fun isValid() = nodeModuleDir.isValid && nodeModuleDir.findChild(IPackageJson.FILE_NAME)?.isValid == true
 
     override fun createApi() = NodeModuleImplementor(this, packageJson())
 
