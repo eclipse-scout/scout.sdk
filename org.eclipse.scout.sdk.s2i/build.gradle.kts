@@ -59,8 +59,9 @@ dependencies {
     testRuntimeOnly("org.junit.vintage:junit-vintage-engine") // runs the JUnit 3/4 based IntelliJ test cases on the JUnit Platform
     testImplementation("junit:junit:4.13.2") // required by the IntelliJ test framework
     testRuntimeOnly("org.eclipse.scout.rt:org.eclipse.scout.rt.client:$scoutRtVersion") {
-        // conflicts with the older version shipped with IJ. Exclude the Scout version to ensure the version is compatible with IJ.
+        // OpenTelemetry conflicts with the version shipped with IJ. Exclude the Scout version to ensure the version is compatible with IJ.
         exclude(group = "io.opentelemetry.semconv", module = "opentelemetry-semconv")
+        exclude(group = "io.opentelemetry")
     }
     testImplementation("org.eclipse.scout.sdk:org.eclipse.scout.sdk.core.java.test:$scoutSdkVersion")
     testImplementation("org.eclipse.scout.sdk:org.eclipse.scout.sdk.core.typescript.test:$scoutSdkVersion")
