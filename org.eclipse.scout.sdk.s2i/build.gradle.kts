@@ -51,7 +51,7 @@ repositories {
 dependencies {
     api("org.eclipse.scout.sdk:org.eclipse.scout.sdk.core.s:$scoutSdkVersion")
     api("org.eclipse.scout.sdk:org.eclipse.scout.sdk.core.java.ecj:$scoutSdkVersion")
-    implementation("org.apache.poi:poi-ooxml:6.0.0")
+    implementation("org.apache.poi:poi-ooxml:6.0.1")
     testImplementation("org.mockito:mockito-core:5.25.0")
     testImplementation(platform("org.junit:junit-bom:6.1.3"))
     testImplementation("org.junit.jupiter:junit-jupiter")
@@ -66,8 +66,8 @@ dependencies {
     testImplementation("org.eclipse.scout.sdk:org.eclipse.scout.sdk.core.typescript.test:$scoutSdkVersion")
 
     intellijPlatform {
-        intellijIdeaUltimate("2026.3.1")
-//        intellijIdea("261-EAP-SNAPSHOT") { this.useInstaller = false } // EAP
+        intellijIdeaUltimate("2026.3.2")
+//        intellijIdea("271-EAP-SNAPSHOT") { this.useInstaller = false } // EAP
         bundledPlugins(listOf("com.intellij.java", "org.jetbrains.idea.maven", "com.intellij.copyright", "com.intellij.properties", "JavaScript", "com.intellij.structuralSearch"))
         pluginVerifier()
         testFramework(TestFrameworkType.Platform)
