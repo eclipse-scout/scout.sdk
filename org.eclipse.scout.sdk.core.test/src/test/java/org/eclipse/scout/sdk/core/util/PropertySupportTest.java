@@ -14,6 +14,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.beans.PropertyChangeEvent;
@@ -21,6 +22,8 @@ import java.beans.PropertyChangeListener;
 import java.beans.PropertyChangeListenerProxy;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import org.eclipse.scout.sdk.core.util.EventListenerList.IWeakEventListener;
@@ -255,5 +258,74 @@ public class PropertySupportTest {
     public void propertyChange(PropertyChangeEvent evt) {
       m_counter.incrementAndGet();
     }
+  }
+
+  @Test
+  public void testRemoveListenerOfPropertyWithoutListeners() {
+    var ps = new PropertySupport();
+    var l = new P_Listener();
+    assertFalse(ps.removePropertyChangeListener(PROP_NAME, l));
+    ps.addPropertyChangeListener("other", l);
+    assertFalse(ps.removePropertyChangeListener(PROP_NAME, l));
+    assertTrue(ps.removePropertyChangeListener("other", l));
+  }
+
+  @Test
+  public void testRemoveListenerIfOthersRemain() {
+    var ps = new PropertySupport();
+    var l1 = new P_Listener();
+    var l2 = new P_Listener();
+    ps.addPropertyChangeListener(PROP_NAME, l1);
+    ps.addPropertyChangeListener(PROP_NAME, l2);
+    assertTrue(ps.removePropertyChangeListener(l1));
+    assertFalse(ps.removePropertyChangeListener(l1));
+
+    ps.setProperty(PROP_NAME, PROP_VALUE);
+    assertEquals(0, l1.m_counter.get());
+    assertEquals(1, l2.m_counter.get());
+    assertTrue(ps.removePropertyChangeListener(l2));
+    assertNull(childListenerFieldOf(ps));
+  }
+
+  @Test
+  public void testRemoveProperty() {
+    var ps = new PropertySupport();
+    var l = new P_Listener();
+    ps.setProperty(PROP_NAME, PROP_VALUE);
+    ps.addPropertyChangeListener(PROP_NAME, l);
+
+    assertThrows(ClassCastException.class, () -> ps.removeProperty(PROP_NAME, Integer.class));
+    assertTrue(ps.hasProperty(PROP_NAME));
+    assertEquals(0, l.m_counter.get());
+
+    assertEquals(PROP_VALUE, ps.removeProperty(PROP_NAME, String.class));
+    assertEquals(1, l.m_counter.get());
+    assertNull(ps.removeProperty(PROP_NAME, String.class));
+    assertEquals(1, l.m_counter.get());
+  }
+
+  @Test
+  public void testComputeIfAbsentAccessingSameInstance() {
+    var ps = new PropertySupport();
+    assertEquals(PROP_VALUE, ps.computeIfAbsent(PROP_NAME, k -> {
+      ps.setProperty("other", "x");
+      return PROP_VALUE;
+    }));
+    assertEquals("x", ps.getPropertyString("other"));
+
+    // the value stored first wins
+    assertEquals("first", ps.computeIfAbsent("third", k -> {
+      ps.setProperty("third", "first");
+      return "second";
+    }));
+  }
+
+  @Test
+  public void testComputeIfAbsentDoesNotBlockOtherThreads() {
+    var ps = new PropertySupport();
+    assertEquals(PROP_VALUE, ps.computeIfAbsent(PROP_NAME, k -> {
+      CompletableFuture.runAsync(() -> ps.setProperty("other", "x")).orTimeout(10, TimeUnit.SECONDS).join();
+      return PROP_VALUE;
+    }));
   }
 }

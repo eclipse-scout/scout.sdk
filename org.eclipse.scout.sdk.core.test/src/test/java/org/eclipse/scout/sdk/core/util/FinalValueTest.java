@@ -18,7 +18,9 @@ import static org.junit.jupiter.api.Assertions.assertTimeout;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.time.Duration;
+import java.util.concurrent.Callable;
 import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.CyclicBarrier;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 
@@ -71,8 +73,8 @@ public class FinalValueTest {
     assertEquals("FinalValue[abc]", d.toString());
   }
 
+  @SuppressWarnings({"EqualsWithItself", "ConstantValue", "EqualsBetweenInconvertibleTypes", "java:S5785", "SimplifiableAssertion"})
   @Test
-  @SuppressWarnings({"unlikely-arg-type", "SimplifiableJUnitAssertion", "EqualsWithItself", "ConstantConditions", "EqualsBetweenInconvertibleTypes"})
   public void testEquals() {
     var a = new FinalValue<String>();
     var b = new FinalValue<String>();
@@ -225,5 +227,28 @@ public class FinalValueTest {
     }
 
     private static final long serialVersionUID = 1L;
+  }
+
+  @Test
+  public void testConcurrentSet() throws Exception {
+    try (var executor = Executors.newFixedThreadPool(2)) {
+      for (var i = 0; i < 5000; i++) {
+        var s = new FinalValue<Integer>();
+        var start = new CyclicBarrier(2);
+        Callable<Boolean> setter = () -> {
+          start.await(1, TimeUnit.MINUTES);
+          try {
+            s.set(1);
+            return true;
+          }
+          catch (IllegalArgumentException _) {
+            return false;
+          }
+        };
+        var first = executor.submit(setter);
+        var second = executor.submit(setter);
+        assertNotEquals(first.get(), second.get()); // exactly one is successful
+      }
+    }
   }
 }

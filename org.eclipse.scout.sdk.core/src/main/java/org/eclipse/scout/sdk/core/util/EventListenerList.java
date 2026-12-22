@@ -141,14 +141,17 @@ public final class EventListenerList {
         }
         else if (entry instanceof Reference<?>) {
           var inner = ((Reference<?>) entry).get();
-          if (inner == null || inner == listenerToRemove) {
+          if (inner == null) {
             iterator.remove(); // housekeeping: remove weak-listener that was reclaimed
+          }
+          else if (inner == listenerToRemove) {
+            iterator.remove();
             removed = true;
           }
         }
       }
 
-      if (removed && m_listeners.isEmpty()) {
+      if (m_listeners.isEmpty()) {
         m_listeners = null;
       }
       return removed;

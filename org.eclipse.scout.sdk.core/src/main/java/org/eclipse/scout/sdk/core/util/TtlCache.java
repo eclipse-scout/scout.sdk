@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2023 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -12,9 +12,12 @@ package org.eclipse.scout.sdk.core.util;
 import java.util.HashMap;
 import java.util.Locale;
 import java.util.Map;
+import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.locks.Lock;
+import java.util.concurrent.locks.ReentrantLock;
 import java.util.function.Function;
 
 import org.eclipse.scout.sdk.core.log.SdkLog;
@@ -39,7 +42,9 @@ public class TtlCache<K, V> {
   private final TimeUnit m_timeUnit;
   private final ScheduledExecutorService m_executorService; // may be null
   private final Map<K, TtlCacheEntry<V>> m_cache;
+  private final Map<K, KeyLock> m_computeLocks; // guarded by m_cache
   private ScheduledFuture<?> m_cleanupFuture; // may be null
+  private int m_clearCount; // guarded by m_cache
 
   /**
    * Creates a new cache instance.
@@ -71,6 +76,7 @@ public class TtlCache<K, V> {
     m_executorService = executorService;
     m_ttl = ttl;
     m_cache = new HashMap<>();
+    m_computeLocks = new HashMap<>();
   }
 
   protected static void removeInvalidEntriesOf(Map<?, ? extends TtlCacheEntry<?>> cache) {
@@ -99,7 +105,13 @@ public class TtlCache<K, V> {
    * <p>
    * If the mapping function throws an exception, the exception is rethrown, and no mapping is recorded.
    * <p>
-   * The mapping function should not modify this cache during computation.
+   * The mapping function is executed at most once at the same time for the same key. Other operations on this cache are
+   * not blocked during the computation. If the cache is cleared during the computation, the computed value is returned
+   * but not stored.
+   * <p>
+   * The mapping function may compute other keys of this cache. Such a nested call never waits for other threads. If
+   * another thread already computes the same key, the nested call computes the value as well and the value stored first
+   * is used.
    *
    * @param key
    *     The key of the item to retrieve. May be {@code null}.
@@ -112,7 +124,91 @@ public class TtlCache<K, V> {
    */
   public V computeIfAbsent(K key, Function<? super K, ? extends V> mappingFunction) {
     Ensure.notNull(mappingFunction);
-    return withCacheExec(cache -> cache.computeIfAbsent(key, k -> new TtlCacheEntry<>(mappingFunction.apply(k), getTtl(), getTimeUnit())).m_element);
+    var existing = withCacheExec(cache -> cache.get(key));
+    if (existing != null) {
+      return existing.m_element;
+    }
+
+    var computeLock = registerComputeLock(key);
+    try {
+      return isComputing() ? computeNested(key, mappingFunction, computeLock) : computeExclusive(key, mappingFunction, computeLock);
+    }
+    finally {
+      unregisterComputeLock(key, computeLock);
+    }
+  }
+
+  private V computeExclusive(K key, Function<? super K, ? extends V> mappingFunction, Lock computeLock) {
+    computeLock.lock();
+    try {
+      return computeAndStoreIfAbsent(key, mappingFunction);
+    }
+    finally {
+      computeLock.unlock();
+    }
+  }
+
+  /**
+   * Computes the value while the current thread already holds a compute lock. It does not wait for the given lock as this
+   * could end in a deadlock.
+   */
+  private V computeNested(K key, Function<? super K, ? extends V> mappingFunction, Lock computeLock) {
+    if (computeLock.tryLock()) {
+      try {
+        return computeAndStoreIfAbsent(key, mappingFunction);
+      }
+      finally {
+        computeLock.unlock();
+      }
+    }
+    return computeAndStoreIfAbsent(key, mappingFunction);
+  }
+
+  /**
+   * @return {@code true} if the current thread is computing a value of this cache.
+   */
+  private boolean isComputing() {
+    synchronized (m_cache) {
+      return m_computeLocks.values().stream().anyMatch(KeyLock::isHeldByCurrentThread);
+    }
+  }
+
+  private V computeAndStoreIfAbsent(K key, Function<? super K, ? extends V> mappingFunction) {
+    int clearCountBefore;
+    synchronized (m_cache) {
+      var existing = withCacheExec(cache -> cache.get(key)); // may have been computed while waiting for the lock
+      if (existing != null) {
+        return existing.m_element;
+      }
+      clearCountBefore = m_clearCount;
+    }
+
+    var computed = mappingFunction.apply(key);
+    var newEntry = new TtlCacheEntry<>(computed, getTtl(), getTimeUnit());
+    synchronized (m_cache) {
+      if (m_clearCount != clearCountBefore) {
+        return computed; // may be outdated: do not store
+      }
+      var current = withCacheExec(cache -> cache.putIfAbsent(key, newEntry));
+      return current == null ? computed : current.m_element;
+    }
+  }
+
+  private KeyLock registerComputeLock(K key) {
+    synchronized (m_cache) {
+      var lock = m_computeLocks.computeIfAbsent(key, k -> new KeyLock());
+      lock.m_numUsers++;
+      return lock;
+    }
+  }
+
+  private void unregisterComputeLock(K key, KeyLock lock) {
+    synchronized (m_cache) {
+      lock.m_numUsers--;
+      if (lock.m_numUsers == 0) {
+        m_computeLocks.remove(key);
+      }
+    }
   }
 
   /**
@@ -139,6 +235,7 @@ public class TtlCache<K, V> {
   public void clear() {
     synchronized (m_cache) {
       m_cache.clear();
+      m_clearCount++;
     }
   }
 
@@ -176,8 +273,13 @@ public class TtlCache<K, V> {
     }
 
     if (m_cleanupFuture == null) {
-      m_cleanupFuture = m_executorService.schedule(() -> withCacheExec(this::afterScheduledCacheCleanup),
-          getTimeUnit().toMillis(getTtl()) + 1, TimeUnit.MILLISECONDS);
+      var delay = Math.min(getTimeUnit().toMillis(getTtl()), Long.MAX_VALUE - 1) + 1;
+      try {
+        m_cleanupFuture = m_executorService.schedule(() -> withCacheExec(this::afterScheduledCacheCleanup), delay, TimeUnit.MILLISECONDS);
+      }
+      catch (RejectedExecutionException e) {
+        SdkLog.debug("Cache cleanup cannot be scheduled. Old items are removed on next cache access.", e);
+      }
     }
   }
 
@@ -190,15 +292,23 @@ public class TtlCache<K, V> {
 
   protected static final class TtlCacheEntry<T> {
     private final T m_element;
-    private final long m_validUntil;
+    private final long m_created;
+    private final long m_ttlNanos;
 
     private TtlCacheEntry(T element, long ttl, TimeUnit timeUnit) {
       m_element = element;
-      m_validUntil = System.currentTimeMillis() + timeUnit.toMillis(ttl);
+      m_created = System.nanoTime();
+      m_ttlNanos = timeUnit.toNanos(ttl);
     }
 
     boolean elapsed() {
-      return System.currentTimeMillis() > m_validUntil;
+      return System.nanoTime() - m_created > m_ttlNanos;
     }
+  }
+
+  private static final class KeyLock extends ReentrantLock {
+    private static final long serialVersionUID = 1L;
+
+    private int m_numUsers; // guarded by m_cache
   }
 }

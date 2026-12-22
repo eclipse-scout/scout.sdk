@@ -92,10 +92,12 @@ public final class CompositeObject implements Comparable<CompositeObject> {
   @Override
   @SuppressWarnings("NonFinalFieldReferencedInHashCode")
   public int hashCode() {
-    if (m_hash == null) {
-      m_hash = Arrays.hashCode(m_value);
+    var hash = m_hash; // read only once as other threads may write it at the same time
+    if (hash == null) {
+      hash = Arrays.hashCode(m_value);
+      m_hash = hash;
     }
-    return m_hash;
+    return hash;
   }
 
   @Override

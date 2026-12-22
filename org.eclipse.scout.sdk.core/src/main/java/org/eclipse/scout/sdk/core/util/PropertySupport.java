@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2023 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -53,7 +53,7 @@ public class PropertySupport {
   public PropertySupport(Object source, int size) {
     //noinspection ThisEscapedInObjectConstruction
     m_source = Objects.requireNonNullElse(source, this);
-    m_props = new HashMap<>(size);
+    m_props = HashMap.newHashMap(size);
   }
 
   /**
@@ -66,14 +66,18 @@ public class PropertySupport {
   }
 
   public boolean hasProperty(String name) {
-    return m_props.containsKey(name);
+    synchronized (m_props) {
+      return m_props.containsKey(name);
+    }
   }
 
   /**
    * @return The number of properties
    */
   public int size() {
-    return m_props.size();
+    synchronized (m_props) {
+      return m_props.size();
+    }
   }
 
   /**
@@ -148,18 +152,20 @@ public class PropertySupport {
   }
 
   public <T> T getProperty(String name, Class<T> type) {
-    return type.cast(m_props.get(name));
+    synchronized (m_props) {
+      return type.cast(m_props.get(name));
+    }
   }
 
   /**
    * Sets the given property to the given value.
    *
    * @param name
-   *          The name of the property. Must not be {@code null}.
+   *     The name of the property. Must not be {@code null}.
    * @param newValue
-   *          The new value of the property. If the value is {@code null} the property will be removed.
+   *     The new value of the property. If the value is {@code null} the property will be removed.
    * @return {@code true} if the property was changed (and therefore if the change events have been fired).
-   *         {@code false} if the property already had that value and nothing was changed.
+   * {@code false} if the property already had that value and nothing was changed.
    */
   public boolean setProperty(String name, Object newValue) {
     Ensure.notBlank(name);
@@ -178,18 +184,24 @@ public class PropertySupport {
   }
 
   /**
-   * Removes the property with the given name
-   * 
+   * Removes the property with the given name and fires a change event if the property existed.
+   *
    * @param name
-   *          The name of the property. Must not be {@code null}.
+   *     The name of the property. Must not be {@code null}.
    * @param type
-   *          The property type.
+   *     The property type.
    * @return The removed property or {@code null} if there was no property with that name.
+   * @throws ClassCastException
+   *     if the property is not of the given type. In that case the property is not removed.
    */
   public <T> T removeProperty(String name, Class<T> type) {
+    T removed;
     synchronized (m_props) {
-      return type.cast(m_props.remove(name));
+      removed = type.cast(m_props.get(name));
+      m_props.remove(name);
     }
+    firePropertyChange(name, removed, null);
+    return removed;
   }
 
   /**
@@ -197,18 +209,34 @@ public class PropertySupport {
    * given value provider and enters it into this map unless {@code null}. If the function returns {@code null}, no
    * property is stored. If the mapping function itself throws an exception, the exception is rethrown, and no mapping
    * is recorded.
-   * 
+   * <p>
+   * The value provider is executed without holding any locks and may therefore access this instance. If several threads
+   * compute the same property at the same time, the provider may be executed more than once. All callers get the value
+   * that was stored first.
+   *
    * @param name
-   *          The name of the property. Must not be {@code null}.
+   *     The name of the property. Must not be {@code null}.
    * @param valueProvider
-   *          The value provider function invoked in case there is no such property available yet.
+   *     The value provider function invoked in case there is no such property available yet.
    * @return the current (existing or newly computed) value associated with the specified property name, or null if the
-   *         computed value is null (in that case nothing is stored).
+   * computed value is null (in that case nothing is stored).
    */
   @SuppressWarnings("unchecked")
   public <T> T computeIfAbsent(String name, Function<String, T> valueProvider) {
     synchronized (m_props) {
-      return (T) m_props.computeIfAbsent(name, valueProvider);
+      var existing = m_props.get(name);
+      if (existing != null) {
+        return (T) existing;
+      }
+    }
+
+    var computed = valueProvider.apply(name);
+    if (computed == null) {
+      return null;
+    }
+    synchronized (m_props) {
+      var existing = m_props.putIfAbsent(name, computed);
+      return existing == null ? computed : (T) existing;
     }
   }
 
@@ -245,9 +273,11 @@ public class PropertySupport {
         var iterator = m_childListeners.values().iterator();
         while (iterator.hasNext()) {
           var list = iterator.next();
-          if (list.remove(listener) && list.isEmpty()) {
-            iterator.remove();
+          if (list.remove(listener)) {
             removed = true;
+          }
+          if (list.isEmpty()) {
+            iterator.remove();
           }
         }
 
@@ -283,8 +313,11 @@ public class PropertySupport {
       }
 
       var childList = m_childListeners.get(propertyName);
+      if (childList == null) {
+        return false;
+      }
       var removed = childList.remove(listener);
-      if (removed && childList.isEmpty()) {
+      if (childList.isEmpty()) {
         // remove the map entry as there are no more listeners for that property
         m_childListeners.remove(propertyName);
 
@@ -343,7 +376,7 @@ public class PropertySupport {
   public int hashCode() {
     var prime = 31;
     var result = 1;
-    result = prime * result + m_props.hashCode();
+    result = prime * result + getPropertiesMap().hashCode();
     result = prime * result + (m_source == this ? 0 : m_source.hashCode());
     return result;
   }
@@ -362,7 +395,7 @@ public class PropertySupport {
     }
 
     var other = (PropertySupport) obj;
-    if (!m_props.equals(other.m_props)) {
+    if (!getPropertiesMap().equals(other.getPropertiesMap())) {
       return false;
     }
     if (isSourceThis() != other.isSourceThis()) {

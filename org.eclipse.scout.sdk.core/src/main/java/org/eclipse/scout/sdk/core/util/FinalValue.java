@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2023 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -59,8 +59,7 @@ public final class FinalValue<VALUE> {
    *           if a final value is already set.
    */
   public void set(VALUE value) {
-    Ensure.same(m_value.get(), NULL_VALUE, "Value already set.");
-    setIfAbsent(value);
+    Ensure.isTrue(setIfAbsent(value), "Value already set.");
   }
 
   /**
