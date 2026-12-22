@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2023 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -19,9 +19,16 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.nio.file.Path;
 import java.time.Clock;
 import java.time.ZoneId;
 import java.util.Arrays;
+import java.util.List;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.logging.Level;
 import java.util.stream.IntStream;
 
@@ -195,7 +202,8 @@ public class SdkLogTest {
   }
 
   private static void runWithPrivateLogger(Level initialLevel, ILogTestRunner runnable) {
-    // lock on console to ensure no other thread writes to the console while we are testing (in case tests are running in parallel)
+    var testThread = Thread.currentThread();
+    // lock to ensure only one test replaces the console at the same time (in case tests are running in parallel)
     //noinspection SynchronizeOnThis
     synchronized (SdkConsole.class) {
       var backup = SdkConsole.getConsoleSpi();
@@ -207,7 +215,12 @@ public class SdkLogTest {
 
           @Override
           public void println(LogMessage msg) {
-            logContent.append(msg.all());
+            if (Thread.currentThread() == testThread) {
+              logContent.append(msg.all());
+            }
+            else {
+              backup.println(msg);
+            }
           }
 
           @Override
@@ -229,5 +242,66 @@ public class SdkLogTest {
   @AfterAll
   public static void cleanup() {
     SdkLog.clock = Clock.systemDefaultZone();
+  }
+
+  @Test
+  public void testSurplusArgumentsThatAreNoThrowables() {
+    assertPlaceholders("a", "a", Path.of("/first/second"));
+    assertPlaceholders("a", "a", Path.of("relative"));
+    assertPlaceholders("a", "a", new Object[]{new int[]{1, 2}});
+    var exception = new Exception();
+    assertEquals(List.of(exception), MessageFormatter.arrayFormat("a", Path.of("/first/second"), new long[]{1}, List.of("b", exception)).throwables());
+  }
+
+  @Test
+  public void testLogWithLongLevelName() {
+    var level = Level.parse("1234567890"); // the number is also the name of the level
+    runWithPrivateLogger(Level.WARNING, logContent -> {
+      SdkLog.log(level, "hello");
+      assertEqualsWithTime("[1234567890]hello", logContent.toString());
+    });
+  }
+
+  @Test
+  public void testOtherThreadsCanLogWhileConsoleIsPrinting() {
+    var otherThreadCompleted = new AtomicBoolean();
+    var backup = SdkConsole.getConsoleSpi();
+    try (var executor = Executors.newSingleThreadExecutor()) {
+      SdkConsole.setConsoleSpi(new ISdkConsoleSpi() {
+        @Override
+        public void println(LogMessage message) {
+          try {
+            // corresponds to a console that waits for the UI thread
+            executor.submit(SdkLog::isDebugEnabled).get(5, TimeUnit.SECONDS);
+            otherThreadCompleted.set(true);
+          }
+          catch (InterruptedException | ExecutionException | TimeoutException _) {
+            otherThreadCompleted.set(false);
+          }
+        }
+
+        @Override
+        public void clear() {
+          // nop
+        }
+      });
+      SdkLog.error("hello");
+    }
+    finally {
+      SdkConsole.setConsoleSpi(backup);
+    }
+    assertTrue(otherThreadCompleted.get());
+  }
+
+  @Test
+  public void testArgumentWithToStringReturningNull() {
+    var arg = new Object() {
+      @Override
+      public String toString() {
+        return null;
+      }
+    };
+    assertPlaceholders("a null b", "a {} b", arg);
+    assertPlaceholders("a [null, 1] b", "a {} b", new Object[]{new Object[]{arg, 1}});
   }
 }

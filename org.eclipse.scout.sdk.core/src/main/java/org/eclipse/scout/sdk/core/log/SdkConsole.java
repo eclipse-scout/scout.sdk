@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2023 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -32,7 +32,7 @@ public final class SdkConsole {
   /**
    * @return the currently used sdk console strategy.
    */
-  public static synchronized ISdkConsoleSpi getConsoleSpi() {
+  public static ISdkConsoleSpi getConsoleSpi() {
     return spi;
   }
 
@@ -42,7 +42,7 @@ public final class SdkConsole {
    * @param newSpi
    *          The new console strategy. If it is {@code null} the default strategy is used.
    */
-  public static synchronized void setConsoleSpi(ISdkConsoleSpi newSpi) {
+  public static void setConsoleSpi(ISdkConsoleSpi newSpi) {
     if (newSpi == null) {
       newSpi = new P_DefaultConsoleSpi();
     }
@@ -52,15 +52,15 @@ public final class SdkConsole {
   /**
    * Clears the console contents.
    */
-  public static synchronized void clear() {
+  public static void clear() {
     spi.clear();
   }
 
-  static synchronized void println(LogMessage message) {
+  static void println(LogMessage message) {
     spi.println(message);
   }
 
-  static synchronized boolean isEnabled(Level level) {
+  static boolean isEnabled(Level level) {
     return level != null && spi.isEnabled(level);
   }
 

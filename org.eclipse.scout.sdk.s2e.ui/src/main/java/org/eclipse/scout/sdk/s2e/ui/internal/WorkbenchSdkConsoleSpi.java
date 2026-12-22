@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2023 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -22,11 +22,11 @@ import org.eclipse.scout.sdk.core.log.LogMessage;
 import org.eclipse.scout.sdk.s2e.S2ESdkActivator;
 import org.eclipse.scout.sdk.s2e.ui.ISdkIcons;
 import org.eclipse.swt.SWT;
+import org.eclipse.swt.widgets.Display;
 import org.eclipse.ui.PlatformUI;
 import org.eclipse.ui.console.ConsolePlugin;
 import org.eclipse.ui.console.IConsole;
 import org.eclipse.ui.console.IOConsole;
-import org.eclipse.ui.console.IOConsoleOutputStream;
 
 public class WorkbenchSdkConsoleSpi implements ISdkConsoleSpi {
 
@@ -39,22 +39,13 @@ public class WorkbenchSdkConsoleSpi implements ISdkConsoleSpi {
   }
 
   @Override
-  @SuppressWarnings({"squid:S1166", "squid:S1148", "UseOfSystemOutOrSystemErr", "CallToPrintStackTrace"})
   public void println(LogMessage message) {
-    try (var out = currentConsole(true).newOutputStream()) {
-      if (Level.SEVERE.equals(message.severity())) {
-        out.setActivateOnWrite(true);
-        setConsoleColorRed(out);
-      }
-
-      out.write(message.all());
-      out.write(lineSeparator());
-      out.flush();
+    var display = Level.SEVERE.equals(message.severity()) ? workbenchDisplay() : null;
+    if (display == null || display.getThread() == Thread.currentThread()) {
+      printToConsole(message, display);
     }
-    catch (IOException e) {
-      System.err.println("Unable to write to console:");
-      System.err.println(message.all());
-      e.printStackTrace();
+    else {
+      display.asyncExec(() -> printToConsole(message, display));
     }
 
     // dev mode: also log to Eclipse log
@@ -63,19 +54,43 @@ public class WorkbenchSdkConsoleSpi implements ISdkConsoleSpi {
     }
   }
 
-  protected static void setConsoleColorRed(IOConsoleOutputStream out) {
+  /**
+   * @param display
+   *     The {@link Display} used to highlight severe messages or {@code null} if no highlighting is available. If
+   *     not {@code null}, this method must be called in the UI thread.
+   */
+  @SuppressWarnings({"squid:S1166", "squid:S1148", "UseOfSystemOutOrSystemErr", "CallToPrintStackTrace"})
+  protected static void printToConsole(LogMessage message, Display display) {
+    try (var out = currentConsole(true).newOutputStream()) {
+      if (Level.SEVERE.equals(message.severity())) {
+        out.setActivateOnWrite(true);
+        if (display != null) {
+          out.setColor(display.getSystemColor(SWT.COLOR_RED));
+        }
+      }
+
+      out.write(message.all() + lineSeparator());
+      out.flush();
+    }
+    catch (IOException e) {
+      System.err.println("Unable to write to console:");
+      System.err.println(message.all());
+      e.printStackTrace();
+    }
+  }
+
+  /**
+   * @return The {@link Display} of the running workbench or {@code null} if there is none.
+   */
+  protected static Display workbenchDisplay() {
     if (!PlatformUI.isWorkbenchRunning()) {
-      return;
+      return null;
     }
-    var workbench = PlatformUI.getWorkbench();
-    if (workbench == null) {
-      return;
+    var display = PlatformUI.getWorkbench().getDisplay();
+    if (display == null || display.isDisposed()) {
+      return null;
     }
-    var display = workbench.getDisplay();
-    if (display == null) {
-      return;
-    }
-    display.syncExec(() -> out.setColor(display.getSystemColor(SWT.COLOR_RED)));
+    return display;
   }
 
   protected static void logToPluginLog(LogMessage message) {
@@ -127,6 +142,10 @@ public class WorkbenchSdkConsoleSpi implements ISdkConsoleSpi {
         }
       };
       mgr.addConsoles(new IConsole[]{console});
+      var registeredConsole = currentConsole(false); // may be another instance if created concurrently
+      if (registeredConsole != null) {
+        console = registeredConsole;
+      }
       mgr.showConsoleView(console);
     }
     return console;

@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2023 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -14,7 +14,7 @@ import java.util.logging.Level;
 /**
  * <h3>{@link ISdkConsoleSpi}</h3> Console provider strategy.
  * <p>
- * Used by {@link SdkLog} as target for messages.
+ * Used by {@link SdkLog} as target for messages. Implementations must be thread-safe.
  *
  * @since 5.2.0
  */

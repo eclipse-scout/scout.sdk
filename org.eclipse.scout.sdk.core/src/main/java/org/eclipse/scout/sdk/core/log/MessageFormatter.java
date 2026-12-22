@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2023 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -12,9 +12,11 @@ package org.eclipse.scout.sdk.core.log;
 import static java.util.Collections.emptyList;
 
 import java.lang.reflect.Array;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
+import java.util.Objects;
 import java.util.stream.IntStream;
 
 /**
@@ -39,11 +41,11 @@ public final class MessageFormatter {
    * corresponding argument in the given array.
    *
    * @param msg
-   *          The {@link CharSequence} that holds the message with the formatting anchors.
+   *     The {@link CharSequence} that holds the message with the formatting anchors.
    * @param args
-   *          The arguments.
+   *     The arguments.
    * @return A {@link FormattingTuple} with the parsed values. In this result all formatting anchors have been replaced
-   *         with the corresponding values.
+   * with the corresponding values.
    */
   public static FormattingTuple arrayFormat(CharSequence msg, Object... args) {
     var rawMessage = msg;
@@ -86,21 +88,20 @@ public final class MessageFormatter {
   }
 
   static void searchForThrowables(Object o, Collection<Throwable> collector) {
-    if (o == null) {
-      return;
-    }
-    if (o instanceof Throwable) {
-      collector.add((Throwable) o);
-    }
-    else if (o.getClass().isArray()) {
-      var elements = (Object[]) o;
-      for (var element : elements) {
-        searchForThrowables(element, collector);
+    switch (o) {
+      case Throwable t -> collector.add(t);
+      case Object[] elements -> {
+        for (var element : elements) {
+          searchForThrowables(element, collector);
+        }
       }
-    }
-    else if (o instanceof Iterable<?> it) {
-      for (var element : it) {
-        searchForThrowables(element, collector);
+      case Iterable<?> it when !(o instanceof Path) -> {
+        for (var element : it) {
+          searchForThrowables(element, collector);
+        }
+      }
+      case null, default -> {
+        // nop
       }
     }
   }
@@ -132,8 +133,8 @@ public final class MessageFormatter {
   }
 
   static Object[] toObjectArray(Object arr) {
-    if (arr instanceof Object[]) {
-      return (Object[]) arr;
+    if (arr instanceof Object[] objArr) {
+      return objArr;
     }
 
     // must be a primitive array
@@ -141,14 +142,14 @@ public final class MessageFormatter {
     return IntStream.range(0, len).mapToObj(i -> Array.get(arr, i)).toArray();
   }
 
-  @SuppressWarnings({"squid:S1181", "squid:S1166", "squid:S1148"})
+  @SuppressWarnings({"java:S1181", "java:S106", "java:S4507"})
   static String safeObjectToString(Object o) {
     if (o == null) {
       return "null";
     }
 
     try {
-      return o.toString();
+      return Objects.requireNonNullElse(o.toString(), "null");
     }
     catch (Throwable t) {
       //noinspection UseOfSystemOutOrSystemErr
