@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2025 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -20,18 +20,27 @@ import java.net.ProxySelector;
 import java.net.URI;
 import java.net.URISyntaxException;
 import java.net.URL;
+import java.net.UnknownHostException;
 import java.net.http.HttpClient;
 import java.net.http.HttpClient.Redirect;
 import java.net.http.HttpClient.Version;
 import java.net.http.HttpRequest;
 import java.net.http.HttpTimeoutException;
-import java.nio.channels.Channels;
-import java.nio.channels.FileChannel;
+import java.nio.channels.UnresolvedAddressException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.StandardOpenOption;
+import java.nio.file.StandardCopyOption;
+import java.security.cert.CertificateException;
 import java.time.Duration;
+import java.util.Objects;
+import java.util.Random;
+import java.util.UUID;
+import java.util.random.RandomGenerator;
+import java.util.regex.Pattern;
+import java.util.stream.Stream;
 import java.util.zip.GZIPInputStream;
+
+import javax.net.ssl.SSLPeerUnverifiedException;
 
 import org.eclipse.scout.sdk.core.log.SdkLog;
 
@@ -50,7 +59,16 @@ public final class Resources {
 
   public static final String ENCODING_GZIP = "gzip";
 
-  public static final FinalValue<HttpClient> SHARED_HTTP_CLIENT = new FinalValue<>();
+  private static final Duration HTTP_TIMEOUT = Duration.ofSeconds(58);
+  /**
+   * No new attempt is started after this time. An attempt already running is not aborted.
+   */
+  private static final Duration HTTP_MAX_RETRY_TIME = Duration.ofMinutes(1);
+  private static final FinalValue<HttpClient> SHARED_HTTP_CLIENT = new FinalValue<>();
+  private static final Pattern USER_INFO_PATTERN = Pattern.compile("//.*@");
+  private static final Pattern QUERY_AND_FRAGMENT_PATTERN = Pattern.compile("[?#].*");
+  @SuppressWarnings({"UnsecureRandomNumberGeneration", "java:S2245"}) // not security relevant
+  private static final RandomGenerator SLEEP_TIMEOUT_RANDOM = new Random();
 
   private Resources() {
   }
@@ -86,7 +104,7 @@ public final class Resources {
       return openStream(new URI(uri));
     }
     catch (URISyntaxException e) {
-      throw new SdkException("Invalid URI: '{}'.", uri, e);
+      throw newInvalidUriException(uri, e);
     }
   }
 
@@ -140,7 +158,7 @@ public final class Resources {
       return httpGet(new URI(uri));
     }
     catch (URISyntaxException e) {
-      throw new SdkException("Invalid URI: '{}'.", uri, e);
+      throw newInvalidUriException(uri, e);
     }
   }
 
@@ -150,16 +168,22 @@ public final class Resources {
    * @param uri
    *     The uri to get. Must be a valid {@link URI} and must not be {@code null}.
    * @param target
-   *     The target file. If the file or its parent directories do not exist, they are created as needed. Existing files are overwritten. Must not be {@code null}.
+   *     The target file. If the file or its parent directories do not exist, they are created as needed. Existing files are replaced as soon as the download is complete. Must not be {@code null}.
    * @throws IOException
    *     if the file cannot be downloaded or there is an error writing to the file.
    * @throws SdkException
    *     if the uri is invalid or the thread is interrupted while waiting for the response.
    */
   public static void download(String uri, Path target) throws IOException {
-    Files.createDirectories(target.getParent());
-    try (var out = FileChannel.open(target, StandardOpenOption.WRITE, StandardOpenOption.TRUNCATE_EXISTING, StandardOpenOption.CREATE); var in = Channels.newChannel(httpGet(uri))) {
-      out.transferFrom(in, 0, Long.MAX_VALUE);
+    var absoluteTarget = target.toAbsolutePath();
+    var tempFile = absoluteTarget.resolveSibling(absoluteTarget.getFileName() + "." + UUID.randomUUID() + ".tmp");
+    try (var in = httpGet(uri)) {
+      Files.createDirectories(absoluteTarget.getParent());
+      Files.copy(in, tempFile);
+      Files.move(tempFile, absoluteTarget, StandardCopyOption.REPLACE_EXISTING);
+    }
+    finally {
+      Files.deleteIfExists(tempFile);
     }
   }
 
@@ -179,44 +203,74 @@ public final class Resources {
       return doHttpGetWithRetry(uri);
     }
     catch (InterruptedException e) {
+      Thread.currentThread().interrupt();
       throw new SdkException("Interrupted while reading from URI {}", toSimple(uri), e);
     }
   }
 
   static InputStream doHttpGetWithRetry(URI uri) throws IOException, InterruptedException {
-    IOException exception = null;
-    var numRetries = 7; // retry 5 times as some resources might be temporary unavailable
-    for (var attempt = 1; attempt <= numRetries; attempt++) {
+    return doHttpGetWithRetry(uri, HTTP_TIMEOUT, HTTP_MAX_RETRY_TIME);
+  }
+
+  static InputStream doHttpGetWithRetry(URI uri, Duration timeout, Duration maxRetryTime) throws IOException, InterruptedException {
+    var start = System.nanoTime();
+    var numAttempts = 7; // several attempts as some resources might be temporary unavailable
+    for (var attempt = 1; ; attempt++) {
+      IOException exception;
       try {
-        return doHttpGet(uri);
+        return doHttpGet(uri, timeout);
       }
       catch (HttpTimeoutException e) {
         exception = new IOException("HTTP GET timed out for URI " + toSimple(uri), e);
-        SdkLog.debug(exception);
       }
       catch (IOException e) {
-        SdkLog.debug(e);
+        if (!isTemporary(e)) {
+          throw e;
+        }
         exception = e;
       }
-      if (attempt < numRetries) {
-        Thread.sleep(getSleepTimeAfterAttempt(attempt)); // quick wait between retries
+      SdkLog.debug(exception);
+
+      var sleepTime = Duration.ofMillis(getSleepTimeAfterAttempt(attempt));
+      var elapsedAfterSleep = Duration.ofNanos(System.nanoTime() - start).plus(sleepTime);
+      if (attempt >= numAttempts || elapsedAfterSleep.compareTo(maxRetryTime) > 0) {
+        throw exception;
       }
+      Thread.sleep(sleepTime); // quick wait between retries
     }
-    throw exception;
   }
 
-  @SuppressWarnings({"UnsecureRandomNumberGeneration", "NumericCastThatLosesPrecision"})
+  /**
+   * @return {@code true} if the same request may succeed later. {@code false} if the host is unknown, its certificate is
+   * not trusted or the server returned a permanent error.
+   */
+  static boolean isTemporary(IOException exception) {
+    if (exception instanceof HttpStatusException e) {
+      return e.isTemporary();
+    }
+    return Stream.iterate(exception, Objects::nonNull, Throwable::getCause)
+        .limit(20) // the causes might be cyclic
+        .noneMatch(t -> t instanceof UnknownHostException
+            || t instanceof UnresolvedAddressException
+            || t instanceof CertificateException
+            || t instanceof SSLPeerUnverifiedException);
+  }
+
   static long getSleepTimeAfterAttempt(int attempt) {
     var baseTimeout = attempt * 300L;
-    var randomOffset = (long) (Math.random() * 200);
+    var randomOffset = SLEEP_TIMEOUT_RANDOM.nextLong(200);
     return baseTimeout + randomOffset;
   }
 
-  static InputStream doHttpGet(URI uri) throws IOException, InterruptedException {
+  /**
+   * @param timeout
+   *     The maximum time to wait for the response headers and for each chunk of the body.
+   */
+  static InputStream doHttpGet(URI uri, Duration timeout) throws IOException, InterruptedException {
     var request = HttpRequest.newBuilder()
         .uri(uri)
         .version(Version.HTTP_2)
-        .timeout(Duration.ofSeconds(58)) // currently no longer requests are supported
+        .timeout(timeout)
         .setHeader(HEADER_PRAGMA, "no-cache")
         .setHeader(HEADER_CACHE_CONTROL, "no-cache, max-age=0, must-revalidate")
         .setHeader(HEADER_ACCEPT_ENCODING, ENCODING_GZIP) // support gzip compression
@@ -224,19 +278,31 @@ public final class Resources {
         .build();
     var httpClient = getSharedHttpClient();
     var response = httpClient.send(request, ofInputStream());
-    var statusCode = response.statusCode();
-    if (statusCode < 200 || statusCode > 299) {
-      throw new IOException("HTTP status code " + statusCode + " received from " + toSimple(uri));
-    }
+    var body = new ReadTimeoutInputStream(response.body(), timeout);
+    try {
+      var statusCode = response.statusCode();
+      if (statusCode < 200 || statusCode > 299) {
+        throw new HttpStatusException(statusCode, uri);
+      }
 
-    var encoding = response.headers()
-        .firstValue(HEADER_CONTENT_ENCODING)
-        .orElse("")
-        .trim();
-    if (ENCODING_GZIP.equalsIgnoreCase(encoding)) {
-      return new GZIPInputStream(response.body());
+      var encoding = response.headers()
+          .firstValue(HEADER_CONTENT_ENCODING)
+          .orElse("")
+          .trim();
+      if (ENCODING_GZIP.equalsIgnoreCase(encoding)) {
+        return new GZIPInputStream(body);
+      }
+      return body;
     }
-    return response.body();
+    catch (IOException | RuntimeException e) {
+      try {
+        body.close(); // releases the connection
+      }
+      catch (IOException closeException) {
+        e.addSuppressed(closeException);
+      }
+      throw e;
+    }
   }
 
   public static HttpClient getSharedHttpClient() {
@@ -260,18 +326,39 @@ public final class Resources {
     return clientBuilder.build();
   }
 
+  /**
+   * @return The {@link String} representation of the given {@link URI} without user info, query and fragment as these
+   * parts may contain credentials.
+   */
   static String toSimple(URI uri) {
     try {
-      var shortened = new URI(uri.getScheme(), uri.getAuthority(), uri.getPath(), null, null);
+      var authority = uri.getAuthority();
+      if (authority != null) {
+        authority = authority.substring(authority.lastIndexOf('@') + 1);
+      }
+      var shortened = new URI(uri.getScheme(), authority, uri.getPath(), null, null);
       if (shortened.equals(uri)) {
         return uri.toString();
       }
       return shortened + " (url shortened)";
     }
     catch (URISyntaxException e) {
-      SdkLog.debug("Cannot simplify uri '{}'.", uri, e);
-      return uri.toString();
+      SdkLog.debug("Cannot simplify uri.", e);
+      return uri.getScheme() + "://" + uri.getHost() + " (url shortened)";
     }
+  }
+
+  private static SdkException newInvalidUriException(CharSequence uri, URISyntaxException e) {
+    // the message of the URISyntaxException contains the full uri including credentials. Therefore, it is not used as cause.
+    return new SdkException("Invalid URI: '{}' ({}).", toSimple(uri), e.getReason());
+  }
+
+  /**
+   * Like {@link #toSimple(URI)} but for a {@link String} that is not a valid {@link URI}.
+   */
+  static String toSimple(CharSequence invalidUri) {
+    var withoutUserInfo = USER_INFO_PATTERN.matcher(invalidUri).replaceFirst("//");
+    return QUERY_AND_FRAGMENT_PATTERN.matcher(withoutUserInfo).replaceFirst("");
   }
 
   static URI toURI(URL url) throws IOException {
@@ -279,7 +366,25 @@ public final class Resources {
       return url.toURI();
     }
     catch (URISyntaxException e) {
-      throw new IOException("URL '" + url + "' cannot be converted to URI.", e);
+      throw new IOException("URL '" + toSimple(url.toString()) + "' cannot be converted to URI (" + e.getReason() + ").");
+    }
+  }
+
+  static final class HttpStatusException extends IOException {
+    private static final long serialVersionUID = 1L;
+
+    private final int m_statusCode;
+
+    HttpStatusException(int statusCode, URI uri) {
+      super("HTTP status code " + statusCode + " received from " + toSimple(uri));
+      m_statusCode = statusCode;
+    }
+
+    /**
+     * @return {@code true} if the same request may succeed later: request timeout, too many requests or a server error.
+     */
+    boolean isTemporary() {
+      return m_statusCode == 408 || m_statusCode == 429 || m_statusCode >= 500;
     }
   }
 }
