@@ -69,6 +69,7 @@ import org.junit.jupiter.api.io.TempDir;
  *
  * @since 6.1.0
  */
+@SuppressWarnings({"java:S4144", "java:S5778"})
 public class StringsTest {
 
   @Test
@@ -88,6 +89,7 @@ public class StringsTest {
     assertEquals(testData, fromInputStream(new ByteArrayInputStream(testData.getBytes(StandardCharsets.UTF_16BE)), StandardCharsets.UTF_16BE.name()).toString());
   }
 
+  @SuppressWarnings("DataFlowIssue")
   @Test
   public void testToCharArray() {
     assertArrayEquals("".toCharArray(), toCharArray(new StringBuilder()));
@@ -124,7 +126,7 @@ public class StringsTest {
     assertEquals("", repeat("asdf", 0));
     assertEquals("aaa", repeat("a", 3).toString());
     assertEquals("abab", repeat("ab", 2).toString());
-    assertThrows(IllegalArgumentException.class, () -> repeat("asdf", -1));
+    assertEquals("", repeat("asdf", -1));
   }
 
   @Test
@@ -320,6 +322,7 @@ public class StringsTest {
         });
   }
 
+  @SuppressWarnings("ConstantValue")
   @Test
   public void testEqualsCharArray() {
     var a = "".toCharArray();
@@ -612,8 +615,8 @@ public class StringsTest {
   @Test
   public void testLevenshteinDistance() {
     assertEquals(0, levenshteinDistance(null, null));
-    assertEquals(0, levenshteinDistance(null, "something"));
-    assertEquals(0, levenshteinDistance("something", null));
+    assertEquals(9, levenshteinDistance(null, "something"));
+    assertEquals(9, levenshteinDistance("something", null));
     assertEquals(0, levenshteinDistance("something", "something"));
     assertEquals(0, levenshteinDistance("", ""));
 
@@ -679,5 +682,95 @@ public class StringsTest {
     assertEquals("FooBar", screamingSnakeCaseToCamelCase("FOO_BAR"));
     assertEquals("FooBarSee", screamingSnakeCaseToCamelCase("FOO_BAR_SEE"));
     assertEquals("Foo bar see", screamingSnakeCaseToCamelCase("FOO BAR SEE"));
+  }
+
+  @Test
+  public void testToCharArrayOfCharBuffer() {
+    var chars = "abcdef".toCharArray();
+    var section = CharBuffer.wrap(chars, 2, 3);
+    assertArrayEquals("cde".toCharArray(), toCharArray(section));
+    assertEquals(3, section.remaining()); // buffer is not consumed
+    assertArrayEquals("de".toCharArray(), toCharArray(section.position(section.position() + 1).slice()));
+    assertArrayEquals("bc".toCharArray(), toCharArray(CharBuffer.wrap("abcd", 1, 3))); // read-only buffer without array
+
+    var result = toCharArray(CharBuffer.wrap(chars));
+    result[0] = 'x';
+    assertEquals('a', chars[0]); // result is a copy
+  }
+
+  @Test
+  public void testIndexOfBounds() {
+    assertEquals(2, indexOf("", "abc", 2));
+    assertEquals(3, indexOf("", "abc", 10));
+    assertEquals(1, indexOf("", "abc", 2, 1));
+    assertEquals(-1, indexOf("x", "abc", 0, 10));
+    assertEquals(1, indexOf("bc", "abc", 0, 10));
+    assertEquals(-1, indexOf("x", "abc", 0, -1));
+
+    assertEquals(2, indexOf("".toCharArray(), "abc".toCharArray(), 2));
+    assertEquals(-1, indexOf("x".toCharArray(), "abc".toCharArray(), 0, 10));
+    assertEquals(1, indexOf("BC".toCharArray(), "abc".toCharArray(), 0, 10, false));
+  }
+
+  @Test
+  public void testIndexOfCharWithNegativeStart() {
+    assertEquals(-1, indexOf('a', "abc", -1));
+    assertEquals(-1, indexOf('a', new StringBuilder("abc"), -1, 2));
+    assertEquals(-1, indexOf('a', "abc".toCharArray(), -1));
+    assertEquals(-1, indexOf('a', "abc".toCharArray(), -1, 2));
+  }
+
+  @Test
+  public void testIndexOfCharWithStartAfterEnd() {
+    assertEquals(-1, indexOf('a', "aaa", 2, 1));
+    assertEquals(-1, indexOf('a', "aaa", 3));
+    assertEquals(-1, indexOf('a', "aaa", 10));
+    assertEquals(-1, indexOf('a', new StringBuilder("aaa"), 2, 1));
+  }
+
+  @Test
+  public void testLevenshteinDistanceOfDifferentCharSequenceTypes() {
+    assertEquals(0, levenshteinDistance("some", new StringBuilder("some")));
+    assertEquals(1, levenshteinDistance(new StringBuilder("some"), "same"));
+    assertEquals(0, levenshteinDistance(null, ""));
+  }
+
+  @Test
+  public void testEqualsOfDifferentCharSequenceTypes() {
+    CharSequence builder = new StringBuilder("abc");
+    assertTrue(Strings.equals("abc", builder));
+    assertTrue(Strings.equals(builder, "abc"));
+    assertTrue(Strings.equals(builder, new StringBuilder("abc")));
+    assertTrue(Strings.equals(builder, CharBuffer.wrap("abc")));
+    assertFalse(Strings.equals("abd", builder));
+    assertFalse(Strings.equals(builder, "abd"));
+    assertFalse(Strings.equals(builder, new StringBuilder("abd")));
+  }
+
+  @Test
+  public void testToCharArrayOfAllTypes() {
+    var expected = "abc".toCharArray();
+    assertArrayEquals(expected, toCharArray("abc"));
+    assertArrayEquals(expected, toCharArray(new StringBuilder("abc")));
+    assertArrayEquals(expected, toCharArray(new StringBuffer("abc")));
+    assertArrayEquals(expected, toCharArray(new Segment("xabcx".toCharArray(), 1, 3)));
+    assertArrayEquals(new char[0], toCharArray(""));
+  }
+
+  @Test
+  public void testTrimOfStringBuilderIsIndependent() {
+    var input = new StringBuilder("abc");
+    var trimmed = trim(input);
+    input.append('d');
+    assertEquals("abc", trimmed.toString());
+  }
+
+  @Test
+  public void testReplaceEachWithInterleavedMatches() {
+    var search = new CharSequence[]{"b", "ab", "x", "", null, "c"};
+    var replacement = new CharSequence[]{"1", "2", "ab", "3", "4", null};
+    assertEquals("212ab-c1ab", replaceEach("abbabx-cbx", search, replacement).toString()); // replaced text is not processed again
+    assertEquals("212ab-c1ab", replaceEach(new StringBuilder("abbabx-cbx"), search, replacement).toString());
+    assertEquals("first", replaceEach("a", new CharSequence[]{"a", "a"}, new CharSequence[]{"first", "second"}).toString());
   }
 }

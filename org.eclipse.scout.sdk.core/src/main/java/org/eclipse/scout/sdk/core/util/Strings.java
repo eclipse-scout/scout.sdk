@@ -17,20 +17,19 @@ import static java.util.stream.Collectors.toList;
 import static org.eclipse.scout.sdk.core.util.Ensure.newFail;
 
 import java.beans.Introspector;
-import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.io.PrintWriter;
 import java.io.Reader;
 import java.io.StringWriter;
-import java.nio.CharBuffer;
 import java.nio.charset.Charset;
 import java.nio.charset.IllegalCharsetNameException;
 import java.nio.charset.StandardCharsets;
 import java.nio.charset.UnsupportedCharsetException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Arrays;
 import java.util.Collection;
 import java.util.List;
 import java.util.Locale;
@@ -70,23 +69,7 @@ public final class Strings {
    * @return {@code true} if both have equal content or both are {@code null}.
    */
   public static boolean equals(char[] first, char[] second) {
-    //noinspection ArrayEquality
-    if (first == second) {
-      return true;
-    }
-    if (first == null || second == null) {
-      return false;
-    }
-    if (first.length != second.length) {
-      return false;
-    }
-    //noinspection Convert2streamapi
-    for (var i = first.length - 1; i >= 0; i--) {
-      if (first[i] != second[i]) {
-        return false;
-      }
-    }
-    return true;
+    return Arrays.equals(first, second);
   }
 
   /**
@@ -145,19 +128,16 @@ public final class Strings {
     if (first == second) {
       return true;
     }
-    if (first == null || second == null) {
+    if (first == null || second == null || first.length() != second.length()) {
       return false;
     }
-    if (first.length() != second.length()) {
-      return false;
+    if (first instanceof String s) {
+      return s.contentEquals(second);
     }
-    //noinspection Convert2streamapi
-    for (var i = first.length() - 1; i >= 0; i--) {
-      if (first.charAt(i) != second.charAt(i)) {
-        return false;
-      }
+    if (second instanceof String s) {
+      return s.contentEquals(first);
     }
-    return true;
+    return CharSequence.compare(first, second) == 0;
   }
 
   /**
@@ -246,6 +226,9 @@ public final class Strings {
    *           if the array is {@code null}.
    */
   public static int indexOf(char toBeFound, char[] searchIn, int start, int end) {
+    if (start < 0) {
+      return INDEX_NOT_FOUND;
+    }
     var limit = Math.min(end, searchIn.length);
     //noinspection Convert2streamapi
     for (var i = start; i < limit; ++i) {
@@ -307,6 +290,12 @@ public final class Strings {
    */
   public static int indexOf(char toBeFound, CharSequence searchIn, int start, int end) {
     var limit = Math.clamp(end, 0, searchIn.length());
+    if (start < 0 || start >= limit) {
+      return INDEX_NOT_FOUND;
+    }
+    if (searchIn instanceof String text) {
+      return text.indexOf(toBeFound, start, limit); // optimized by the JVM
+    }
     //noinspection Convert2streamapi
     for (var i = start; i < limit; i++) {
       if (toBeFound == searchIn.charAt(i)) {
@@ -333,25 +322,45 @@ public final class Strings {
   /**
    * Like {@link #indexOf(char[], char[], int, int)}.
    */
+  @SuppressWarnings("Convert2streamapi")
   public static int indexOf(CharSequence toBeFound, CharSequence searchIn, int start, int end) {
     var toBeFoundLength = toBeFound.length();
-    if (toBeFoundLength > end || start < 0) {
+    var limit = Math.min(end, searchIn.length());
+    if (toBeFoundLength > limit || start < 0) {
       return INDEX_NOT_FOUND;
     }
     if (toBeFoundLength == 0) {
-      return 0;
+      return Math.min(start, limit);
     }
-    arrayLoop: for (int i = start, max = end - toBeFoundLength + 1; i < max; i++) {
-      if (searchIn.charAt(i) == toBeFound.charAt(0)) {
-        for (var j = 1; j < toBeFoundLength; j++) {
-          if (searchIn.charAt(i + j) != toBeFound.charAt(j)) {
-            continue arrayLoop;
-          }
-        }
+
+    var lastCandidate = limit - toBeFoundLength;
+    if (start > lastCandidate) {
+      return INDEX_NOT_FOUND;
+    }
+    if (toBeFound instanceof String s && searchIn instanceof String text) {
+      return text.indexOf(s, start, limit); // optimized by the JVM
+    }
+
+    var firstChar = toBeFound.charAt(0);
+    for (var i = start; i <= lastCandidate; i++) {
+      if (searchIn.charAt(i) == firstChar && isAt(toBeFound, searchIn, i)) {
         return i;
       }
     }
     return INDEX_NOT_FOUND;
+  }
+
+  /**
+   * @return {@code true} if searchIn contains toBeFound at the given offset. The first character is not compared.
+   */
+  @SuppressWarnings("Convert2streamapi")
+  private static boolean isAt(CharSequence toBeFound, CharSequence searchIn, int offset) {
+    for (var i = 1; i < toBeFound.length(); i++) {
+      if (searchIn.charAt(offset + i) != toBeFound.charAt(i)) {
+        return false;
+      }
+    }
+    return true;
   }
 
   /**
@@ -421,39 +430,46 @@ public final class Strings {
    * @param isCaseSensitive
    *          describes if the comparison should be case-sensitive or not.
    * @return the first index in searchIn for which the toBeFound array is a matching followup array or -1 if it cannot
-   *         be found.
+   *         be found. If toBeFound is empty, the start index (limited to the end of the search range) is returned.
    * @throws NullPointerException
    *           if searchIn is {@code null} or toBeFound is {@code null}
    */
   public static int indexOf(char[] toBeFound, char[] searchIn, int start, int end, boolean isCaseSensitive) {
     var toBeFoundLength = toBeFound.length;
-    if (toBeFoundLength > end || start < 0) {
+    var limit = Math.min(end, searchIn.length);
+    if (toBeFoundLength > limit || start < 0) {
       return INDEX_NOT_FOUND;
     }
     if (toBeFoundLength == 0) {
-      return 0;
+      return Math.min(start, limit);
     }
+
+    var lastCandidate = limit - toBeFoundLength;
     if (isCaseSensitive) {
-      arrayLoop: for (int i = start, max = end - toBeFoundLength + 1; i < max; i++) {
-        if (searchIn[i] == toBeFound[0]) {
-          for (var j = 1; j < toBeFoundLength; j++) {
-            if (searchIn[i + j] != toBeFound[j]) {
-              continue arrayLoop;
-            }
+      var firstChar = toBeFound[0];
+      for (var i = start; i <= lastCandidate; i++) {
+        if (searchIn[i] == firstChar) {
+          var numMatching = 1;
+          while (numMatching < toBeFoundLength && searchIn[i + numMatching] == toBeFound[numMatching]) {
+            numMatching++;
           }
-          return i;
+          if (numMatching == toBeFoundLength) {
+            return i;
+          }
         }
       }
     }
     else {
-      arrayLoop: for (int i = start, max = end - toBeFoundLength + 1; i < max; i++) {
-        if (Character.toLowerCase(searchIn[i]) == Character.toLowerCase(toBeFound[0])) {
-          for (var j = 1; j < toBeFoundLength; j++) {
-            if (Character.toLowerCase(searchIn[i + j]) != Character.toLowerCase(toBeFound[j])) {
-              continue arrayLoop;
-            }
+      var firstChar = Character.toLowerCase(toBeFound[0]);
+      for (var i = start; i <= lastCandidate; i++) {
+        if (Character.toLowerCase(searchIn[i]) == firstChar) {
+          var numMatching = 1;
+          while (numMatching < toBeFoundLength && Character.toLowerCase(searchIn[i + numMatching]) == Character.toLowerCase(toBeFound[numMatching])) {
+            numMatching++;
           }
-          return i;
+          if (numMatching == toBeFoundLength) {
+            return i;
+          }
         }
       }
     }
@@ -556,21 +572,7 @@ public final class Strings {
     if (text == null) {
       return null;
     }
-    if (text.isEmpty()) {
-      return "";
-    }
-
-    var result = new StringBuilder(text.length());
-    for (var i = 0; i < text.length(); i++) {
-      var c = text.charAt(i);
-      if (c == search) {
-        result.append(replacement);
-      }
-      else {
-        result.append(c);
-      }
-    }
-    return result;
+    return text.toString().replace(search, replacement);
   }
 
   /**
@@ -583,28 +585,9 @@ public final class Strings {
    *           if the {@link CharSequence} is {@code null}.
    */
   public static char[] toCharArray(CharSequence s) {
-    if (s instanceof StringBuilder sb) {
-      var buf = new char[s.length()];
-      sb.getChars(0, buf.length, buf, 0);
-      return buf;
-    }
-    if (s instanceof String str) {
-      return str.toCharArray();
-    }
-    if (s instanceof CharBuffer cb) {
-      return cb.array();
-    }
-    if (s instanceof StringBuffer sb) {
-      var buf = new char[s.length()];
-      sb.getChars(0, buf.length, buf, 0);
-      return buf;
-    }
-
-    var arr = new char[s.length()];
-    for (var i = 0; i < s.length(); i++) {
-      arr[i] = s.charAt(i);
-    }
-    return arr;
+    var result = new char[s.length()];
+    s.getChars(0, result.length, result, 0);
+    return result;
   }
 
   /**
@@ -632,7 +615,7 @@ public final class Strings {
     if (str == null) {
       return null;
     }
-    return str.toString().repeat(n);
+    return str.toString().repeat(Math.max(0, n));
   }
 
   /**
@@ -643,8 +626,8 @@ public final class Strings {
    * A {@code null} reference passed to this method is a no-op.
    * </p>
    * <p>
-   * The difference of this method to {@link String#replace(CharSequence, CharSequence)} is that this implementation
-   * does not make use of a regular-expression-pattern and is {@code null} safe.
+   * The difference of this method to {@link String#replace(CharSequence, CharSequence)} is that this implementation is
+   * {@code null} safe and ignores empty search strings.
    * </p>
    * <b>Examples:</b>
    *
@@ -656,7 +639,7 @@ public final class Strings {
    * replace("any", "", *)       = "any"
    * replace("abaa", "a", null)  = "abaa"
    * replace("abaa", "a", "")    = "b"
-   * replace("abaa", "a", "z")   = "abaa"
+   * replace("abaa", "a", "z")   = "zbzz"
    * </pre>
    *
    * @param text
@@ -686,8 +669,7 @@ public final class Strings {
       start = end + replLength;
       end = indexOf(searchString, text, start);
     }
-    buf.append(text.subSequence(start, text.length()));
-    return buf;
+    return buf.append(text, start, text.length());
   }
 
   /**
@@ -835,14 +817,14 @@ public final class Strings {
    *           While reading data from the stream.
    */
   public static StringBuilder fromInputStream(InputStream is, Charset charset, int estimatedSize) throws IOException {
-    return read(new BufferedReader(new InputStreamReader(is, charset)), estimatedSize);
+    return read(new InputStreamReader(is, charset), estimatedSize);
   }
 
   private static StringBuilder read(Reader in, int estimatedSize) throws IOException {
     int length;
     var buffer = new char[8192];
     var out = new StringBuilder(estimatedSize > 0 ? estimatedSize : buffer.length);
-    while ((length = in.read(buffer)) != INDEX_NOT_FOUND) {
+    while ((length = in.read(buffer)) != -1) {
       out.append(buffer, 0, length);
     }
     return out;
@@ -899,19 +881,15 @@ public final class Strings {
     if (literal == null || literal.length() < 2) {
       return literal;
     }
-    var needsProcessing = removeDouble || removeSingle || removeBackTick;
-    if (!needsProcessing) {
-      return literal;
-    }
-
-    var enabled = new boolean[]{removeDouble, removeSingle, removeBackTick};
-    var toRemove = new char[]{'"', '\'', '`'};
-    for (var i = 0; i < toRemove.length; i++) {
-      if (enabled[i] && literal.charAt(0) == toRemove[i] && literal.charAt(literal.length() - 1) == toRemove[i]) {
-        return literal.subSequence(1, literal.length() - 1);
-      }
-    }
-    return literal;
+    var first = literal.charAt(0);
+    var last = literal.length() - 1;
+    var isRemove = first == literal.charAt(last) && switch (first) {
+      case '"' -> removeDouble;
+      case '\'' -> removeSingle;
+      case '`' -> removeBackTick;
+      default -> false;
+    };
+    return isRemove ? literal.subSequence(1, last) : literal;
   }
 
   /**
@@ -945,7 +923,7 @@ public final class Strings {
     return Optional.ofNullable(names).orElse(emptyList())
         .stream()
         .map(Strings::capitalize)
-        .collect(toList());
+        .toList();
   }
 
   /**
@@ -1009,7 +987,6 @@ public final class Strings {
    * @throws IllegalArgumentException
    *           if the lengths of the arrays are not the same ({@code null} is ok, and/or size 0)
    */
-  @SuppressWarnings("pmd:NPathComplexity")
   public static CharSequence replaceEach(CharSequence text, CharSequence[] searchList, CharSequence[] replacementList) {
     if (text == null || text.isEmpty()) {
       return text;
@@ -1027,76 +1004,47 @@ public final class Strings {
       throw newFail("Search and Replace array lengths don't match: {} vs {}", searchLength, replacementLength);
     }
 
-    // keep track of which still have matches
-    var noMoreMatchesForReplIndex = new boolean[searchLength];
-
-    // index on index that the match was found
-    var textIndex = INDEX_NOT_FOUND;
-    var replaceIndex = INDEX_NOT_FOUND;
-    int tempIndex;
-
-    // index of replace array that will replace the search string found
+    // next match position of each search string
+    var nextMatches = new int[searchLength];
     for (var i = 0; i < searchLength; i++) {
-      if (noMoreMatchesForReplIndex[i] || searchList[i] == null || searchList[i].isEmpty() || replacementList[i] == null) {
-        continue;
-      }
-      tempIndex = indexOf(searchList[i], text);
-
-      // see if we need to keep searching for this
-      if (tempIndex == INDEX_NOT_FOUND) {
-        noMoreMatchesForReplIndex[i] = true;
-      }
-      else {
-        if (textIndex == INDEX_NOT_FOUND || tempIndex < textIndex) {
-          textIndex = tempIndex;
-          replaceIndex = i;
-        }
-      }
+      var isIgnored = isEmpty(searchList[i]) || replacementList[i] == null;
+      nextMatches[i] = isIgnored ? INDEX_NOT_FOUND : indexOf(searchList[i], text);
     }
 
-    // no search strings found, we are done
-    if (textIndex == INDEX_NOT_FOUND) {
+    var replaceIndex = indexOfFirstMatch(nextMatches);
+    if (replaceIndex == INDEX_NOT_FOUND) {
       return text;
     }
-
-    var start = 0;
 
     // get a good guess on the size of the result buffer, so it doesn't have to double if it goes over a bit
     var increase = getLengthIncreaseGuess(text, searchList, replacementList);
     var result = new StringBuilder(text.length() + increase);
-    while (textIndex != INDEX_NOT_FOUND) {
+    var start = 0;
+    while (replaceIndex != INDEX_NOT_FOUND) {
+      var matchPos = nextMatches[replaceIndex];
+      result.append(text, start, matchPos).append(replacementList[replaceIndex]);
+      start = matchPos + searchList[replaceIndex].length();
 
-      for (var i = start; i < textIndex; i++) {
-        result.append(text.charAt(i));
-      }
-      result.append(replacementList[replaceIndex]);
-
-      start = textIndex + searchList[replaceIndex].length();
-
-      textIndex = INDEX_NOT_FOUND;
-      replaceIndex = INDEX_NOT_FOUND;
-      // find the next earliest match
+      // only search again for matches that are part of the text already processed
       for (var i = 0; i < searchLength; i++) {
-        if (noMoreMatchesForReplIndex[i] || searchList[i] == null || searchList[i].isEmpty() || replacementList[i] == null) {
-          continue;
-        }
-        tempIndex = indexOf(searchList[i], text, start);
-
-        // see if we need to keep searching for this
-        if (tempIndex == INDEX_NOT_FOUND) {
-          noMoreMatchesForReplIndex[i] = true;
-        }
-        else {
-          if (textIndex == INDEX_NOT_FOUND || tempIndex < textIndex) {
-            textIndex = tempIndex;
-            replaceIndex = i;
-          }
+        if (nextMatches[i] != INDEX_NOT_FOUND && nextMatches[i] < start) {
+          nextMatches[i] = indexOf(searchList[i], text, start);
         }
       }
+      replaceIndex = indexOfFirstMatch(nextMatches);
     }
-    var textLength = text.length();
-    for (var i = start; i < textLength; i++) {
-      result.append(text.charAt(i));
+    return result.append(text, start, text.length());
+  }
+
+  /**
+   * @return The index of the smallest match position in the given array or -1 if there are no matches.
+   */
+  private static int indexOfFirstMatch(int[] matchPositions) {
+    var result = INDEX_NOT_FOUND;
+    for (var i = 0; i < matchPositions.length; i++) {
+      if (matchPositions[i] != INDEX_NOT_FOUND && (result == INDEX_NOT_FOUND || matchPositions[i] < matchPositions[result])) {
+        result = i;
+      }
     }
     return result;
   }
@@ -1166,35 +1114,21 @@ public final class Strings {
    * 
    * @param cs
    *          The input {@link CharSequence}. May be {@code null}.
-   * @return The trimmed {@link CharSequence} as {@link StringBuilder} or {@code null} if the input is {@code null}.
+   * @return The trimmed {@link CharSequence} or {@code null} if the input is {@code null}.
    */
   public static CharSequence trim(CharSequence cs) {
     if (cs == null) {
       return null;
     }
-    int len;
-    if ((len = cs.length()) == 0) {
-      return cs;
-    }
-
     var start = 0;
-    while (start < len && isInvisible(cs.charAt(start))) {
+    var end = cs.length();
+    while (start < end && isInvisible(cs.charAt(start))) {
       start++;
     }
-    if (start >= len) {
-      return new StringBuilder(0);
-    }
-
-    var end = len;
-    do {
+    while (start < end && isInvisible(cs.charAt(end - 1))) {
       end--;
     }
-    while (start < end && isInvisible(cs.charAt(end)));
-    end++;
-
-    var result = new StringBuilder(end - start);
-    result.append(cs, start, end);
-    return result;
+    return cs.subSequence(start, end);
   }
 
   /**
@@ -1240,7 +1174,7 @@ public final class Strings {
    * @return {@code true} if both sequences are not {@code null} and str starts with the given prefix or the prefix has
    *         length 0.
    */
-  @SuppressWarnings("DuplicatedCode")
+  @SuppressWarnings({"DuplicatedCode", "Convert2streamapi"})
   public static boolean startsWith(CharSequence str, CharSequence prefix, boolean isCaseSensitive) {
     if (str == null || prefix == null) {
       return false;
@@ -1250,22 +1184,16 @@ public final class Strings {
     if (strLength < prefixLength) {
       return false;
     }
-    if (prefixLength == 0) {
-      return true;
-    }
-
-    var prefixIter = prefix.codePoints().iterator();
-    var strIter = str.codePoints().iterator();
     if (isCaseSensitive) {
-      while (prefixIter.hasNext() && strIter.hasNext()) {
-        if (prefixIter.nextInt() != strIter.nextInt()) {
+      for (var i = 0; i < prefixLength; i++) {
+        if (str.charAt(i) != prefix.charAt(i)) {
           return false;
         }
       }
     }
     else {
-      while (prefixIter.hasNext() && strIter.hasNext()) {
-        if (Character.toLowerCase(prefixIter.nextInt()) != Character.toLowerCase(strIter.nextInt())) {
+      for (var i = 0; i < prefixLength; i++) {
+        if (Character.toLowerCase(str.charAt(i)) != Character.toLowerCase(prefix.charAt(i))) {
           return false;
         }
       }
@@ -1303,10 +1231,7 @@ public final class Strings {
     if (str == null || prefix == null) {
       return false;
     }
-    var stringLength = str.length();
-    var prefixLength = prefix.length();
-    return stringLength >= prefixLength
-        && str.regionMatches(!isCaseSensitive, 0, prefix, 0, prefixLength);
+    return str.regionMatches(!isCaseSensitive, 0, prefix, 0, prefix.length());
   }
 
   /**
@@ -1345,9 +1270,6 @@ public final class Strings {
     if (stringLength < suffixLength) {
       return false;
     }
-    if (suffixLength == 0) {
-      return true;
-    }
     if (isCaseSensitive) {
       for (int i = stringLength - 1, j = suffixLength - 1; j >= 0; i--, j--) {
         if (string.charAt(i) != suffix.charAt(j)) {
@@ -1379,7 +1301,8 @@ public final class Strings {
    *
    * @param cs
    *          the CharSequence to check, may be null
-   * @return {@code true} if the CharSequence is null, empty or whitespace
+   * @return {@code true} if the CharSequence contains at least one visible character. {@code false} if it is
+   *         {@code null}, empty or only contains invisible characters.
    * @see #isBlank(CharSequence)
    */
   public static boolean hasText(CharSequence cs) {
@@ -1435,22 +1358,12 @@ public final class Strings {
       return 0;
     }
     if (a == null) {
-      return INDEX_NOT_FOUND;
+      return -1;
     }
     if (b == null) {
       return 1;
     }
-    var limit = Math.min(a.length(), b.length());
-    for (var i = 0; i < limit; i++) {
-      var x = a.charAt(i);
-      var y = b.charAt(i);
-      //noinspection CharUsedInArithmeticContext
-      var diff = x - y;
-      if (diff != 0) {
-        return diff;
-      }
-    }
-    return a.length() - b.length();
+    return CharSequence.compare(a, b);
   }
 
   /**
@@ -1460,52 +1373,38 @@ public final class Strings {
    *          The first string.
    * @param s2
    *          The second string.
-   * @return Amount of edit operations to transform s1 into s2.
+   * @return Amount of edit operations to transform s1 into s2. {@code null} is handled like an empty string.
    */
   public static int levenshteinDistance(CharSequence s1, CharSequence s2) {
-    if (s1 == null || s2 == null || s1.equals(s2)) {
-      return 0;
-    }
-
-    var l1 = s1.length();
-    var l2 = s2.length();
-
+    var l1 = s1 == null ? 0 : s1.length();
+    var l2 = s2 == null ? 0 : s2.length();
     if (l1 == 0) {
       return l2;
     }
-    else if (l2 == 0) {
+    if (l2 == 0) {
       return l1;
     }
-
-    var col0 = new int[l1 + 1];
-    var col1 = new int[l1 + 1];
-    int[] col;
-
-    // indexes into strings s1 and s2
-    int i;
-    int j;
-    char jth;
-    int cost;
-
-    for (i = 0; i <= l1; i++) {
-      col0[i] = i;
+    if (equals(s1, s2)) {
+      return 0;
     }
 
-    for (j = 1; j <= l2; j++) {
-      jth = s2.charAt(j - 1);
-      col1[0] = j;
-
-      for (i = 1; i <= l1; i++) {
-        cost = s1.charAt(i - 1) == jth ? 0 : 1;
-        col1[i] = Math.min(Math.min(col1[i - 1] + 1, col0[i] + 1), col0[i - 1] + cost);
+    var previous = new int[l1 + 1];
+    var current = new int[l1 + 1];
+    for (var i = 0; i <= l1; i++) {
+      previous[i] = i;
+    }
+    for (var j = 1; j <= l2; j++) {
+      var c = s2.charAt(j - 1);
+      current[0] = j;
+      for (var i = 1; i <= l1; i++) {
+        var cost = s1.charAt(i - 1) == c ? 0 : 1;
+        current[i] = Math.min(Math.min(current[i - 1], previous[i]) + 1, previous[i - 1] + cost);
       }
-
-      col = col0;
-      col0 = col1;
-      col1 = col;
+      var tmp = previous;
+      previous = current;
+      current = tmp;
     }
-
-    return col0[l1];
+    return previous[l1];
   }
 
   /**
