@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2023 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -228,7 +228,7 @@ public class ScoutModelHierarchy {
   }
 
   protected static void addToMapSet(String first, String second, Map<String, Set<String>> store, int initialSetSize) {
-    store.computeIfAbsent(first, k -> new HashSet<>(initialSetSize)).add(second);
+    store.computeIfAbsent(first, k -> HashSet.newHashSet(initialSetSize)).add(second);
   }
 
   /**
@@ -242,7 +242,7 @@ public class ScoutModelHierarchy {
   public Set<String> possibleChildrenFor(Collection<String> superTypesOfDeclaringType) {
     if (superTypesOfDeclaringType.contains(m_api.AbstractTabBox().fqn()) || superTypesOfDeclaringType.contains(m_api.AbstractTabBoxExtension().fqn())) {
       // tab boxes are composites but only allow a reduced set of items
-      Set<String> possibleChildrenIfcFqn = new HashSet<>(3);
+      Set<String> possibleChildrenIfcFqn = HashSet.newHashSet(3);
       possibleChildrenIfcFqn.add(m_api.IGroupBox().fqn());
       possibleChildrenIfcFqn.add(m_api.IMenu().fqn());
       possibleChildrenIfcFqn.add(m_api.IKeyStroke().fqn());
@@ -251,14 +251,14 @@ public class ScoutModelHierarchy {
     if (superTypesOfDeclaringType.contains(m_api.AbstractListBox().fqn()) || superTypesOfDeclaringType.contains(m_api.AbstractTreeBox().fqn()) ||
         superTypesOfDeclaringType.contains(m_api.AbstractListBoxExtension().fqn()) || superTypesOfDeclaringType.contains(m_api.AbstractTreeBoxExtension().fqn())) {
       // list boxes and tree boxes are composites but only allow a reduced set of items
-      Set<String> possibleChildrenIfcFqn = new HashSet<>(2);
+      Set<String> possibleChildrenIfcFqn = HashSet.newHashSet(2);
       possibleChildrenIfcFqn.add(m_api.IMenu().fqn());
       possibleChildrenIfcFqn.add(m_api.IKeyStroke().fqn());
       return possibleChildrenIfcFqn;
     }
     if (superTypesOfDeclaringType.contains(m_api.AbstractRadioButtonGroup().fqn()) || superTypesOfDeclaringType.contains(m_api.AbstractRadioButtonGroupExtension().fqn())) {
       // radiobutton groups are composites but only allow a reduced set of items
-      Set<String> possibleChildrenIfcFqn = new HashSet<>(3);
+      Set<String> possibleChildrenIfcFqn = HashSet.newHashSet(3);
       possibleChildrenIfcFqn.add(m_api.IRadioButton().fqn());
       possibleChildrenIfcFqn.add(m_api.IMenu().fqn());
       possibleChildrenIfcFqn.add(m_api.IKeyStroke().fqn());

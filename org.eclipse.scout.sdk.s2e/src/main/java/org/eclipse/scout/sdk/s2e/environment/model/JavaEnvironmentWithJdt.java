@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2024 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -202,7 +202,7 @@ public class JavaEnvironmentWithJdt extends JavaEnvironmentWithEcj {
   protected Map<IPackageFragmentRoot, ClasspathSpi> getClasspathMap() {
     return m_classpath.computeIfAbsentAndGet(() -> {
       var classpath = getClasspath();
-      Map<IPackageFragmentRoot, ClasspathSpi> result = new HashMap<>(classpath.size());
+      Map<IPackageFragmentRoot, ClasspathSpi> result = HashMap.newHashMap(classpath.size());
       for (var cp : classpath) {
         var jdtCp = (ClasspathWithJdt) cp;
         result.put(jdtCp.getRoot(), cp);

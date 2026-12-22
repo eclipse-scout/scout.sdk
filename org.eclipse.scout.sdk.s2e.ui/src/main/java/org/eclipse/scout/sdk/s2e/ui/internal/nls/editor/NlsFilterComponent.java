@@ -66,7 +66,7 @@ public class NlsFilterComponent extends Composite {
   }
 
   public void columnsChanged() {
-    Map<Language, String> oldContents = new HashMap<>(m_filterFields.size());
+    Map<Language, String> oldContents = HashMap.newHashMap(m_filterFields.size());
     if (!m_filterFields.isEmpty()) {
       // dispose old text fields and backup the filter text to restore it afterward in the new fields
       for (var entry : m_filterFields.entrySet()) {

@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2023 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -65,7 +65,7 @@ public class NlsTableCursor {
     m_cursor.setBackgroundMode(SWT.INHERIT_FORCE);
     m_listeners = new EventListenerList();
 
-    m_colors = new HashMap<>(4);
+    m_colors = HashMap.newHashMap(4);
     m_colors.put(COLOR_FOREGROUND, new RGB(255, 255, 255));
     m_colors.put(COLOR_BACKGROUND, new RGB(13, 58, 161));
     m_colors.put(COLOR_BACKGROUND_INACTIVE, new RGB(255, 255, 255));

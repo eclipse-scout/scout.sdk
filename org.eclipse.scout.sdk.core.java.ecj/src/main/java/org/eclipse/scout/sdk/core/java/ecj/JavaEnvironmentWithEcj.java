@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2023 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -679,7 +679,7 @@ public class JavaEnvironmentWithEcj extends AbstractJavaEnvironment implements A
     valueMethods = Arrays.copyOf(valueMethods, valueMethods.length);
     Arrays.sort(valueMethods, MethodBindingComparator.INSTANCE);
 
-    Map<String, ElementValuePair> defaultValues = new LinkedHashMap<>(valueMethods.length);
+    Map<String, ElementValuePair> defaultValues = LinkedHashMap.newLinkedHashMap(valueMethods.length);
     for (var mb : valueMethods) {
       var name = new String(mb.selector);
       var value = mb.getDefaultValue();
@@ -709,7 +709,7 @@ public class JavaEnvironmentWithEcj extends AbstractJavaEnvironment implements A
     valueMethods = Arrays.copyOf(valueMethods, valueMethods.length);
     Arrays.sort(valueMethods, MethodBindingComparator.INSTANCE);
 
-    Map<String, MemberValuePair> defaultValues = new LinkedHashMap<>(valueMethods.length);
+    Map<String, MemberValuePair> defaultValues = LinkedHashMap.newLinkedHashMap(valueMethods.length);
     for (var mb : valueMethods) {
       var name = new String(mb.selector);
       var md0 = Ensure.notNull(sourceMethodOf(mb), "binding is binary. Source method could not be found.");

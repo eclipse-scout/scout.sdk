@@ -100,7 +100,7 @@ class IdeaNodeModule(val moduleInventory: IdeaNodeModules, internal val nodeModu
         val exportedElements = resolveModuleExports()
         val notExportedElements = resolveNotExportedElements(exportedElements.keys)
 
-        val allElements = LinkedHashMap<NodeElementSpi, Set<String>>(exportedElements.size + notExportedElements.size)
+        val allElements = LinkedHashMap.newLinkedHashMap<NodeElementSpi, Set<String>>(exportedElements.size + notExportedElements.size)
         notExportedElements.asSequence()
             .mapNotNull { createSpiForPsi(it) }
             .associateWithTo(allElements) { emptySet() }

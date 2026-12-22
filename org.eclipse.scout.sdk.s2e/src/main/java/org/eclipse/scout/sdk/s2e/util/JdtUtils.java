@@ -560,7 +560,7 @@ public final class JdtUtils {
       return null;
     }
 
-    Set<IJavaElement> set = new HashSet<>(resources.size());
+    Set<IJavaElement> set = HashSet.newHashSet(resources.size());
     for (var resource : resources) {
       if (resource == null || !resource.isAccessible()) {
         continue;

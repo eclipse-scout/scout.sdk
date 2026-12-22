@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2023 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -56,7 +56,7 @@ public class AnnotationImplementor extends AbstractJavaElementImplementor<Annota
   public Map<String, IAnnotationElement> elements() {
     return m_values.computeIfAbsentAndGet(() -> {
       var entrySet = m_spi.getValues().entrySet();
-      Map<String, IAnnotationElement> values = new LinkedHashMap<>(entrySet.size());
+      Map<String, IAnnotationElement> values = LinkedHashMap.newLinkedHashMap(entrySet.size());
       for (var e : entrySet) {
         values.put(e.getKey(), e.getValue().wrap());
       }

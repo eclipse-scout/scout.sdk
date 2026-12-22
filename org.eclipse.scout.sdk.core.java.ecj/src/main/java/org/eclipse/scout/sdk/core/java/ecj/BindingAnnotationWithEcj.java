@@ -79,7 +79,7 @@ public class BindingAnnotationWithEcj extends AbstractJavaElementWithEcj<IAnnota
   }
 
   private static <T> Map<T, Integer> buildPositionsMap(Collection<T> collection) {
-    Map<T, Integer> elementPositionMap = new HashMap<>(collection.size());
+    Map<T, Integer> elementPositionMap = HashMap.newHashMap(collection.size());
     var pos = 0;
     for (var name : collection) {
       elementPositionMap.put(name, pos);
@@ -105,7 +105,7 @@ public class BindingAnnotationWithEcj extends AbstractJavaElementWithEcj<IAnnota
     }
 
     var pos = 0;
-    Map<String, AnnotationElementSpi> result = new LinkedHashMap<>(defaultsMap.size());
+    Map<String, AnnotationElementSpi> result = LinkedHashMap.newLinkedHashMap(defaultsMap.size());
     for (var e : defaultsMap.entrySet()) {
       var declaredElement = resultArr[pos];
       if (declaredElement == null) {

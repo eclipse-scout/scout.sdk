@@ -249,7 +249,7 @@ public final class FileUtility {
    */
   public static DocumentBuilder createDocumentBuilder() throws ParserConfigurationException {
     var dbf = DocumentBuilderFactory.newInstance();
-    Map<String, Boolean> features = new HashMap<>(5);
+    Map<String, Boolean> features = HashMap.newHashMap(5);
     features.put("http://apache.org/xml/features/disallow-doctype-decl", Boolean.TRUE);
     features.put("http://xml.org/sax/features/external-general-entities", Boolean.FALSE);
     features.put("http://xml.org/sax/features/external-parameter-entities", Boolean.FALSE);

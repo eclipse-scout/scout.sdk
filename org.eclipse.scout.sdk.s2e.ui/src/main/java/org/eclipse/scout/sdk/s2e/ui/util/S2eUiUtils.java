@@ -385,7 +385,7 @@ public final class S2eUiUtils {
     }
 
     var structSel = (IStructuredSelection) selection;
-    Set<IResource> resourceSet = new LinkedHashSet<>(structSel.size());
+    Set<IResource> resourceSet = LinkedHashSet.newLinkedHashSet(structSel.size());
     for (var selElem : structSel) {
       if (selElem instanceof IWorkingSet workingSet) {
         if (workingSet.isEmpty() && workingSet.isAggregateWorkingSet()) {
@@ -417,7 +417,7 @@ public final class S2eUiUtils {
    * @return The types found.
    */
   public static Set<org.eclipse.jdt.core.IType> resourcesToTypes(Collection<IResource> resources) {
-    Set<org.eclipse.jdt.core.IType> result = new HashSet<>(resources.size());
+    Set<org.eclipse.jdt.core.IType> result = HashSet.newHashSet(resources.size());
     for (var r : resources) {
       if (r != null && r.isAccessible()) {
         var element = JavaCore.create(r);

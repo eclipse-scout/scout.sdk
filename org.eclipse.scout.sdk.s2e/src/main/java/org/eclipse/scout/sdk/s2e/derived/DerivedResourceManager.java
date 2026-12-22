@@ -178,7 +178,7 @@ public class DerivedResourceManager implements IDerivedResourceManager {
         .filter(Objects::nonNull)
         .filter(IResource::isAccessible)
         .filter(r -> !existsParentIn(resources, r))
-        .collect(toCollection(() -> new LinkedHashSet<>(resources.size())));
+        .collect(toCollection(() -> LinkedHashSet.newLinkedHashSet(resources.size())));
   }
 
   protected static boolean existsParentIn(Iterable<IResource> searchList, IResource resource) {

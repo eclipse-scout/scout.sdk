@@ -71,7 +71,7 @@ public final class Translations {
   }
 
   private static Map<String /* node module name */, ITypeNameSupplier /* text contributor */> getPredefinedTextContributorMappings(IScoutVariousApi api) {
-    Map<String, ITypeNameSupplier> mappings = new HashMap<>(2);
+    Map<String, ITypeNameSupplier> mappings = HashMap.newHashMap(2);
     mappings.put(ScoutJsCoreConstants.SCOUT_JS_CORE_MODULE_NAME, api.UiTextContributor());
     mappings.put(ScoutJsCoreConstants.SCOUT_JS_CHART_MODULE_NAME, api.ChartUiTextContributor());
     return mappings;
@@ -105,7 +105,7 @@ public final class Translations {
    * @return A copy of all currently registered 'Node module name' to 'UiTextContributor' mappings.
    */
   public static synchronized Map<String, Set<String>> uiTextContributorMappings() {
-    Map<String, Set<String>> copy = new HashMap<>(UI_TEXT_CONTRIBUTORS.size());
+    Map<String, Set<String>> copy = HashMap.newHashMap(UI_TEXT_CONTRIBUTORS.size());
     for (var entry : UI_TEXT_CONTRIBUTORS.entrySet()) {
       copy.put(entry.getKey(), new HashSet<>(entry.getValue()));
     }
@@ -226,7 +226,7 @@ public final class Translations {
   }
 
   static Set<ITranslationStore> storesWithCommonKeys(List<ITranslationStore> group) {
-    var result = new HashSet<ITranslationStore>(group.size());
+    var result = HashSet.<ITranslationStore>newHashSet(group.size());
     for (var i = 0; i < group.size(); i++) {
       var storeToCheck = group.get(i);
       for (var j = i + 1; j < group.size(); j++) {
@@ -392,7 +392,7 @@ public final class Translations {
     var filteredB = (FilteredTranslationStore) b;
     var filterA = filteredA.keysFilter();
     var filterB = filteredB.keysFilter();
-    Set<String> newFilter = new HashSet<>(filterA.size() + filterB.size());
+    Set<String> newFilter = HashSet.newHashSet(filterA.size() + filterB.size());
     newFilter.addAll(filterA);
     newFilter.addAll(filterB);
     return new FilteredTranslationStore(filteredA.nestedStore(), newFilter);
@@ -430,7 +430,7 @@ public final class Translations {
     ALL;
 
     @SuppressWarnings("StaticCollection")
-    private static final Map<String, DependencyScope> FILE_TYPE_MAPPING = new HashMap<>(3);
+    private static final Map<String, DependencyScope> FILE_TYPE_MAPPING = HashMap.newHashMap(3);
     static {
       FILE_TYPE_MAPPING.put(JavaTypes.JAVA_FILE_EXTENSION, DependencyScope.JAVA);
       FILE_TYPE_MAPPING.put(IWebConstants.JS_FILE_EXTENSION, DependencyScope.NODE);

@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2023 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -124,7 +124,7 @@ public class ClasspathBuilder {
   }
 
   private Map<ClasspathEntry, Classpath> toClasspath(Collection<? extends ClasspathEntry> paths) {
-    Map<ClasspathEntry, Classpath> result = new LinkedHashMap<>(paths.size());
+    Map<ClasspathEntry, Classpath> result = LinkedHashMap.newLinkedHashMap(paths.size());
     var version = jreInfo().version();
     if (JreInfo.VERSION_1_8.equals(version)) {
       version = null; // multi release JARs are not supported before Java 9.

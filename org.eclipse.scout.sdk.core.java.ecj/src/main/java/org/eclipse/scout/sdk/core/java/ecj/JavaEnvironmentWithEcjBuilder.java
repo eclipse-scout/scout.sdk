@@ -392,9 +392,9 @@ public class JavaEnvironmentWithEcjBuilder<T extends JavaEnvironmentWithEcjBuild
 
   protected static Collection<ClasspathEntry> sort(Collection<ClasspathEntry> allEntries) {
     var numBuckets = 4;
-    Map<Integer, List<ClasspathEntry>> buckets = new HashMap<>(numBuckets);
+    Map<Integer, List<ClasspathEntry>> buckets = HashMap.newHashMap(numBuckets);
     for (var entry : allEntries) {
-      buckets.computeIfAbsent(bucketOf(entry, Files::isDirectory), ArrayList::new).add(entry);
+      buckets.computeIfAbsent(bucketOf(entry, Files::isDirectory), k -> new ArrayList<>()).add(entry);
     }
     Collection<ClasspathEntry> grouped = new ArrayList<>(allEntries.size());
     for (var i = 0; i < numBuckets; i++) {

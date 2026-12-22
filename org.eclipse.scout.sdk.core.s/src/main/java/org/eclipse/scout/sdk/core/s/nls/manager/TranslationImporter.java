@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2024 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -84,7 +84,7 @@ public class TranslationImporter implements ITranslationImportInfo {
       return NO_DATA; // no data to import
     }
 
-    Map<String, ITranslation> toImport = new HashMap<>(rawData.size() - 1);
+    Map<String, ITranslation> toImport = HashMap.newHashMap(rawData.size() - 1);
     m_duplicateKeys.addAll(IntStream.range(0, rawData.size())
         .mapToObj(row -> parseRow(rawData.get(row), row))
         .filter(Objects::nonNull)
@@ -180,7 +180,7 @@ public class TranslationImporter implements ITranslationImportInfo {
   }
 
   protected void parseHeader(List<String> headerRow) {
-    Map<Integer, Language> columnMapping = new HashMap<>(headerRow.size() - 1);
+    Map<Integer, Language> columnMapping = HashMap.newHashMap(headerRow.size() - 1);
     Map<Integer, String> unmappedColumns = new LinkedHashMap<>();
     var keyColumnIndex = -1;
     var defaultLanguageColumnIndex = -1;

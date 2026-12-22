@@ -162,7 +162,7 @@ public final class S2eUtils {
   }
 
   private static Map<IFile, Long> createModificationStampMap(Collection<IFile> files) {
-    Map<IFile, Long> map = new HashMap<>(files.size());
+    Map<IFile, Long> map = HashMap.newHashMap(files.size());
     for (var f : files) {
       map.put(f, f.getModificationStamp());
     }
