@@ -16,17 +16,13 @@ import java.io.IOException;
 import java.lang.invoke.MethodHandles;
 import java.lang.invoke.MethodType;
 import java.lang.reflect.Method;
-import java.net.URI;
 import java.nio.file.FileVisitResult;
 import java.nio.file.Files;
 import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 import java.nio.file.SimpleFileVisitor;
-import java.nio.file.StandardCopyOption;
 import java.nio.file.attribute.BasicFileAttributes;
-import java.util.Arrays;
 import java.util.Locale;
-import java.util.Objects;
 import java.util.Optional;
 import java.util.regex.Pattern;
 
@@ -131,124 +127,6 @@ public final class CoreUtils {
         return super.postVisitDirectory(dir, exc);
       }
     });
-  }
-
-  /**
-   * Moves the given directory to the given target directory. This means after this method call the source directory
-   * does not exist anymore and the target directory contains a new folder with the name of the source and its content.
-   *
-   * @param sourceDir
-   *     Must be an existing directory.
-   * @param targetDir
-   *     Must be an existing directory.
-   * @throws IOException
-   *     if there is an error moving the directory
-   */
-  public static void moveDirectory(Path sourceDir, Path targetDir) throws IOException {
-    Ensure.isDirectory(sourceDir);
-    Ensure.isDirectory(targetDir);
-
-    var fileName = Ensure.notNull(sourceDir.getFileName());
-    var targetPath = targetDir.resolve(fileName.toString());
-    Files.createDirectories(targetPath); // ensure target exists
-
-    if (Objects.equals(Files.getFileStore(sourceDir), Files.getFileStore(targetPath))) {
-      Files.move(sourceDir, targetPath, StandardCopyOption.REPLACE_EXISTING);
-    }
-    else {
-      Files.walkFileTree(sourceDir, new SimpleFileVisitor<>() {
-        @Override
-        public FileVisitResult visitFile(Path file, BasicFileAttributes attrs) throws IOException {
-          Files.copy(file, targetPath.resolve(sourceDir.relativize(file)));
-          Files.delete(file);
-          return FileVisitResult.CONTINUE;
-        }
-
-        @Override
-        public FileVisitResult preVisitDirectory(Path dir, BasicFileAttributes attrs) throws IOException {
-          Files.createDirectories(targetPath.resolve(sourceDir.relativize(dir)));
-          return FileVisitResult.CONTINUE;
-        }
-
-        @Override
-        public FileVisitResult postVisitDirectory(Path dir, IOException exc) throws IOException {
-          Files.delete(dir);
-          return FileVisitResult.CONTINUE;
-        }
-      });
-    }
-  }
-
-  /**
-   * Creates a relative {@link URI} which leads from base to child.<br>
-   * <br>
-   * <b>Note:</b>This method is capable to also construct relative {@link URI}s with parent references (/../) unlike
-   * {@link URI#relativize(URI)}.
-   *
-   * @param base
-   *     The base {@link URI} from which point the relative {@link URI} should be created. Must not be
-   *     {@code null}.
-   * @param child
-   *     The target {@link URI} that should be relatively expressed from the point of the base {@link URI}. Must
-   *     not be {@code null}.
-   * @return A new relative {@link URI} to get to the child {@link URI} from the base {@link URI}.
-   */
-  public static URI relativizeURI(URI base, URI child) {
-    if (!Objects.equals(base.getAuthority(), child.getAuthority())
-        || !Objects.equals(base.getScheme(), child.getScheme())) {
-      return child;
-    }
-
-    // Normalize paths to remove "." and ".." segments
-    base = base.normalize();
-    child = child.normalize();
-
-    var bParts = PATH_SEGMENT_SPLIT_PATTERN.split(base.getRawPath());
-    var cParts = PATH_SEGMENT_SPLIT_PATTERN.split(child.getRawPath());
-
-    // Discard trailing segment of base path
-    if (bParts.length > 0 && !base.getPath().endsWith("/")) {
-      bParts = Arrays.copyOf(bParts, bParts.length - 1);
-    }
-
-    // Remove common prefix segments
-    var i = 0;
-    while (i < bParts.length
-        && i < cParts.length
-        && bParts[i].equals(cParts[i])) {
-      i++;
-    }
-
-    // Construct the relative path
-    var sb = new StringBuilder();
-    sb.repeat("../", Math.max(0, bParts.length - i));
-    for (var j = i; j < cParts.length; j++) {
-      if (j != i) {
-        sb.append('/');
-      }
-      sb.append(cParts[j]);
-    }
-
-    return URI.create(sb.toString()).normalize();
-  }
-
-  /**
-   * Gets the parent of the given {@link URI}. This means it removes the last segment of the path of the given
-   * {@link URI}.
-   *
-   * @param uri
-   *     the parent path (one folder up) this {@link URI} is returned.
-   * @return A new {@link URI} pointing to the parent of the given {@link URI} or {@code null} if the given {@link URI}
-   * is {@code null}.
-   */
-  public static URI getParentURI(URI uri) {
-    if (uri == null) {
-      return null;
-    }
-    if (uri.getPath().endsWith("/")) {
-      return uri.resolve("..");
-    }
-    return uri.resolve(".");
   }
 
   /**
