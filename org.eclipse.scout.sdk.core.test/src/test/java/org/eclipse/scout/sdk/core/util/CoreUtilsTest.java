@@ -17,14 +17,23 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assumptions.assumeFalse;
 
 import java.io.IOException;
+import java.lang.reflect.Proxy;
+import java.nio.file.Files;
+import java.nio.file.LinkOption;
 import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.util.Set;
 import java.util.function.BiConsumer;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.DisabledOnOs;
+import org.junit.jupiter.api.condition.OS;
+import org.junit.jupiter.api.io.TempDir;
 
 public class CoreUtilsTest {
 
@@ -125,5 +134,72 @@ public class CoreUtilsTest {
     assertFalse(isDoubleDifferent(Float.NaN, Float.NaN, Float.POSITIVE_INFINITY));
     assertFalse(isDoubleDifferent(Double.NaN, Double.NaN, Double.POSITIVE_INFINITY));
     assertFalse(isDoubleDifferent(Double.NaN, Double.NaN, Double.NEGATIVE_INFINITY));
+  }
+
+  @Test
+  public void testDeleteDirectory(@TempDir Path tempDir) throws IOException {
+    var toDelete = Files.createDirectories(tempDir.resolve("toDelete"));
+    Files.createDirectories(toDelete.resolve("sub/empty"));
+    Files.writeString(toDelete.resolve("sub/file.txt"), "content");
+    CoreUtils.deleteDirectory(toDelete);
+    assertFalse(Files.exists(toDelete));
+    CoreUtils.deleteDirectory(toDelete); // not existing: does nothing
+  }
+
+  @Test
+  @DisabledOnOs(OS.WINDOWS)
+  public void testDeleteDirectorySymbolicLinks(@TempDir Path tempDir) throws IOException {
+    var dangling = Files.createSymbolicLink(tempDir.resolve("dangling"), tempDir.resolve("not-existing"));
+    CoreUtils.deleteDirectory(dangling);
+    assertFalse(Files.exists(dangling, LinkOption.NOFOLLOW_LINKS));
+
+    var target = Files.createDirectories(tempDir.resolve("target"));
+    var file = Files.writeString(target.resolve("file.txt"), "content");
+    var link = Files.createSymbolicLink(tempDir.resolve("link"), target);
+    CoreUtils.deleteDirectory(link);
+    assertFalse(Files.exists(link, LinkOption.NOFOLLOW_LINKS));
+    assertTrue(Files.exists(file)); // link target is not deleted
+  }
+
+  @Test
+  @DisabledOnOs(OS.WINDOWS)
+  public void testDeleteDirectoryNotReadable(@TempDir Path tempDir) throws IOException {
+    var parent = Files.createDirectories(tempDir.resolve("parent"));
+    var notReadable = Files.createDirectories(parent.resolve("not-readable"));
+    Files.setPosixFilePermissions(notReadable, Set.of());
+    assumeFalse(Files.isReadable(notReadable)); // e.g. root user
+    CoreUtils.deleteDirectory(parent);
+    assertFalse(Files.exists(parent));
+  }
+
+  @Test
+  public void testInvokeDefaultMethod() throws NoSuchMethodException {
+    var proxy = Proxy.newProxyInstance(IDefaultMethodFixture.class.getClassLoader(), new Class<?>[]{IDefaultMethodFixture.class}, CoreUtils::invokeDefaultMethod);
+    var fixture = (IDefaultMethodFixture) proxy;
+    assertEquals("default", fixture.withoutArgs());
+    assertEquals(3, fixture.sum(1, 2));
+    assertThrows(IllegalStateException.class, fixture::failUnchecked);
+
+    var failChecked = IDefaultMethodFixture.class.getMethod("failChecked");
+    var exception = assertThrows(SdkException.class, () -> CoreUtils.invokeDefaultMethod(proxy, failChecked, null));
+    assertEquals(IOException.class, exception.getCause().getClass());
+  }
+
+  public interface IDefaultMethodFixture {
+    default String withoutArgs() {
+      return "default";
+    }
+
+    default int sum(int a, int b) {
+      return a + b;
+    }
+
+    default void failUnchecked() {
+      throw new IllegalStateException("expected JUnit test exception");
+    }
+
+    default void failChecked() throws IOException {
+      throw new IOException("expected JUnit test exception");
+    }
   }
 }

@@ -13,12 +13,12 @@ import java.awt.*;
 import java.awt.datatransfer.ClipboardOwner;
 import java.awt.datatransfer.StringSelection;
 import java.io.IOException;
-import java.lang.invoke.MethodHandles;
-import java.lang.invoke.MethodType;
+import java.lang.reflect.InvocationHandler;
 import java.lang.reflect.Method;
+import java.lang.reflect.Proxy;
 import java.nio.file.FileVisitResult;
 import java.nio.file.Files;
-import java.nio.file.NoSuchFileException;
+import java.nio.file.LinkOption;
 import java.nio.file.Path;
 import java.nio.file.SimpleFileVisitor;
 import java.nio.file.attribute.BasicFileAttributes;
@@ -95,7 +95,7 @@ public final class CoreUtils {
    *     if there is an error deleting the directory
    */
   public static void deleteDirectory(Path toDelete) throws IOException {
-    if (!Files.exists(Ensure.notNull(toDelete))) {
+    if (!Files.exists(Ensure.notNull(toDelete), LinkOption.NOFOLLOW_LINKS)) {
       return;
     }
 
@@ -110,15 +110,13 @@ public final class CoreUtils {
       public FileVisitResult visitFileFailed(Path file, IOException exc) throws IOException {
         try {
           // try to delete the file anyway, even if its attributes could not be read, since delete-only access is theoretically possible
-          Files.delete(file);
+          Files.deleteIfExists(file);
+          return FileVisitResult.CONTINUE;
         }
         catch (IOException e) {
-          SdkLog.debug("Unable to delete '{}' after failed visit.", file, e);
+          exc.addSuppressed(e);
+          throw exc;
         }
-        if (exc instanceof NoSuchFileException) {
-          return FileVisitResult.SKIP_SUBTREE;
-        }
-        throw exc;
       }
 
       @Override
@@ -284,7 +282,7 @@ public final class CoreUtils {
    * Invokes a default method of an interface.
    *
    * @param instance
-   *     The instance on which the default method should be called.
+   *     The {@link Proxy} instance on which the default method should be called.
    * @param method
    *     The method in the interface to call.
    * @param args
@@ -297,11 +295,7 @@ public final class CoreUtils {
    */
   public static Object invokeDefaultMethod(Object instance, Method method, Object[] args) {
     try {
-      var ifcClass = method.getDeclaringClass();
-      return MethodHandles.lookup()
-          .findSpecial(ifcClass, method.getName(), MethodType.methodType(method.getReturnType(), method.getParameterTypes()), ifcClass)
-          .bindTo(instance)
-          .invokeWithArguments(args);
+      return InvocationHandler.invokeDefault(instance, method, args);
     }
     catch (RuntimeException | Error e) {
       throw e;

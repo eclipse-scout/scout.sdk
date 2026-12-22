@@ -12,8 +12,8 @@ package org.eclipse.scout.sdk.core.util;
 import static java.util.Collections.emptyList;
 import static java.util.Collections.singletonList;
 import static java.util.Collections.singletonMap;
-import static java.util.stream.Collectors.toList;
 
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
@@ -59,6 +59,7 @@ import org.w3c.dom.Node;
 import org.w3c.dom.NodeList;
 import org.xml.sax.InputSource;
 import org.xml.sax.SAXException;
+import org.xml.sax.helpers.DefaultHandler;
 
 /**
  * <h3>{@link Xml}</h3><br>
@@ -67,6 +68,11 @@ import org.xml.sax.SAXException;
  * @since 6.1.0
  */
 public final class Xml {
+
+  /**
+   * All blank text nodes for which the nearest {@code xml:space} attribute does not require to preserve them.
+   */
+  private static final String XPATH_REMOVABLE_BLANK_TEXTS = "//text()[normalize-space()='' and not(ancestor::*[@xml:space][1]/@xml:space='preserve')]";
 
   private Xml() {
   }
@@ -252,7 +258,7 @@ public final class Xml {
         .mapToObj(result::item)
         .filter(n -> n.getNodeType() == Node.ELEMENT_NODE)
         .map(n -> (Element) n)
-        .collect(toList());
+        .toList();
   }
 
   static NodeList doEvaluateXPath(String xPath, Node applyToDocument, Map<String, String> usedPrefixToNamespaceMap) throws XPathExpressionException {
@@ -318,7 +324,7 @@ public final class Xml {
       SdkLog.debug("Attribute '{}' is not supported in the current DocumentBuilderFactory: {}", XMLConstants.ACCESS_EXTERNAL_SCHEMA, dbf.getClass().getName(), e);
     }
 
-    Map<String, Boolean> features = new HashMap<>(5);
+    Map<String, Boolean> features = HashMap.newHashMap(5);
     features.put("http://apache.org/xml/features/disallow-doctype-decl", Boolean.TRUE);
     features.put("http://xml.org/sax/features/external-general-entities", Boolean.FALSE);
     features.put("http://xml.org/sax/features/external-parameter-entities", Boolean.FALSE);
@@ -346,7 +352,9 @@ public final class Xml {
    *     if a {@link DocumentBuilder} cannot be created which satisfies the configuration requested.
    */
   public static DocumentBuilder createDocumentBuilder() throws ParserConfigurationException {
-    return createDocumentBuilderFactory().newDocumentBuilder();
+    var builder = createDocumentBuilderFactory().newDocumentBuilder();
+    builder.setErrorHandler(new DefaultHandler()); // throws fatal errors, but does not print them to System.err like the default
+    return builder;
   }
 
   /**
@@ -355,7 +363,8 @@ public final class Xml {
    * @param document
    *     The document to transform. Must not be {@code null}.
    * @param format
-   *     If the document should be formatted ({@code true}) or not ({@code false}).
+   *     If the document should be formatted ({@code true}) or not ({@code false}). Please note: formatting also removes
+   *     empty lines except in elements having {@code xml:space="preserve"}. The document passed is not modified.
    * @return The specified {@link Document} as {@link StringBuffer} optionally formatted.
    * @throws TransformerException
    *     if there is an error writing or transforming the document
@@ -376,15 +385,18 @@ public final class Xml {
    * @param document
    *     The {@link Document} to transform. Must not be {@code null}.
    * @param format
-   *     Specifies if the document should be formatted when writing. Please note: this also removes empty lines.
+   *     Specifies if the document should be formatted when writing. Please note: this also removes empty lines except
+   *     in elements having {@code xml:space="preserve"}. The document passed is not modified.
    * @param targetFile
    *     The file in which the {@link Document} should be written. Must not be {@code null}.
    * @throws TransformerException
    *     if there is an error writing or transforming the document
    */
   public static void writeDocument(Document document, boolean format, Path targetFile) throws TransformerException {
-    try (var out = Files.newOutputStream(targetFile, StandardOpenOption.WRITE, StandardOpenOption.TRUNCATE_EXISTING, StandardOpenOption.CREATE)) {
-      writeDocument(document, format, out);
+    var out = new ByteArrayOutputStream();
+    writeDocument(document, format, out); // transform first so that an existing file is not touched if the transformation fails
+    try {
+      Files.write(targetFile, out.toByteArray());
     }
     catch (IOException e) {
       throw new TransformerException(e);
@@ -397,7 +409,8 @@ public final class Xml {
    * @param document
    *     The {@link Document} to transform. Must not be {@code null}.
    * @param format
-   *     Specifies if the document should be formatted when writing. Please note: this also removes empty lines.
+   *     Specifies if the document should be formatted when writing. Please note: this also removes empty lines except
+   *     in elements having {@code xml:space="preserve"}. The document passed is not modified.
    * @param out
    *     The {@link Writer} in which the {@link Document} should be written. Must not be {@code null}.
    * @throws TransformerException
@@ -413,7 +426,8 @@ public final class Xml {
    * @param document
    *     The {@link Document} to transform. Must not be {@code null}.
    * @param format
-   *     Specifies if the document should be formatted when writing. Please note: this also removes empty lines.
+   *     Specifies if the document should be formatted when writing. Please note: this also removes empty lines except
+   *     in elements having {@code xml:space="preserve"}. The document passed is not modified.
    * @param out
    *     The {@link OutputStream} in which the {@link Document} should be written. Must not be {@code null}.
    * @throws TransformerException
@@ -424,10 +438,14 @@ public final class Xml {
   }
 
   static void doWriteDocument(Document document, boolean format, Result out) throws TransformerException {
+    var toWrite = document;
     if (format) {
-      document.normalize();
+      toWrite = (Document) document.cloneNode(true);
+      toWrite.setXmlVersion(document.getXmlVersion()); // not part of the clone
+      toWrite.setXmlStandalone(document.getXmlStandalone());
+      toWrite.normalize();
       try {
-        var nodeList = doEvaluateXPath("//text()[normalize-space()='']", document, null);
+        var nodeList = doEvaluateXPath(XPATH_REMOVABLE_BLANK_TEXTS, toWrite, singletonMap(XMLConstants.XML_NS_PREFIX, XMLConstants.XML_NS_URI));
         if (nodeList != null) {
           for (var i = 0; i < nodeList.getLength(); ++i) {
             var node = nodeList.item(i);
@@ -439,7 +457,7 @@ public final class Xml {
         throw new TransformerException(e);
       }
     }
-    createTransformer(format).transform(new DOMSource(document), out);
+    createTransformer(format).transform(new DOMSource(toWrite), out);
   }
 
   /**
@@ -463,7 +481,7 @@ public final class Xml {
       SdkLog.debug("Feature '{}' is not supported in the current TransformerFactory: {}", XMLConstants.FEATURE_SECURE_PROCESSING, tf.getClass().getName(), e);
     }
 
-    Map<String, Object> attribs = new HashMap<>(2);
+    Map<String, Object> attribs = HashMap.newHashMap(2);
     attribs.put(XMLConstants.ACCESS_EXTERNAL_DTD, "");
     attribs.put(XMLConstants.ACCESS_EXTERNAL_STYLESHEET, "");
     for (var a : attribs.entrySet()) {
@@ -477,7 +495,7 @@ public final class Xml {
 
     var transformer = tf.newTransformer();
 
-    Map<String, String> outputProps = new HashMap<>(4);
+    Map<String, String> outputProps = HashMap.newHashMap(4);
     outputProps.put(OutputKeys.ENCODING, StandardCharsets.UTF_8.name());
     outputProps.put(OutputKeys.METHOD, "xml");
     if (format) {

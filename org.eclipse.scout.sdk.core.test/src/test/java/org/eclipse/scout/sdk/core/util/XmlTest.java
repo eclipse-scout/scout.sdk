@@ -13,12 +13,17 @@ import static org.eclipse.scout.sdk.core.testing.CoreTestingUtils.normalizeWhite
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.io.PrintStream;
 import java.io.Reader;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.List;
 
 import javax.xml.parsers.ParserConfigurationException;
 import javax.xml.transform.TransformerConfigurationException;
@@ -35,6 +40,7 @@ import org.xml.sax.SAXException;
  *
  * @since 6.1.0
  */
+@SuppressWarnings("UseOfSystemOutOrSystemErr")
 public class XmlTest {
 
   @Test
@@ -142,5 +148,50 @@ public class XmlTest {
 
     result = Xml.evaluateXPath(null, null, null, null);
     assertEquals(0, result.size());
+  }
+
+  @Test
+  public void testWriteDocumentKeepsFileOnFailure(@TempDir Path tempDir) throws IOException {
+    var file = Files.writeString(tempDir.resolve("XmlTest.xml"), "original");
+    var document = Xml.get("<root></root>");
+    document.getDocumentElement().setTextContent("\uD83Da"); // incomplete surrogate pair cannot be written
+    assertThrows(TransformerException.class, () -> Xml.writeDocument(document, false, file));
+    assertEquals("original", Files.readString(file));
+  }
+
+  @Test
+  public void testWriteDocumentFormattedDoesNotModifyDocument() throws TransformerException, IOException {
+    for (var declaration : List.of("<?xml version=\"1.0\" encoding=\"UTF-8\"?>", "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"no\"?>", "<?xml version=\"1.1\" encoding=\"UTF-8\" standalone=\"no\"?>")) {
+      var document = Xml.get(declaration + "<root> <a/> </root>");
+      document.setXmlStandalone(!declaration.contains("standalone")); // the transformer omits the attribute if true
+      var before = Xml.writeDocument(document, false).toString();
+      var formatted = Xml.writeDocument(document, true).toString();
+      assertEquals(before, Xml.writeDocument(document, false).toString());
+      assertTrue(before.startsWith(declaration), before);
+      assertTrue(formatted.startsWith(declaration), formatted);
+    }
+  }
+
+  @Test
+  public void testWriteDocumentFormattedPreservesSpace() throws TransformerException, IOException {
+    var document = Xml.get("<root> <a xml:space=\"preserve\"> <b/> <c xml:space=\"default\"> <d/> </c></a> </root>");
+    var formatted = Xml.writeDocument(document, true).toString();
+    assertTrue(formatted.contains("<a xml:space=\"preserve\"> <b/> <c"), formatted);
+    assertFalse(formatted.contains("> <d/>"), formatted);
+    assertFalse(formatted.contains("<root> "), formatted);
+  }
+
+  @Test
+  public void testDoctypeIsRejectedWithoutPrintingToConsole() {
+    var backup = System.err;
+    var err = new ByteArrayOutputStream();
+    System.setErr(new PrintStream(err, true, StandardCharsets.UTF_8));
+    try {
+      assertThrows(IOException.class, () -> Xml.get("<!DOCTYPE a [<!ENTITY e SYSTEM \"file:///not-existing\">]><a>&e;</a>"));
+    }
+    finally {
+      System.setErr(backup);
+    }
+    assertEquals("", err.toString(StandardCharsets.UTF_8));
   }
 }
