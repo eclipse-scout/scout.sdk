@@ -13,12 +13,16 @@ package org.eclipse.scout.sdk.core.util;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.Charset;
 import java.nio.charset.StandardCharsets;
+import java.time.Duration;
+import java.util.Arrays;
+import java.util.List;
 import java.util.Random;
 import java.util.Set;
 import java.util.stream.Stream;
@@ -30,6 +34,7 @@ import org.junit.jupiter.api.Test;
  *
  * @since 7.0.0
  */
+@SuppressWarnings({"StringRepeatCanBeUsed", "UnnecessaryUnicodeEscape"})
 public class CharSequenceInputStreamTest {
   private static final String ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
   private static final String LARGE_TEST_STRING;
@@ -108,6 +113,7 @@ public class CharSequenceInputStreamTest {
     try (InputStream stream = new CharSequenceInputStream(new String(inputChars), charset, 512)) {
       //noinspection StatementWithEmptyBody
       while (stream.read() != -1) {
+        // nop
       }
     }
   }
@@ -391,5 +397,52 @@ public class CharSequenceInputStreamTest {
 
   private static boolean isOddBallLegacyCharsetThatDoesNotSupportFrenchCharacters(String csName) {
     return Stream.of("x-IBM1388", "ISO-2022-CN", "ISO-2022-JP", "Shift_JIS").anyMatch(s -> s.equalsIgnoreCase(csName));
+  }
+
+  @Test
+  public void testSmallBufferWithSurrogatePairs() throws IOException {
+    var text = "a\uD83D\uDE00b\uD83D\uDE00";
+    try (InputStream in = new CharSequenceInputStream(text, StandardCharsets.UTF_8, 3)) {
+      assertTimeoutPreemptively(Duration.ofSeconds(10), () -> assertArrayEquals(text.getBytes(StandardCharsets.UTF_8), in.readAllBytes()));
+    }
+  }
+
+  @Test
+  public void testEncoderIsFlushed() throws IOException {
+    var charset = Charset.forName("ISO-2022-JP"); // writes an escape sequence at the end
+    for (var text : List.of("\u3042", "a\u3042", "\u3042a", "\u3042".repeat(50))) {
+      var expected = text.getBytes(charset);
+      for (var bufferSize = 8; bufferSize < 24; bufferSize++) {
+        try (InputStream in = new CharSequenceInputStream(text, charset, bufferSize)) {
+          assertArrayEquals(expected, in.readAllBytes());
+          assertEquals(-1, in.read());
+        }
+        try (InputStream in = new CharSequenceInputStream(text, charset, bufferSize)) {
+          for (var b : expected) {
+            assertEquals(b & 0xFF, in.read());
+          }
+          assertEquals(-1, in.read());
+        }
+      }
+    }
+  }
+
+  @Test
+  public void testMarkAndResetSeveralTimes() throws IOException {
+    for (var charset : List.of(StandardCharsets.UTF_8, StandardCharsets.UTF_16, Charset.forName("ISO-2022-JP"))) {
+      var text = "ab\u3042cd\u3042".repeat(5);
+      var expected = text.getBytes(charset);
+      for (var markPos = 0; markPos <= expected.length; markPos++) {
+        try (InputStream in = new CharSequenceInputStream(text, charset, 8)) {
+          assertEquals(markPos, in.readNBytes(markPos).length);
+          in.mark(0);
+          var remaining = Arrays.copyOfRange(expected, markPos, expected.length);
+          for (var i = 0; i < 3; i++) {
+            assertArrayEquals(remaining, in.readAllBytes(), charset + " mark " + markPos);
+            in.reset();
+          }
+        }
+      }
+    }
   }
 }

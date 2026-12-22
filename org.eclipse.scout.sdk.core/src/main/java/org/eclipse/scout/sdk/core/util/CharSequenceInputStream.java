@@ -19,35 +19,39 @@ import java.nio.charset.CharsetEncoder;
 import java.nio.charset.CodingErrorAction;
 
 /**
- * {@link InputStream} implementation that can read from {@link String}, {@link StringBuffer}, {@link StringBuilder} or
- * {@link CharBuffer}.
+ * {@link InputStream} implementation that can read from {@link String}, {@link StringBuffer}, {@link StringBuilder} or {@link CharBuffer}.
  * <p>
- * <strong>Note:</strong> Supports {@link #mark(int)} and {@link #reset()}.
+ * <strong>Note:</strong> Supports {@link #mark(int)} and {@link #reset()}. This class is not thread-safe.
  */
 public class CharSequenceInputStream extends InputStream {
 
   private static final int BUFFER_SIZE = 2048;
   private static final int EOF = -1;
   private static final int NO_MARK = -1;
+  private static final int MAX_CHARS_PER_CODE_POINT = 2;
 
   private final CharsetEncoder m_encoder;
   private final CharBuffer m_cbuf;
   private final ByteBuffer m_bbuf;
 
-  private int m_markCbuf; // position in cbuf
+  private boolean m_encoded; // all characters have been passed to the encoder
+  private boolean m_flushed; // the encoder has written all its bytes to bbuf
+  private int m_fillCount; // number of times bbuf has been filled
+
+  private int m_markFillCount; // fill count when the mark was set
   private int m_markBbuf; // position in bbuf
 
   /**
    * Constructor.
    *
    * @param cs
-   *          the input character sequence
+   *     the input character sequence
    * @param charset
-   *          the character set name to use
+   *     the character set name to use
    * @param bufferSize
-   *          the buffer size to use.
+   *     the buffer size to use. It is increased if it cannot hold a complete code point (surrogate pair).
    * @throws IllegalArgumentException
-   *           if the buffer is not large enough to hold a complete character
+   *     if the buffer is not large enough to hold a complete character
    */
   public CharSequenceInputStream(CharSequence cs, Charset charset, int bufferSize) {
     m_encoder = charset.newEncoder()
@@ -56,13 +60,14 @@ public class CharSequenceInputStream extends InputStream {
     // Ensure that buffer is long enough to hold a complete character
     var maxBytesPerChar = m_encoder.maxBytesPerChar();
     if (bufferSize < maxBytesPerChar) {
-      throw new IllegalArgumentException("Buffer size " + bufferSize + " is less than maxBytesPerChar " +
-          maxBytesPerChar);
+      throw new IllegalArgumentException("Buffer size " + bufferSize + " is less than maxBytesPerChar " + maxBytesPerChar);
     }
-    m_bbuf = ByteBuffer.allocate(bufferSize);
+    //noinspection NumericCastThatLosesPrecision
+    var maxBytesPerCodePoint = (int) Math.ceil(maxBytesPerChar * MAX_CHARS_PER_CODE_POINT);
+    m_bbuf = ByteBuffer.allocate(Math.max(bufferSize, maxBytesPerCodePoint));
     m_bbuf.flip();
     m_cbuf = CharBuffer.wrap(cs);
-    m_markCbuf = NO_MARK;
+    m_markFillCount = NO_MARK;
     m_markBbuf = NO_MARK;
   }
 
@@ -70,13 +75,13 @@ public class CharSequenceInputStream extends InputStream {
    * Constructor, calls {@link #CharSequenceInputStream(CharSequence, Charset, int)}.
    *
    * @param cs
-   *          the input character sequence
+   *     the input character sequence
    * @param charset
-   *          the character set name to use
+   *     the character set name to use
    * @param bufferSize
-   *          the buffer size to use.
+   *     the buffer size to use.
    * @throws IllegalArgumentException
-   *           if the buffer is not large enough to hold a complete character
+   *     if the buffer is not large enough to hold a complete character
    */
   public CharSequenceInputStream(CharSequence cs, String charset, int bufferSize) {
     this(cs, Charset.forName(charset), bufferSize);
@@ -86,11 +91,11 @@ public class CharSequenceInputStream extends InputStream {
    * Constructor, calls {@link #CharSequenceInputStream(CharSequence, Charset, int)} with a buffer size of 2048.
    *
    * @param cs
-   *          the input character sequence
+   *     the input character sequence
    * @param charset
-   *          the character set name to use
+   *     the character set name to use
    * @throws IllegalArgumentException
-   *           if the buffer is not large enough to hold a complete character
+   *     if the buffer is not large enough to hold a complete character
    */
   public CharSequenceInputStream(CharSequence cs, Charset charset) {
     this(cs, charset, BUFFER_SIZE);
@@ -100,11 +105,11 @@ public class CharSequenceInputStream extends InputStream {
    * Constructor, calls {@link #CharSequenceInputStream(CharSequence, String, int)} with a buffer size of 2048.
    *
    * @param cs
-   *          the input character sequence
+   *     the input character sequence
    * @param charset
-   *          the character set name to use
+   *     the character set name to use
    * @throws IllegalArgumentException
-   *           if the buffer is not large enough to hold a complete character
+   *     if the buffer is not large enough to hold a complete character
    */
   public CharSequenceInputStream(CharSequence cs, String charset) {
     this(cs, charset, BUFFER_SIZE);
@@ -114,15 +119,22 @@ public class CharSequenceInputStream extends InputStream {
    * Fills the byte output buffer from the input char buffer.
    *
    * @throws CharacterCodingException
-   *           an error encoding data
+   *     an error encoding data
    */
   private void fillBuffer() throws CharacterCodingException {
     m_bbuf.compact();
-    var result = m_encoder.encode(m_cbuf, m_bbuf, true);
-    if (result.isError()) {
-      result.throwException();
+    if (!m_encoded) {
+      var result = m_encoder.encode(m_cbuf, m_bbuf, true);
+      if (result.isError()) {
+        result.throwException();
+      }
+      m_encoded = result.isUnderflow();
+    }
+    if (m_encoded && !m_flushed) {
+      m_flushed = m_encoder.flush(m_bbuf).isUnderflow();
     }
     m_bbuf.flip();
+    m_fillCount++;
   }
 
   @Override
@@ -134,9 +146,6 @@ public class CharSequenceInputStream extends InputStream {
     if (len == 0) {
       return 0; // must return 0 for zero length read
     }
-    if (!m_bbuf.hasRemaining() && !m_cbuf.hasRemaining()) {
-      return EOF;
-    }
     var bytesRead = 0;
     while (len > 0) {
       if (m_bbuf.hasRemaining()) {
@@ -147,25 +156,25 @@ public class CharSequenceInputStream extends InputStream {
         bytesRead += chunk;
       }
       else {
-        fillBuffer();
-        if (!m_bbuf.hasRemaining() && !m_cbuf.hasRemaining()) {
+        if (m_flushed) {
           break;
         }
+        fillBuffer();
       }
     }
-    return bytesRead == 0 && !m_cbuf.hasRemaining() ? EOF : bytesRead;
+    return bytesRead == 0 ? EOF : bytesRead;
   }
 
   @Override
   public int read() throws CharacterCodingException {
-    for (;;) {
+    for (; ; ) {
       if (m_bbuf.hasRemaining()) {
         return m_bbuf.get() & 0xFF;
       }
-      fillBuffer();
-      if (!m_bbuf.hasRemaining() && !m_cbuf.hasRemaining()) {
+      if (m_flushed) {
         return EOF;
       }
+      fillBuffer();
     }
   }
 
@@ -180,9 +189,7 @@ public class CharSequenceInputStream extends InputStream {
      * This could be made more efficient by using position to skip within the current buffer.
      */
     long skipped = 0;
-    while (n > 0 && available() > 0) {
-      //noinspection ResultOfMethodCallIgnored
-      read();
+    while (n > 0 && read() != EOF) {
       n--;
       skipped++;
     }
@@ -210,52 +217,35 @@ public class CharSequenceInputStream extends InputStream {
 
   /**
    * @param readlimit
-   *          max read limit (ignored)
+   *     max read limit (ignored)
    */
   @Override
-  public synchronized void mark(int readlimit) {
-    m_markCbuf = m_cbuf.position();
+  public void mark(int readlimit) {
+    m_markFillCount = m_fillCount;
     m_markBbuf = m_bbuf.position();
-    m_cbuf.mark();
-    m_bbuf.mark();
-    // It would be nice to be able to use mark & reset on the cbuf and bbuf
-    // however the bbuf is re-used so that won't work
   }
 
+  /**
+   * Resets the stream to the last {@link #mark(int)}. Has no effect if no mark has been set.
+   */
   @Override
-  public synchronized void reset() throws CharacterCodingException {
-    /*
-     * This is not the most efficient implementation, as it re-encodes from the beginning.
-     *
-     * Since the bbuf is re-used, in general it's necessary to re-encode the data.
-     *
-     * It should be possible to apply some optimizations however:
-     * + use mark/reset on the cbuf and bbuf. This would only work if the buffer had not been (re)filled since
-     * the mark. The code would have to catch InvalidMarkException - does not seem possible to check if mark is
-     * valid otherwise. + Try saving the state of the cbuf before each fillBuffer; it might be possible to
-     * restart from there.
-     */
-    if (m_markCbuf != NO_MARK) {
-      // if cbuf is at 0, we have not started reading anything, so skip re-encoding
-      if (m_cbuf.position() != 0) {
-        m_encoder.reset();
-        m_cbuf.rewind();
-        m_bbuf.rewind();
-        m_bbuf.limit(0); // rewind does not clear the buffer
-        while (m_cbuf.position() < m_markCbuf) {
-          m_bbuf.rewind(); // empty the buffer (we only refill when empty during normal processing)
-          m_bbuf.limit(0);
-          fillBuffer();
-        }
-      }
-      if (m_cbuf.position() != m_markCbuf) {
-        throw new IllegalStateException("Unexpected CharBuffer postion: actual=" + m_cbuf.position() + ' ' +
-            "expected=" + m_markCbuf);
-      }
-      m_bbuf.position(m_markBbuf);
-      m_markCbuf = NO_MARK;
-      m_markBbuf = NO_MARK;
+  public void reset() throws CharacterCodingException {
+    if (m_markFillCount == NO_MARK) {
+      return;
     }
+
+    // bbuf is re-used: encode again from the beginning until bbuf has the content it had when the mark was set
+    m_encoder.reset();
+    m_encoded = false;
+    m_flushed = false;
+    m_fillCount = 0;
+    m_cbuf.rewind();
+    m_bbuf.position(0).limit(0);
+    while (m_fillCount < m_markFillCount) {
+      m_bbuf.position(0).limit(0);
+      fillBuffer();
+    }
+    m_bbuf.position(m_markBbuf);
   }
 
   @Override
