@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2025 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -39,7 +39,7 @@ public class BreadthFirstTraversal<T> implements ITreeTraversal<T> {
   public TreeVisitResult traverse(T root) {
     Ensure.notNull(root);
     Deque<P_BreadthFirstNode<T>> dek = new ArrayDeque<>();
-    enqueue(dek, root, 0, 0);
+    enqueue(dek, root, null, 0, 0);
 
     while (!dek.isEmpty()) {
       var node = dek.poll();
@@ -48,12 +48,10 @@ public class BreadthFirstTraversal<T> implements ITreeTraversal<T> {
         return TreeVisitResult.TERMINATE;
       }
       if (nextAction == TreeVisitResult.SKIP_SIBLINGS) {
-        // remove all heads with same level until first next level
-        removeQueuedSiblings(dek);
+        removeQueuedSiblings(dek, node);
       }
 
       if (nextAction != TreeVisitResult.SKIP_SUBTREE) {
-        // nextAction can only be 'continue' here
         enqueueChildren(dek, node);
       }
     }
@@ -74,19 +72,20 @@ public class BreadthFirstTraversal<T> implements ITreeTraversal<T> {
     if (child == null) {
       return;
     }
-    enqueue(dek, child, node.m_level + 1, index);
+    enqueue(dek, child, node, node.m_level + 1, index);
   }
 
-  protected void enqueue(SequencedCollection<P_BreadthFirstNode<T>> dek, T element, int level, int index) {
-    var e = new P_BreadthFirstNode<>(element, level, index);
+  protected void enqueue(SequencedCollection<P_BreadthFirstNode<T>> dek, T element, P_BreadthFirstNode<T> parent, int level, int index) {
+    var e = new P_BreadthFirstNode<>(element, parent, level, index);
     dek.addLast(e);
   }
 
-  protected void removeQueuedSiblings(Iterable<P_BreadthFirstNode<T>> dek) {
+  protected void removeQueuedSiblings(Iterable<P_BreadthFirstNode<T>> dek, P_BreadthFirstNode<T> node) {
+    // the remaining siblings are always at the head of the queue
     var iterator = dek.iterator();
     while (iterator.hasNext()) {
       var siblingCandidate = iterator.next();
-      if (siblingCandidate.m_index > 0) {
+      if (siblingCandidate.m_parent == node.m_parent) {
         iterator.remove();
       }
       else {
@@ -98,10 +97,12 @@ public class BreadthFirstTraversal<T> implements ITreeTraversal<T> {
   protected static class P_BreadthFirstNode<T> {
     private final int m_level;
     private final T m_element;
+    private final P_BreadthFirstNode<T> m_parent; // null for the root
     private final int m_index;
 
-    protected P_BreadthFirstNode(T element, int level, int index) {
+    protected P_BreadthFirstNode(T element, P_BreadthFirstNode<T> parent, int level, int index) {
       m_element = element;
+      m_parent = parent;
       m_level = level;
       m_index = index;
     }

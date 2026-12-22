@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2023 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -30,7 +30,7 @@ public class SuperHierarchySpliterator<T extends ISuperHierarchyElement<T>> impl
   private final int m_characteristics;
 
   private final Deque<T> m_dek;
-  private final Set<T> m_visitedSuperInterfaces;
+  private final Set<T> m_enqueued; // each element is only returned once, even if the hierarchy is cyclic
   private final T m_startType;
 
   public interface ISuperHierarchyElement<T> {
@@ -56,12 +56,8 @@ public class SuperHierarchySpliterator<T extends ISuperHierarchyElement<T>> impl
     else {
       m_dek = new ArrayDeque<>();
     }
-    if (includeSuperInterfaces) {
-      m_visitedSuperInterfaces = new HashSet<>();
-    }
-    else {
-      m_visitedSuperInterfaces = null;
-    }
+    m_enqueued = new HashSet<>();
+    m_enqueued.add(startType);
 
     if (includeStartType) {
       m_dek.addLast(startType);
@@ -118,16 +114,22 @@ public class SuperHierarchySpliterator<T extends ISuperHierarchyElement<T>> impl
   }
 
   protected void enqueueSuperLevelsOf(T curLevel) {
+    if (!isIncludeSuperClasses() && !isIncludeSuperInterfaces()) {
+      return;
+    }
+
     // we must always add super-classes to find the super interfaces of them even if we are only interested in interfaces
     if (!curLevel.isInterface()) { // super-class of an interface is java.lang.Object -> ignore
-      curLevel.superClass().ifPresent(m_dek::addLast);
+      curLevel.superClass()
+          .filter(m_enqueued::add)
+          .ifPresent(m_dek::addLast);
     }
 
     if (!isIncludeSuperInterfaces()) {
       return;
     }
     curLevel.superInterfaces()
-        .filter(m_visitedSuperInterfaces::add)
+        .filter(m_enqueued::add)
         .forEach(m_dek::addLast);
   }
 
@@ -149,6 +151,7 @@ public class SuperHierarchySpliterator<T extends ISuperHierarchyElement<T>> impl
 
   @Override
   public int characteristics() {
+    //noinspection MagicConstant
     return m_characteristics;
   }
 

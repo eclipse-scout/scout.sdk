@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2023 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -9,13 +9,13 @@
  */
 package org.eclipse.scout.sdk.core.util;
 
+import static java.util.Collections.synchronizedSet;
 import static java.util.stream.StreamSupport.stream;
 
 import java.util.Enumeration;
-import java.util.Map;
+import java.util.HashSet;
 import java.util.Spliterator;
 import java.util.Spliterators.AbstractSpliterator;
-import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.Predicate;
@@ -40,8 +40,8 @@ public final class StreamUtils {
    */
   public static <T> Predicate<T> firstBy(Function<? super T, ?> selector) {
     Ensure.notNull(selector);
-    Map<Object, Boolean> seen = new ConcurrentHashMap<>();
-    return t -> seen.putIfAbsent(selector.apply(t), Boolean.TRUE) == null;
+    var seen = synchronizedSet(new HashSet<>()); // supports null elements
+    return t -> seen.add(selector.apply(t));
   }
 
   /**

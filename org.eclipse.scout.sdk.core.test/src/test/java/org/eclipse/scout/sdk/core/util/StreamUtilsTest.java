@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2023 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -18,8 +18,10 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.AbstractMap.SimpleImmutableEntry;
 import java.util.Arrays;
+import java.util.List;
 import java.util.Map.Entry;
 import java.util.StringTokenizer;
+import java.util.stream.Stream;
 
 import org.junit.jupiter.api.Test;
 
@@ -47,5 +49,10 @@ public class StreamUtilsTest {
     assertEquals(4, toStream(new StringTokenizer(elements, delim)).count());
     assertTrue(toStream(new StringTokenizer(elements, delim)).anyMatch(candidate -> candidate.toString().length() == 4));
     assertFalse(toStream(new StringTokenizer(elements, delim)).anyMatch(candidate -> candidate.toString().length() == 6));
+  }
+
+  @Test
+  public void testFirstByWithNullAttribute() {
+    assertEquals(List.of("a", "b"), Stream.of("a", "b", "c", "d").filter(firstBy(s -> "b".equals(s) ? 1 : null)).toList());
   }
 }
