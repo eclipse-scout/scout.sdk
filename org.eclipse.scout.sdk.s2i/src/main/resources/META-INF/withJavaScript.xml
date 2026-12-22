@@ -8,6 +8,7 @@
   ~ SPDX-License-Identifier: EPL-2.0
   -->
 <idea-plugin>
+  <depends optional="true" config-file="withJavaScriptDebugger.xml">JavaScriptDebugger</depends>
   <extensions defaultExtensionNs="com.intellij">
     <postStartupActivity implementation="org.eclipse.scout.sdk.s2i.model.js.JsModelCacheStartup"/>
     <lang.foldingBuilder language="JavaScript" implementationClass="org.eclipse.scout.sdk.s2i.nls.folding.NlsFoldingBuilderForJs"/>
@@ -20,6 +21,9 @@
     <lang.documentationProvider language="TypeScript" implementationClass="org.eclipse.scout.sdk.s2i.template.js.JsModelPropertyDocumentationProvider" id="scoutJsModelPropertyDocumentationTs" order="first"/>
     <completion.contributor language="JavaScript" implementationClass="org.eclipse.scout.sdk.s2i.template.js.JsModelNameCompletionContributor" id="scoutModelNameCompletionJs" order="first"/>
     <completion.contributor language="JavaScript" implementationClass="org.eclipse.scout.sdk.s2i.template.js.JsModelValueCompletionContributor" id="scoutModelValueCompletionJs" order="first"/>
+    <configurationType implementation="org.eclipse.scout.sdk.s2i.jasmine.ScoutJasmineConfigurationType"/>
+    <runConfigurationProducer implementation="org.eclipse.scout.sdk.s2i.jasmine.ScoutJasmineRunConfigurationProducer"/>
+    <runLineMarkerContributor language="JavaScript" implementationClass="org.eclipse.scout.sdk.s2i.jasmine.ScoutJasmineRunLineMarkerContributor"/>
   </extensions>
   <actions>
     <group id="org.eclipse.scout.sdk.s2i.ScoutJsMenu">

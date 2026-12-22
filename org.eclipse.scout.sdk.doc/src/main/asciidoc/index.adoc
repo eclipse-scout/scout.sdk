@@ -733,5 +733,12 @@ It is written in https://kotlinlang.org/[Kotlin] and uses https://gradle.org/[Gr
 
 The plugin is published on the https://plugins.jetbrains.com/plugin/13393-eclipse-scout[JetBrains Marketplace].
 
+==== Jasmine Support
+
+The plugin runs and debugs the Jasmine specs of Scout modules and shows the results in the test runner of the IDE.
+It uses the Scout CLI to build the specs and to execute them in Chrome.
+
+The features, the architecture and the implementation are described in xref:jasmine.adoc[Jasmine Support in IntelliJ IDEA].
+
 :_footer-link-path: src/main/adoc/{docname}.adoc
 

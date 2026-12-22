@@ -1,0 +1,60 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<!--
+  - Copyright (c) 2010, 2026 BSI Business Systems Integration AG
+  -
+  - This program and the accompanying materials are made
+  - available under the terms of the Eclipse Public License 2.0
+  - which is available at https://www.eclipse.org/legal/epl-2.0/
+  -
+  - SPDX-License-Identifier: EPL-2.0
+  -->
+<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="670" viewBox="0 0 1120 670" font-family="Calibri, Carlito, Arial, sans-serif">
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#595959"/>
+    </marker>
+  </defs>
+  <rect width="100%" height="100%" fill="#ffffff"/>
+  <path d="M170,76 L170,655" stroke="#a6a6a6" stroke-dasharray="4,4"/>
+  <rect x="40" y="20" width="260" height="56" rx="4" fill="#7a5195"/>
+  <text x="170.0" y="44" font-size="14" fill="#ffffff" text-anchor="middle" font-weight="bold">IntelliJ IDEA</text>
+  <text x="170.0" y="63" font-size="12" fill="#ffffff" text-anchor="middle">…DebugRunner</text>
+  <path d="M560,76 L560,655" stroke="#a6a6a6" stroke-dasharray="4,4"/>
+  <rect x="430" y="20" width="260" height="56" rx="4" fill="#c55a11"/>
+  <text x="560.0" y="44" font-size="14" fill="#ffffff" text-anchor="middle" font-weight="bold">Node.js</text>
+  <text x="560.0" y="63" font-size="12" fill="#ffffff" text-anchor="middle">Scout CLI and intellijReporter.js</text>
+  <path d="M950,76 L950,655" stroke="#a6a6a6" stroke-dasharray="4,4"/>
+  <rect x="820" y="20" width="260" height="56" rx="4" fill="#595959"/>
+  <text x="950.0" y="44" font-size="14" fill="#ffffff" text-anchor="middle" font-weight="bold">Chrome</text>
+  <text x="950.0" y="63" font-size="12" fill="#ffffff" text-anchor="middle">specs of the module</text>
+  <text x="365.0" y="106" font-size="13" fill="#333333" text-anchor="middle">1. starts the process</text>
+  <path d="M170,112 L560,112" fill="none" stroke="#595959" stroke-width="1.5" marker-end="url(#arrow)"/>
+  <text x="365.0" y="127" font-size="12" fill="#595959" text-anchor="middle">SCOUT_JASMINE_DEBUG_PORT</text>
+  <rect x="410" y="144" width="300" height="28" rx="4" fill="#ffffff" stroke="#a6a6a6"/>
+  <text x="560" y="163" font-size="13" fill="#333333" text-anchor="middle">2. builds the spec bundle, starts the server</text>
+  <text x="755.0" y="206" font-size="13" fill="#333333" text-anchor="middle">3. starts Chrome</text>
+  <path d="M560,212 L950,212" fill="none" stroke="#595959" stroke-width="1.5" marker-end="url(#arrow)"/>
+  <text x="755.0" y="227" font-size="12" fill="#595959" text-anchor="middle">--remote-debugging-port, empty page</text>
+  <text x="365.0" y="260" font-size="13" fill="#333333" text-anchor="middle">4. “Chrome waits for the IDE debugger” (stdout)</text>
+  <path d="M560,266 L170,266" fill="none" stroke="#595959" stroke-width="1.5" marker-end="url(#arrow)"/>
+  <rect x="370" y="292" width="380" height="17" fill="#ffffff"/>
+  <text x="560.0" y="306" font-size="13" fill="#333333" text-anchor="middle">5. connects and sets the breakpoints</text>
+  <path d="M170,312 L950,312" fill="none" stroke="#595959" stroke-width="1.5" marker-end="url(#arrow)"/>
+  <rect x="370" y="338" width="380" height="17" fill="#ffffff"/>
+  <text x="560.0" y="352" font-size="13" fill="#333333" text-anchor="middle">6. sends getIsolateId</text>
+  <path d="M170,358 L950,358" fill="none" stroke="#595959" stroke-width="1.5" marker-end="url(#arrow)"/>
+  <rect x="370" y="384" width="380" height="17" fill="#ffffff"/>
+  <text x="560.0" y="398" font-size="13" fill="#333333" text-anchor="middle">7. answers: all previous commands are processed</text>
+  <path d="M950,404 L170,404" fill="none" stroke="#595959" stroke-width="1.5" marker-end="url(#arrow)"/>
+  <text x="365.0" y="444" font-size="13" fill="#333333" text-anchor="middle">8. writes a line break to stdin</text>
+  <path d="M170,450 L560,450" fill="none" stroke="#595959" stroke-width="1.5" marker-end="url(#arrow)"/>
+  <text x="755.0" y="490" font-size="13" fill="#333333" text-anchor="middle">9. opens the page: the specs run</text>
+  <path d="M560,496 L950,496" fill="none" stroke="#595959" stroke-width="1.5" marker-end="url(#arrow)"/>
+  <rect x="370" y="522" width="380" height="17" fill="#ffffff"/>
+  <text x="560.0" y="536" font-size="13" fill="#333333" text-anchor="middle">10. pauses at breakpoints</text>
+  <path d="M950,542 L170,542" fill="none" stroke="#595959" stroke-width="1.5" marker-end="url(#arrow)"/>
+  <text x="755.0" y="582" font-size="13" fill="#333333" text-anchor="middle">11. results of the specs</text>
+  <path d="M950,588 L560,588" fill="none" stroke="#595959" stroke-width="1.5" marker-end="url(#arrow)"/>
+  <text x="365.0" y="628" font-size="13" fill="#333333" text-anchor="middle">12. TeamCity service messages (stdout)</text>
+  <path d="M560,634 L170,634" fill="none" stroke="#595959" stroke-width="1.5" marker-end="url(#arrow)"/>
+</svg>

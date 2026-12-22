@@ -1,0 +1,385 @@
+:doctype: article
+:author: Scout Team
+:email: scout-dev@eclipse.org
+:revnumber: {project-version}
+ifndef::finaldoc[]
+include::_initDoc.adoc[]
+endif::finaldoc[]
+
+= Eclipse Scout: Jasmine Support in IntelliJ IDEA
+
+== Introduction
+
+The Scout plugin for IntelliJ IDEA runs and debugs the https://jasmine.github.io/[Jasmine] specs of Scout modules >= 27.1 and shows the results in the test runner of the IDE.
+
+This document explains the features, the architecture and the current implementation.
+The code is located in the module `org.eclipse.scout.sdk.s2i` (see xref:index.adoc#s2i[SDK Technical Documentation]).
+
+The specs of a Scout module run in a browser, not in Node.js.
+The Scout CLI (`@eclipse-scout/cli`) already does everything necessary with the command `scout-scripts test:ci`: it builds a bundle containing all specs of the module, starts a web server, opens the bundle in Chrome and collects the results.
+It uses https://github.com/jasmine/jasmine-browser-runner[jasmine-browser-runner] for this.
+
+The plugin therefore has no test runner of its own.
+It starts the same command as the Maven build and connects it to the IDE.
+This keeps the result in the IDE and in the build the same, as both use the `test.config.js` and `webpack.config.js` of the module.
+
+== Features
+
+Run specs::
+All specs of a module, the specs in a directory, the specs in a file, or a single suite or spec.
+They can be started using the gutter icons next to `describe()` and `it()`, the context menu of a file or directory, or a run configuration of type _Scout Jasmine_.
+Debug specs::
+Breakpoints work in the specs and in all sources that are part of the bundle.
+The specs do not start before the breakpoints are set.
+Navigate::
+From a test result to the suite or spec, and from a stack trace to the source file.
+This includes the sources of dependencies.
+Rerun failed tests::
+Runs only the failed specs of the last run again.
+Show the browser::
+The browser is hidden by default.
+The option _Show browser window_ of the run configuration shows it, both when running and debugging.
+
+The following requirements must be met:
+
+* The JavaScript plugin of IntelliJ IDEA is enabled.
+Debugging additionally requires the JavaScript Debugger plugin.
+* The module contains a `test.config.js`.
+* `@eclipse-scout/cli` is installed in the `node_modules` of the module or of one of its parent directories, in a version >= 27.1.
+* A Node.js interpreter is configured for the project.
+
+== Concepts
+
+Test module::
+The nearest directory with a `test.config.js`, starting at the spec file or directory.
+Files in `node_modules` never belong to a test module.
+A directory with its own `test.config.js` within another module is a separate module.
+Scope::
+Defines which specs a run configuration executes: `MODULE`, `DIRECTORY`, `FILE` or `TEST` (a suite or spec).
+Path::
+Identifies a suite or spec by the descriptions of its enclosing suites and its own description, e.g. `["Outer", "Inner", "does something"]`.
+Selection::
+The paths to run.
+A path selects the suite or spec itself and everything below it.
+An empty selection runs all specs.
+Run directory::
+A directory for the files of a single run.
+It is created in the system directory of the IDE below `scout-sdk/jasmine`.
+Location URL::
+Connects a test result to its source: `scoutjasmine://` followed by a JSON array with the URL of the module directory and the path.
+Source URL::
+Identifies a source file in the bundle, stack traces and debugger: `webpack://<package>/<path>`, e.g. `webpack://@eclipse-scout/core/src/widget/Widget.ts`.
+
+The bundle always contains all specs of the module.
+A selection does not make the build faster, it only limits the specs that are executed.
+
+== Architecture
+
+Three processes are involved as shown in <<img-jasmine-architecture>>: the IDE, the Node.js process of the Scout CLI and Chrome.
+
+[#img-jasmine-architecture]
+.Components of the Jasmine support. The class name prefix `ScoutJasmine` is abbreviated with `…`.
+image::jasmine-architecture.svg[Components of the Jasmine support]
+
+* Blue: creates the run configurations and determines the specs to run.
+* Orange: starts and controls the Scout CLI.
+* Green: shows the results and navigates to the sources.
+* Violet: connects the IDE debugger.
+* Grey: shared classes.
+* White: components that are not part of the plugin.
+
+The arrows between the classes point from a class to the one it creates or uses.
+The dashed arrow is an indirect connection: a click on a gutter icon makes IntelliJ call the `ScoutJasmineRunConfigurationProducer`.
+The arrows to `ScoutJasmine` are omitted, because almost all classes use it.
+
+The Scout CLI knows nothing about the IDE and is not modified.
+The connection between the two is the script `intellijReporter.js`, which is loaded into the Node.js process of the CLI (see <<Reporter Script>>).
+
+=== Components
+
+All Kotlin classes are in the package `org.eclipse.scout.sdk.s2i.jasmine`.
+
+[cols="2,5"]
+.Configuration and selection
+|===
+|Class |Responsibility
+
+|`ScoutJasmineConfigurationType`
+|Registers the run configuration type and its factory.
+
+|`ScoutJasmineRunConfiguration`
+|Stores the scope, the module directory, the directory, the file and the path.
+`resolveLocation()` validates them and is used for the check in the user interface and before each run.
+
+|`ScoutJasmineRunConfigurationEditor`
+|User interface of the configuration.
+Each description of the path is shown on its own line as JSON string, because it may contain line breaks, quotes or spaces at the start or end.
+
+|`ScoutJasmineRunConfigurationProducer`
+|Creates a configuration from the context (caret position, file or directory) and finds existing ones.
+Only the values used by the scope are compared.
+Directories in Java source roots of the module are ignored.
+
+|`ScoutJasmineRunLineMarkerContributor`
+|Shows the gutter icons and the state of the last run.
+
+|`ScoutJasmineSpecSelection`
+|Computes the selection of a configuration or of the failed tests and writes it as JSON.
+|===
+
+[cols="2,5"]
+.Execution and results
+|===
+|Class |Responsibility
+
+|`ScoutJasmineRunProfileState`
+|Creates the run directory, starts the Scout CLI and creates the console.
+
+|`ScoutJasmineConsoleProperties`
+|Configures the test runner console: test locator, stack trace filter and rerun action.
+
+|`ScoutJasmineTestLocator`
+|Resolves a location URL to the `describe()` or `it()` call.
+
+|`ScoutJasmineStackTraceFilter`
+|Creates links for the source URLs in stack traces.
+
+|`ScoutJasmineRerunFailedTestsAction`
+|Starts a new run with the paths of the failed tests.
+|===
+
+[cols="2,5"]
+.Debugging
+|===
+|Class |Responsibility
+
+|`ScoutJasmineDebugRunner`
+|Executes the configuration in debug mode and attaches the debugger to Chrome.
+Registered in `withJavaScriptDebugger.xml`, all other extensions in `withJavaScript.xml`.
+
+|`ScoutJasmineVmConnections`
+|Creates the connection to Chrome.
+Encapsulates an experimental API of IntelliJ, which is called by reflection.
+
+|`ScoutJasmineFileFinder`
+|Maps source URLs to files and vice versa for the debugger.
+|===
+
+[cols="2,5"]
+.Shared
+|===
+|File |Responsibility
+
+|`ScoutJasmine`
+|Functions and constants used by several classes: finds test modules, spec files, suites and the Scout CLI, and manages the run directories.
+
+|`ScoutJasmineSources`
+|Resolves the packages of source URLs (see <<Source Files>>).
+
+|`intellijReporter.js`
+|The script loaded into the Scout CLI (see <<Reporter Script>>).
+Located in the resources of the module.
+|===
+
+== Implementation
+
+=== Finding Specs
+
+Suites and specs are found with the Jasmine support of the JavaScript plugin (`JasmineFileStructureBuilder`), which builds a structure from the source code without executing it.
+Therefore, only literal descriptions are known: strings and template literals without substitutions.
+
+For a suite or spec, `findSpecTarget()` collects the descriptions up to the top-level suite.
+If one of them is not literal, no gutter icon is shown.
+
+For a file or directory, the top-level suites are selected.
+The candidates in a directory are found using the word index of the IDE: all JavaScript and TypeScript files containing the word `describe`.
+
+=== Starting a Run
+
+`ScoutJasmineRunProfileState` performs the following steps:
+
+. Compute the selection.
+. Create the run directory and write the selection to `run.json`.
+. Start Node.js with the Scout CLI.
+. Create the test runner console and attach it to the process.
+
+IntelliJ calls the run state on the event dispatch thread.
+The first three steps are therefore executed in the background with a cancelable progress dialog.
+
+The resulting command looks like this:
+
+[source,shell]
+.Command to run the specs, executed in the module directory.
+----
+node --require <systemDir>/scout-sdk/jasmine/intellijReporter.js \
+  node_modules/@eclipse-scout/cli/bin/scout-scripts.js test:ci \
+  --headless=true --parallel=1 --junitReportDir=<runDir>/junit
+----
+
+The CLI can distribute the specs to several browsers.
+`--parallel=1` prevents this, because the reporter script reports the results of a single browser.
+
+`--headless=false` is passed if the option _Show browser window_ is selected and Node.js runs locally.
+Other targets may have no display, so the browser is always hidden there.
+
+Node.js runs on the target of the configured interpreter: locally, or in WSL, Docker or on another machine using SSH.
+`NodeTargetRun` of IntelliJ converts the paths and uploads files if necessary.
+
+The run directory contains:
+
+* `run.json`: the selection and the URL of the module directory
+* `dist-test`: the bundle, deleted at the end of the run
+* `junit`: the JUnit report, whose path is written to the console by the CLI
+
+The run directory is not deleted at the end so that the report can be opened.
+Each run deletes the directories older than one day.
+
+=== Reporter Script
+
+`intellijReporter.js` is loaded with the option `--require` of Node.js.
+It is executed completely before the CLI starts, but in the same process.
+
+`require()` returns the same object for each module to all callers.
+The script uses this to replace functions and values of modules before the CLI uses them:
+
+[cols="2,2,4"]
+.Parts of the Scout CLI replaced by the script
+|===
+|Module |Part |Purpose
+
+|`constants.js`
+|`outDir.distTest`
+|Moves the output to the run directory.
+Several runs of a module, or a parallel Maven build, do not overwrite the files of each other.
+
+|`jasmine-browser-runner`
+|`Server`
+|Adds the setup script to the page.
+
+|`jasmine-browser-runner`
+|`Runner`
+|Adds the reporter that sends the results to the IDE.
+
+|`CdpDriver.js`
+|`launch()`
+|Starts Chrome with the debug port and waits for the debugger.
+Only replaced if the specs are debugged.
+
+|`CdpDriver.js`
+|`_waitForEvent()`
+|Disables the timeout for loading the page, which would elapse at a breakpoint in code executed while loading.
+Only replaced if the specs are debugged.
+|===
+
+This only works if the script gets the same module instances as the CLI.
+The modules are therefore resolved from the real directory of the CLI and not from the symbolic link which pnpm creates in `node_modules`.
+
+If one of these parts does not exist, the script writes a warning with the consequences and the specs run without the corresponding feature.
+
+IMPORTANT: The replaced parts are internals of the Scout CLI and `jasmine-browser-runner`.
+Check the script when one of them is updated.
+
+NOTE: Processes forked by the build and worker threads inherit `--require` and execute the script too.
+It only replaces the parts in the main thread of `scout-scripts.js`.
+
+The script receives its parameters as environment variables:
+
+[cols="2,4"]
+.Environment variables of the reporter script
+|===
+|Variable |Value
+
+|`SCOUT_JASMINE_CLI_DIR`
+|Directory of the `@eclipse-scout/cli` package.
+
+|`SCOUT_JASMINE_RUN`
+|Path of `run.json`.
+
+|`SCOUT_JASMINE_DEBUG_PORT`
+|Debug port of Chrome.
+Only set if the specs are debugged, like all following variables.
+
+|`SCOUT_JASMINE_DEBUG_WAITING_MESSAGE`
+|Text to write when Chrome waits for the debugger.
+
+|`SCOUT_JASMINE_DEBUG_REMOTE`
+|`true` if Node.js does not run locally.
+|===
+
+==== Setup Script
+
+The setup script is a small script which `intellijReporter.js` generates for the page in Chrome.
+It is loaded after Jasmine has been initialized and before the specs:
+
+* If there is a selection, it sets a `specFilter` that accepts the specs below the selected paths.
+The filter of Jasmine itself only supports a single path.
+* If the specs are debugged, it sets `jasmine.DEFAULT_TIMEOUT_INTERVAL` to the maximum.
+Otherwise, asynchronous specs would fail after a pause at a breakpoint.
+Timeouts passed explicitly, e.g. to `it()`, still apply.
+
+==== Reporting Results
+
+The reporter writes https://www.jetbrains.com/help/teamcity/service-messages.html[TeamCity service messages] to the standard output.
+The test runner of IntelliJ reads them and builds the test tree.
+
+* A suite is reported as soon as it contains a spec that was executed.
+Suites without selected specs do not appear in the tree.
+* Each suite and spec has a location URL as `locationHint`.
+It is used for the navigation, for the state of the gutter icons and to rerun failed tests.
+* Errors in `beforeAll()` or `afterAll()` are shown as a failed test _Suite errors_, errors outside of suites as _Global errors_.
+* If no spec was executed, the failed test _No specs found_ is reported.
+
+=== Source Files
+
+`ScoutJasmineSources` finds the source file for a source URL.
+It is used for stack traces as well as by the debugger.
+
+The package name of the URL is resolved in this order:
+
+. The module itself, if its `package.json` has this name.
+. The package in the `node_modules` of the module or of one of its parent directories.
+. A direct or transitive dependency, resolved the way Node.js does it: starting at the directory of the package that declares the dependency.
+
+The last step is necessary for pnpm, which does not link transitive dependencies in the `node_modules` of the module.
+Symbolic links are replaced by their target, so that the file in the workspace is opened and not a second one with a different path.
+
+=== Debugging
+
+Chrome opens an empty page first.
+The specs are loaded when the debugger is ready, so that breakpoints are hit in code that is executed while loading, too.
+<<img-jasmine-debug>> shows the sequence.
+
+[#img-jasmine-debug]
+.Sequence of a debug session.
+image::jasmine-debug.svg[Sequence of a debug session]
+
+Step 4:: The IDE recognizes the text in the output of the process.
+It is passed to the script by the IDE, so both always use the same one.
+Steps 6 and 7:: Chrome processes the commands of a connection in order.
+When it answers a command sent after the breakpoints, they are set.
+Step 8:: If this signal is not received within 60 seconds, the script writes a warning and the specs run without the debugger.
+Step 9:: Breakpoints in source files can only be set in the bundle when the IDE has loaded its source map.
+Chrome therefore pauses on the first line of the bundle, and the IDE resumes it after setting these breakpoints.
+`ScoutJasmineDebugRunner` identifies the bundle by its file name `spec-bundle.js`, which is defined by the Scout CLI (`testBundleName` in `constants.js`).
+`intellijReporter.js` writes a warning if the CLI uses another name.
+A name overridden in the `test.config.js` of a module is not detected.
+
+The IDE chooses the debug port, because it must be known when the port is forwarded from the target.
+The script checks that the port is available and stops the run with a message if it is not.
+
+In a container, Chrome only accepts connections from the container itself.
+The script therefore forwards the port from the network addresses of the container until the debugger is attached.
+
+`ScoutJasmineFileFinder` implements `DebuggableFileFinder` instead of using the `RemoteDebuggingFileFinder` of IntelliJ.
+With the latter, IntelliJ would parse the source maps of all packages before each debug session, which takes many seconds for large modules.
+
+== Known Limitations
+
+* Suites and specs with computed descriptions cannot be started individually.
+If a file or directory is run, its top-level suites with a computed description are skipped.
+* Suites are identified by their description.
+If several files of a module contain a top-level suite with the same description, running one of the files runs all of these suites.
+* If the process is killed, `dist-test` remains until the run directory is deleted by a later run.
+
+NOTE: `ScoutJasmineFileFinder` is annotated with `@JvmDefaultWithoutCompatibility`.
+Otherwise, the Kotlin compiler generates overrides for all default methods of `DebuggableFileFinder`, some of which are internal API.

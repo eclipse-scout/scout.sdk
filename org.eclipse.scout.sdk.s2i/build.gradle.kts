@@ -69,7 +69,7 @@ dependencies {
     intellijPlatform {
         intellijIdea("2026.3.2")
 //        intellijIdea("271-EAP-SNAPSHOT") { this.useInstaller = false } // EAP
-        bundledPlugins(listOf("com.intellij.java", "org.jetbrains.idea.maven", "com.intellij.copyright", "com.intellij.properties", "JavaScript", "com.intellij.structuralSearch"))
+        bundledPlugins(listOf("com.intellij.java", "org.jetbrains.idea.maven", "com.intellij.copyright", "com.intellij.properties", "JavaScript", "JavaScriptDebugger", "com.intellij.structuralSearch"))
         pluginVerifier()
         testFramework(TestFrameworkType.Platform)
         testFramework(TestFrameworkType.Plugin.Java)
