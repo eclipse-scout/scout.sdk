@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2023 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -29,6 +29,26 @@ import org.junit.jupiter.api.Test;
  */
 @ExtendWithJavaEnvironmentFactory(CoreJavaEnvironmentWithSourceFactory.class)
 public class ArrayTypeTest {
+  @Test
+  public void testIsAssignableFrom(IJavaEnvironment env) {
+    assertAssignable(env, true, "java.lang.Object", "java.lang.String[]");
+    assertAssignable(env, true, "java.lang.Cloneable", "int[]");
+    assertAssignable(env, true, "java.lang.Object[]", "java.lang.String[]");
+    assertAssignable(env, true, "java.lang.Object[]", "int[][]");
+    assertAssignable(env, true, "java.lang.CharSequence[][]", "java.lang.String[][]");
+    assertAssignable(env, true, "int[]", "int[]");
+    assertAssignable(env, false, "java.lang.Object[]", "int[]");
+    assertAssignable(env, false, "long[]", "int[]");
+    assertAssignable(env, false, "java.lang.String[]", "java.lang.Object[]");
+    assertAssignable(env, false, "java.lang.Object[][]", "java.lang.String[]");
+    assertAssignable(env, false, "java.lang.String[]", "java.lang.String");
+    assertAssignable(env, false, "java.lang.String", "java.lang.String[]");
+  }
+
+  private static void assertAssignable(IJavaEnvironment env, boolean expected, String base, String specific) {
+    assertEquals(expected, env.requireType(base).isAssignableFrom(env.requireType(specific)), base + " <- " + specific);
+  }
+
   @Test
   public void testArrayTypes(IJavaEnvironment env) {
     var intArr = env.requireType("int" + arrayMarker());

@@ -530,11 +530,11 @@ public class JavaEnvironmentWithEcj extends AbstractJavaEnvironment implements A
     }
   }
 
-  public BindingArrayTypeWithEcj createBindingArrayType(ArrayBinding binding, boolean isWildcard, Supplier<ArrayBinding> newElementLookupStrategy) {
+  public BindingArrayTypeWithEcj createBindingArrayType(ArrayBinding binding, WildcardKind wildcardKind, Supplier<? extends TypeBinding> newElementLookupStrategy) {
     assertInitialized();
     synchronized (lock()) {
-      var key = new SameCompositeObject(binding, isWildcard);
-      return (BindingArrayTypeWithEcj) m_elements.computeIfAbsent(key, k -> new BindingArrayTypeWithEcj(this, binding, isWildcard, newElementLookupStrategy));
+      var key = new SameCompositeObject(binding, wildcardKind);
+      return (BindingArrayTypeWithEcj) m_elements.computeIfAbsent(key, k -> new BindingArrayTypeWithEcj(this, binding, wildcardKind, newElementLookupStrategy));
     }
   }
 
@@ -570,11 +570,11 @@ public class JavaEnvironmentWithEcj extends AbstractJavaEnvironment implements A
     }
   }
 
-  public BindingTypeWithEcj createBindingType(ReferenceBinding binding, TypeSpi declaringType, boolean isWildcard, Supplier<? extends ReferenceBinding> newElementLookupStrategy) {
+  public BindingTypeWithEcj createBindingType(ReferenceBinding binding, TypeSpi declaringType, WildcardKind wildcardKind, Supplier<? extends ReferenceBinding> newElementLookupStrategy) {
     assertInitialized();
     synchronized (lock()) {
-      var key = new SameCompositeObject(binding, isWildcard);
-      return (BindingTypeWithEcj) m_elements.computeIfAbsent(key, k -> new BindingTypeWithEcj(this, binding, declaringType, isWildcard, newElementLookupStrategy));
+      var key = new SameCompositeObject(binding, wildcardKind);
+      return (BindingTypeWithEcj) m_elements.computeIfAbsent(key, k -> new BindingTypeWithEcj(this, binding, declaringType, wildcardKind, newElementLookupStrategy));
     }
   }
 

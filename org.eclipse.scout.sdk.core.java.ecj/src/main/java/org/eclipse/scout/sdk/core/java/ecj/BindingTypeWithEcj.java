@@ -56,7 +56,7 @@ import org.eclipse.scout.sdk.core.util.SourceRange;
 
 public class BindingTypeWithEcj extends AbstractTypeWithEcj {
   private final ReferenceBinding m_binding;
-  private final boolean m_isWildcard;
+  private final WildcardKind m_wildcardKind;
   private final FinalValue<PackageSpi> m_package;
   private final FinalValue<TypeSpi> m_declaringType;
   private final FinalValue<TypeSpi> m_superClass;
@@ -77,7 +77,7 @@ public class BindingTypeWithEcj extends AbstractTypeWithEcj {
   private final Supplier<? extends ReferenceBinding> m_newElementLookupStrategy;
   private int m_flags;
 
-  protected BindingTypeWithEcj(AbstractJavaEnvironment env, ReferenceBinding binding, TypeSpi declaringType, boolean isWildcard, Supplier<? extends ReferenceBinding> newElementLookupStrategy) {
+  protected BindingTypeWithEcj(AbstractJavaEnvironment env, ReferenceBinding binding, TypeSpi declaringType, WildcardKind wildcardKind, Supplier<? extends ReferenceBinding> newElementLookupStrategy) {
     super(env);
     if (binding == null || binding instanceof MissingTypeBinding || binding instanceof ProblemReferenceBinding) {
       // type not found -> parsing error. do not silently continue
@@ -85,7 +85,7 @@ public class BindingTypeWithEcj extends AbstractTypeWithEcj {
     }
     m_binding = Ensure.notNull(binding);
     m_newElementLookupStrategy = Ensure.notNull(newElementLookupStrategy);
-    m_isWildcard = isWildcard;
+    m_wildcardKind = Ensure.notNull(wildcardKind);
     m_declaringType = new FinalValue<>();
     if (declaringType != null) {
       m_declaringType.set(declaringType);
@@ -119,7 +119,7 @@ public class BindingTypeWithEcj extends AbstractTypeWithEcj {
 
   @Override
   public TypeSpi internalFindNewElement() {
-    var same = bindingToType(javaEnvWithEcj(), m_newElementLookupStrategy.get(), getDeclaringType(), m_isWildcard, m_newElementLookupStrategy);
+    var same = bindingToType(javaEnvWithEcj(), m_newElementLookupStrategy.get(), getDeclaringType(), m_wildcardKind, m_newElementLookupStrategy);
     if (same != null) {
       return same;
     }
@@ -290,7 +290,7 @@ public class BindingTypeWithEcj extends AbstractTypeWithEcj {
 
   @Override
   public TypeSpi getDeclaringType() {
-    return m_declaringType.computeIfAbsentAndGet(() -> bindingToType(javaEnvWithEcj(), getEnclosingTypeBinding(this), null, false, () -> withNewElement(BindingTypeWithEcj::getEnclosingTypeBinding)));
+    return m_declaringType.computeIfAbsentAndGet(() -> bindingToType(javaEnvWithEcj(), getEnclosingTypeBinding(this), null, () -> withNewElement(BindingTypeWithEcj::getEnclosingTypeBinding)));
   }
 
   protected static ReferenceBinding getSuperClassBinding(BindingTypeWithEcj ref) {
@@ -319,7 +319,12 @@ public class BindingTypeWithEcj extends AbstractTypeWithEcj {
 
   @Override
   public boolean isWildcardType() {
-    return m_isWildcard;
+    return m_wildcardKind != WildcardKind.NONE;
+  }
+
+  @Override
+  public boolean isSuperWildcardType() {
+    return m_wildcardKind == WildcardKind.SUPER;
   }
 
   @Override

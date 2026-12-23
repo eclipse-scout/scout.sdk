@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2023 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -24,7 +24,7 @@ import org.eclipse.scout.sdk.core.util.SuperHierarchySpliterator;
 public class WrappingSpliterator<T extends IJavaElement> implements Spliterator<T> {
 
   private final List<? extends JavaElementSpi> m_spiList;
-  private int m_end; // exclusive
+  private final int m_end; // exclusive
   private int m_pos;
 
   public WrappingSpliterator(List<? extends JavaElementSpi> spiList) {
@@ -72,8 +72,9 @@ public class WrappingSpliterator<T extends IJavaElement> implements Spliterator<
 
   @Override
   public void forEachRemaining(Consumer<? super T> action) {
-    for (var i = m_pos; i < m_end; i++) {
-      action.accept(element(i));
+    while (m_pos < m_end) {
+      action.accept(currentElement());
+      moveToNext();
     }
   }
 
@@ -83,10 +84,10 @@ public class WrappingSpliterator<T extends IJavaElement> implements Spliterator<
     if (split < 1) {
       return null;
     }
-    var firstForSplit = m_pos + split;
-    Spliterator<T> result = new WrappingSpliterator<>(m_spiList, firstForSplit, m_end);
-    m_end = firstForSplit;
-    return result;
+    var prefixEnd = m_pos + split;
+    Spliterator<T> prefix = new WrappingSpliterator<>(m_spiList, m_pos, prefixEnd);
+    m_pos = prefixEnd;
+    return prefix;
   }
 
   @Override
@@ -96,6 +97,7 @@ public class WrappingSpliterator<T extends IJavaElement> implements Spliterator<
 
   @Override
   public int characteristics() {
+    //noinspection MagicConstant
     return SuperHierarchySpliterator.DEFAULT_CHARACTERISTICS | SIZED | SUBSIZED;
   }
 }

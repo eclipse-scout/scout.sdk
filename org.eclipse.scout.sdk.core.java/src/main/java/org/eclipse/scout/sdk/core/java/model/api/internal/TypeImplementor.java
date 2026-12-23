@@ -12,10 +12,11 @@ package org.eclipse.scout.sdk.core.java.model.api.internal;
 import static org.eclipse.scout.sdk.core.java.JavaTypes.arrayMarker;
 import static org.eclipse.scout.sdk.core.util.Ensure.newFail;
 
+import java.io.Serializable;
 import java.util.Comparator;
 import java.util.Objects;
 import java.util.Optional;
-import java.util.regex.Pattern;
+import java.util.Set;
 import java.util.stream.Stream;
 
 import org.eclipse.scout.sdk.core.java.JavaTypes;
@@ -43,11 +44,9 @@ import org.eclipse.scout.sdk.core.util.Strings;
 
 @SuppressWarnings("squid:S2160")
 public class TypeImplementor extends AbstractMemberImplementor<TypeSpi> implements IType {
-  private static final Pattern PRIMITIVE_TYPE_ASSIGNABLE_PAT =
-      Pattern.compile(
-          "char=(?:char|Character)|byte=(?:byte|Byte)|short=(?:short|Short)|int=(?:int|Integer)|long=(?:long|Long)|" +
-              "float=(?:float|Float)|double=(?:double|Double)|Character=(?:char|Character)|Byte=(?:byte|Byte)|" +
-              "Short=(?:short|Short)|Integer=(?:int|Integer)|Long=(?:long|Long)|Float=(?:float|Float)|Double=(?:double|Double)");
+  @SuppressWarnings("UseOfClone")
+  private static final Set<String> ARRAY_SUPER_TYPES = Set.of(Object.class.getName(), Cloneable.class.getName(), Serializable.class.getName());
+
   private String m_reference;
   private String m_referenceErasureOnly;
 
@@ -144,6 +143,11 @@ public class TypeImplementor extends AbstractMemberImplementor<TypeSpi> implemen
   }
 
   @Override
+  public boolean isSuperWildcardType() {
+    return m_spi.isSuperWildcardType();
+  }
+
+  @Override
   public Optional<SourceRange> sourceOfStaticInitializer() {
     return Optional.ofNullable(m_spi.getSourceOfStaticInitializer());
   }
@@ -207,6 +211,9 @@ public class TypeImplementor extends AbstractMemberImplementor<TypeSpi> implemen
 
   protected static void buildReferenceRec(IType type, boolean erasureOnly, StringBuilder builder) {
     if (type.isArray()) {
+      if (type.isWildcardType()) {
+        appendBoundedWildcard(type, builder);
+      }
       buildReferenceRec(type.leafComponentType().orElseThrow(), erasureOnly, builder);
       builder.append(arrayMarker(type.arrayDimension()));
       return;
@@ -215,11 +222,11 @@ public class TypeImplementor extends AbstractMemberImplementor<TypeSpi> implemen
     var name = type.name();
     var isWildCardOnly = name == null; // name may be null for wildcard only types (<?>)
     if (type.isWildcardType()) {
-      builder.append(JavaTypes.C_QUESTION_MARK);
       if (isWildCardOnly) {
+        builder.append(JavaTypes.C_QUESTION_MARK);
         return; // no further processing needed.
       }
-      builder.append(" extends ");
+      appendBoundedWildcard(type, builder);
     }
     if (!isWildCardOnly) {
       builder.append(name);
@@ -240,6 +247,10 @@ public class TypeImplementor extends AbstractMemberImplementor<TypeSpi> implemen
       }
       builder.append(JavaTypes.C_GENERIC_END);
     }
+  }
+
+  private static void appendBoundedWildcard(IType type, StringBuilder builder) {
+    builder.append(JavaTypes.C_QUESTION_MARK).append(type.isSuperWildcardType() ? " super " : " extends ");
   }
 
   @Override
@@ -356,12 +367,34 @@ public class TypeImplementor extends AbstractMemberImplementor<TypeSpi> implemen
   @Override
   public boolean isAssignableFrom(IType specificClass) {
     if (isPrimitive() || specificClass.isPrimitive()) {
-      return PRIMITIVE_TYPE_ASSIGNABLE_PAT.matcher(elementName() + '=' + specificClass.elementName()).matches();
+      var boxedName = JavaTypes.boxPrimitive(name());
+      return !JavaTypes.Void.equals(boxedName) && Objects.equals(boxedName, JavaTypes.boxPrimitive(specificClass.name()));
     }
-    if (isArray() || specificClass.isArray()) {
-      return name().equals(specificClass.name());
+    if (specificClass.isArray()) {
+      return isAssignableFromArray(specificClass);
+    }
+    if (isArray()) {
+      return false;
     }
     return specificClass.superTypes().withName(name()).existsAny();
+  }
+
+  protected boolean isAssignableFromArray(IType specificArray) {
+    if (!isArray()) {
+      return ARRAY_SUPER_TYPES.contains(name());
+    }
+
+    var leafType = leafComponentType().orElseThrow();
+    var dimensionDifference = specificArray.arrayDimension() - arrayDimension();
+    if (dimensionDifference != 0) {
+      return dimensionDifference > 0 && ARRAY_SUPER_TYPES.contains(leafType.name());
+    }
+
+    var specificLeafType = specificArray.leafComponentType().orElseThrow();
+    if (leafType.isPrimitive() || specificLeafType.isPrimitive()) {
+      return leafType.name().equals(specificLeafType.name());
+    }
+    return leafType.isAssignableFrom(specificLeafType);
   }
 
   @Override

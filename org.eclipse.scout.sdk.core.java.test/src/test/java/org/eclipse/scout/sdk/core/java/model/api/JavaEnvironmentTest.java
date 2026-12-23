@@ -17,6 +17,7 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
@@ -77,6 +78,14 @@ public class JavaEnvironmentTest {
       var other = first.join();
       IntStream.range(0, second.size()).forEach(k -> assertSame(second.get(k), other.get(k)));
     }
+  }
+
+  @Test
+  public void testInnerTypeQueryReusable(IJavaEnvironment env) {
+    var query = env.requireType(Map.class.getName()).innerTypes();
+    assertEquals(1, query.stream().count());
+    assertEquals(1, query.stream().count());
+    assertTrue(query.existsAny());
   }
 
   @Test

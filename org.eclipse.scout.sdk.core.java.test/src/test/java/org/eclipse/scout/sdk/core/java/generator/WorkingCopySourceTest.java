@@ -56,6 +56,24 @@ public class WorkingCopySourceTest {
   }
 
   @Test
+  public void testLowerBoundWildcard(IJavaEnvironment env) {
+    var src = roundtrip(env, """
+        package p;
+        import java.util.Comparator;
+        public class T { void a(Comparator<? super String> a, Comparator<? extends String> b, Comparator<?> c, Comparator<? super int[]> d) { } }
+        """);
+    assertTrue(src.contains("Comparator<? super String> a, Comparator<? extends String> b, Comparator<?> c, Comparator<? super int[]> d"), src);
+
+    env.reload();
+    var parameterType = env.requireType("p.T").methods().first().orElseThrow().parameters().first().orElseThrow().dataType();
+    var argument = parameterType.typeArguments().findAny().orElseThrow();
+    assertTrue(argument.isWildcardType());
+    assertTrue(argument.isSuperWildcardType());
+    env.reload();
+    assertTrue(argument.isSuperWildcardType());
+  }
+
+  @Test
   public void testConstants(IJavaEnvironment env) {
     assertEquals("public static final float NaN = 0.0f / 0.0f;", fieldSource(env, Float.class, "NaN"));
     assertEquals("public static final double NEGATIVE_INFINITY = -1.0 / 0.0;", fieldSource(env, Double.class, "NEGATIVE_INFINITY"));

@@ -148,7 +148,7 @@ public final class SpiWithEcjUtils {
   }
 
   static TypeSpi bindingToType(JavaEnvironmentWithEcj env, TypeBinding b, TypeSpi declaringType, Supplier<? extends TypeBinding> newElementLookupStrategy) {
-    return bindingToType(env, b, declaringType, false, newElementLookupStrategy);
+    return bindingToType(env, b, declaringType, WildcardKind.NONE, newElementLookupStrategy);
   }
 
   static List<TypeParameterSpi> toTypeParameterSpi(TypeParameter[] typeParams, AbstractMemberWithEcj<?> method, JavaEnvironmentWithEcj env) {
@@ -244,7 +244,7 @@ public final class SpiWithEcjUtils {
     return type.resolvedType;
   }
 
-  static TypeSpi bindingToType(JavaEnvironmentWithEcj env, TypeBinding b, TypeSpi declaringType, boolean isWildCard, Supplier<? extends TypeBinding> newElementLookupStrategy) {
+  static TypeSpi bindingToType(JavaEnvironmentWithEcj env, TypeBinding b, TypeSpi declaringType, WildcardKind wildcardKind, Supplier<? extends TypeBinding> newElementLookupStrategy) {
     //noinspection IfCanBeSwitch
     if (b == null) {
       return null;
@@ -258,17 +258,17 @@ public final class SpiWithEcjUtils {
         // wildcard only binding: <?>
         return env.createWildcardOnlyType();
       }
-      return bindingToType(env, allBounds, declaringType, true, newElementLookupStrategy);
+      return bindingToType(env, allBounds, declaringType, WildcardKind.of(wb), newElementLookupStrategy);
     }
-    if (b instanceof ReferenceBinding) {
+    if (b instanceof ReferenceBinding rb) {
       // reference to complex type
-      return env.createBindingType((ReferenceBinding) b, declaringType, isWildCard, () -> (ReferenceBinding) newElementLookupStrategy.get());
+      return env.createBindingType(rb, declaringType, wildcardKind, () -> (ReferenceBinding) newElementLookupStrategy.get());
     }
     if (b instanceof BaseTypeBinding) {
       return env.createBindingBaseType((BaseTypeBinding) b);
     }
-    if (b instanceof ArrayBinding) {
-      return env.createBindingArrayType((ArrayBinding) b, isWildCard, () -> (ArrayBinding) newElementLookupStrategy.get());
+    if (b instanceof ArrayBinding ab) {
+      return env.createBindingArrayType(ab, wildcardKind, newElementLookupStrategy);
     }
     throw new IllegalStateException("Unsupported binding type: " + b.getClass().getName());
   }

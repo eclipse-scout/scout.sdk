@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2023 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -10,6 +10,7 @@
 package org.eclipse.scout.sdk.core.java.model.api.query;
 
 import java.util.Spliterator;
+import java.util.function.Supplier;
 
 import org.eclipse.scout.sdk.core.java.model.api.IType;
 
@@ -20,7 +21,7 @@ import org.eclipse.scout.sdk.core.java.model.api.IType;
  */
 public class InnerTypeQuery extends AbstractInnerTypeQuery<InnerTypeQuery> {
 
-  public InnerTypeQuery(Spliterator<IType> innerTypes) {
+  public InnerTypeQuery(Supplier<Spliterator<IType>> innerTypes) {
     super(innerTypes);
   }
 }

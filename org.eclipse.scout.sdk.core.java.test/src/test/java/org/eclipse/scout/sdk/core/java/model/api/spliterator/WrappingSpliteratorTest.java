@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2023 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -24,7 +24,9 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.Spliterator;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.stream.IntStream;
 import java.util.stream.StreamSupport;
 
 import org.eclipse.scout.sdk.core.java.model.api.IJavaElement;
@@ -32,6 +34,24 @@ import org.eclipse.scout.sdk.core.java.model.spi.JavaElementSpi;
 import org.junit.jupiter.api.Test;
 
 public class WrappingSpliteratorTest {
+
+  @Test
+  public void testParallelKeepsOrder() {
+    var names = StreamSupport.stream(new WrappingSpliterator<>(createList(50)), true)
+        .map(IJavaElement::elementName)
+        .toList();
+    assertEquals(IntStream.range(0, 50).mapToObj(Integer::toString).toList(), names);
+  }
+
+  @Test
+  public void testForEachRemainingConsumesElements() {
+    Spliterator<IJavaElement> spliterator = new WrappingSpliterator<>(createList(3));
+    var count = new AtomicInteger();
+    spliterator.forEachRemaining(e -> count.incrementAndGet());
+    spliterator.forEachRemaining(e -> count.incrementAndGet());
+    assertEquals(3, count.get());
+    assertEquals(0, spliterator.estimateSize());
+  }
 
   @Test
   public void testParallelWrapping() {
@@ -50,13 +70,13 @@ public class WrappingSpliteratorTest {
 
     var ref = new AtomicReference<String>();
     assertTrue(orig.tryAdvance(t -> ref.set(t.elementName())));
-    assertEquals("0", ref.get());
+    assertEquals("1", ref.get());
     assertFalse(orig.tryAdvance(t -> {
     }));
     assertNull(orig.trySplit());
 
     assertTrue(split.tryAdvance(t -> ref.set(t.elementName())));
-    assertEquals("1", ref.get());
+    assertEquals("0", ref.get());
     assertFalse(split.tryAdvance(t -> {
     }));
     assertNull(split.trySplit());

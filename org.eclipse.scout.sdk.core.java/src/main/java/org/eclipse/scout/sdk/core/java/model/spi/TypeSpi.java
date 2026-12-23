@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2023 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -134,6 +134,13 @@ public interface TypeSpi extends MemberSpi {
    * @return {@code true} if this {@link TypeSpi} represents a wildcard type, {@code false} otherwise.
    */
   boolean isWildcardType();
+
+  /**
+   * Gets if this {@link TypeSpi} represents a wildcard type with a lower bound ("? super Type").
+   *
+   * @return {@code true} if this {@link TypeSpi} is a wildcard type with a lower bound, {@code false} otherwise.
+   */
+  boolean isSuperWildcardType();
 
   /**
    * Gets the {@link CompilationUnitSpi} of this {@link TypeSpi}.

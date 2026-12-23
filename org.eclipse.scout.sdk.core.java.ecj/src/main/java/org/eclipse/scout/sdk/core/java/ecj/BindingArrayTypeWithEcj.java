@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2023 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -44,7 +44,7 @@ public class BindingArrayTypeWithEcj extends AbstractTypeWithEcj {
   private static final FieldBinding LENGTH_FIELD = new FieldBinding("length".toCharArray(), TypeBinding.INT, Flags.AccPublic | Flags.AccFinal, null, null);
 
   private final ArrayBinding m_binding;
-  private final boolean m_isWildcard;
+  private final WildcardKind m_wildcardKind;
   private final int m_arrayDimension;
   private final FinalValue<TypeSpi> m_leafComponentType;
   private final FinalValue<String> m_name;
@@ -52,13 +52,13 @@ public class BindingArrayTypeWithEcj extends AbstractTypeWithEcj {
   private final FinalValue<String> m_elementName;
   private final FinalValue<List<BindingAnnotationWithEcj>> m_annotations;
   private final FinalValue<List<FieldSpi>> m_fields;
-  private final Supplier<ArrayBinding> m_newElementLookupStrategy;
+  private final Supplier<? extends TypeBinding> m_newElementLookupStrategy;
 
-  protected BindingArrayTypeWithEcj(AbstractJavaEnvironment env, ArrayBinding binding, boolean isWildcard, Supplier<ArrayBinding> newElementLookupStrategy) {
+  protected BindingArrayTypeWithEcj(AbstractJavaEnvironment env, ArrayBinding binding, WildcardKind wildcardKind, Supplier<? extends TypeBinding> newElementLookupStrategy) {
     super(env);
     m_binding = Ensure.notNull(binding);
     m_newElementLookupStrategy = Ensure.notNull(newElementLookupStrategy);
-    m_isWildcard = isWildcard;
+    m_wildcardKind = Ensure.notNull(wildcardKind);
     m_arrayDimension = binding.dimensions;
     m_package = new FinalValue<>();
     m_elementName = new FinalValue<>();
@@ -70,7 +70,7 @@ public class BindingArrayTypeWithEcj extends AbstractTypeWithEcj {
 
   @Override
   public TypeSpi internalFindNewElement() {
-    var same = bindingToType(javaEnvWithEcj(), m_newElementLookupStrategy.get(), getDeclaringType(), m_isWildcard, m_newElementLookupStrategy);
+    var same = bindingToType(javaEnvWithEcj(), m_newElementLookupStrategy.get(), getDeclaringType(), m_wildcardKind, m_newElementLookupStrategy);
     if (same != null) {
       return same;
     }
@@ -164,7 +164,12 @@ public class BindingArrayTypeWithEcj extends AbstractTypeWithEcj {
 
   @Override
   public boolean isWildcardType() {
-    return m_isWildcard;
+    return m_wildcardKind != WildcardKind.NONE;
+  }
+
+  @Override
+  public boolean isSuperWildcardType() {
+    return m_wildcardKind == WildcardKind.SUPER;
   }
 
   @Override

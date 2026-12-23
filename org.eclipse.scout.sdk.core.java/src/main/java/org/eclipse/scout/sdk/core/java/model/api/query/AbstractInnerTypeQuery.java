@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2023 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -13,6 +13,7 @@ import java.util.Optional;
 import java.util.Spliterator;
 import java.util.function.Function;
 import java.util.function.Predicate;
+import java.util.function.Supplier;
 import java.util.stream.Stream;
 import java.util.stream.StreamSupport;
 
@@ -31,7 +32,7 @@ import org.eclipse.scout.sdk.core.model.query.AbstractQuery;
  */
 public abstract class AbstractInnerTypeQuery<T extends AbstractInnerTypeQuery<T>> extends AbstractQuery<IType> implements Predicate<IType> {
 
-  private final Spliterator<IType> m_innerTypes;
+  private final Supplier<Spliterator<IType>> m_innerTypes;
   private final T m_thisInstance;
 
   private boolean m_includeRecursiveInnerTypes;
@@ -41,13 +42,13 @@ public abstract class AbstractInnerTypeQuery<T extends AbstractInnerTypeQuery<T>
   private int m_flags = -1;
 
   @SuppressWarnings("unchecked")
-  protected AbstractInnerTypeQuery(Spliterator<IType> innerTypes) {
+  protected AbstractInnerTypeQuery(Supplier<Spliterator<IType>> innerTypes) {
     m_innerTypes = innerTypes;
     m_thisInstance = (T) this;
   }
 
   protected Spliterator<IType> getInnerTypeSpliterator() {
-    return m_innerTypes;
+    return m_innerTypes.get();
   }
 
   /**
