@@ -106,6 +106,43 @@ public class AnnotationDefaultValueTest {
   }
 
   @Test
+  public void testReloadWithChangedArrayValues(IJavaEnvironment env) {
+    var template = """
+        package p;
+        public class T {
+          @interface Inner { int value(); }
+          @interface Outer { Inner[] value(); }
+          @interface Types { Class<?>[] value(); }
+          @Outer(%s) int annotations;
+          @Types(%s) int types;
+        }
+        """;
+    register(env, template.formatted("{@Inner(1), @Inner(2)}", "{String.class, Long.class}"));
+    var type = env.requireType("p.T");
+    var annotations = fieldValue(type, "annotations").as(IAnnotation[].class);
+    var types = fieldValue(type, "types").as(IType[].class);
+
+    register(env, template.formatted("@Inner(1)", "String.class"));
+    assertEquals(1, intValue(annotations[0]));
+    assertNull(annotations[1].unwrap());
+    assertEquals(String.class.getName(), types[0].name());
+    assertEquals(Long.class.getName(), types[1].name());
+    var single = fieldValue(type, "annotations").as(IAnnotation.class);
+    var singleType = fieldValue(type, "types").as(IType.class);
+
+    register(env, template.formatted("{@Inner(1), @Inner(2)}", "{String.class, Long.class}"));
+    assertEquals(1, intValue(annotations[0]));
+    assertEquals(1, intValue(single));
+    assertEquals(String.class.getName(), types[0].name());
+    assertEquals(String.class.getName(), singleType.name());
+
+    register(env, template.formatted("{}", "{}"));
+    assertNull(annotations[0].unwrap());
+    assertNull(single.unwrap());
+    assertEquals(String.class.getName(), types[0].name());
+  }
+
+  @Test
   public void testAnnotationAsDefaultValueOfBinaryTypeSurvivesReload(IJavaEnvironment env) {
     var type = env.requireType(BinaryFixture.class.getName());
     var sub = defaultValue(type, "sub").as(IAnnotation.class);
@@ -137,6 +174,10 @@ public class AnnotationDefaultValueTest {
 
   private static int intValue(IAnnotation annotation) {
     return annotation.element("value").orElseThrow().value().as(Integer.class);
+  }
+
+  private static IMetaValue fieldValue(IType type, String field) {
+    return type.fields().withName(field).first().orElseThrow().annotations().first().orElseThrow().element("value").orElseThrow().value();
   }
 
   private static IMetaValue defaultValue(IType annotation, String method) {

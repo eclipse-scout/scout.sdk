@@ -135,6 +135,19 @@ public final class SpiWithEcjUtils {
         .toList();
   }
 
+  /**
+   * Finds the binding for the same type in the current compiler. If it no longer exists, the binding returned by the
+   * lookup strategy is used, even if it is another type.
+   */
+  static TypeBinding findNewTypeBinding(JavaEnvironmentWithEcj env, TypeBinding old, Supplier<? extends TypeBinding> newElementLookupStrategy) {
+    var candidate = newElementLookupStrategy.get();
+    if (candidate != null && Strings.equals(candidate.signableName(), old.signableName())) {
+      return candidate;
+    }
+    var same = env.findNewBinding(old);
+    return same == null ? candidate : same;
+  }
+
   static TypeBinding findBindingWithKey(TypeBinding[] newBindings, char[] key) {
     if (newBindings == null) {
       return null;
@@ -265,7 +278,7 @@ public final class SpiWithEcjUtils {
     }
     if (b instanceof ReferenceBinding rb) {
       // reference to complex type
-      return env.createBindingType(rb, declaringType, wildcardKind, () -> (ReferenceBinding) newElementLookupStrategy.get());
+      return env.createBindingType(rb, declaringType, wildcardKind, newElementLookupStrategy);
     }
     if (b instanceof BaseTypeBinding btb) {
       return env.createBindingBaseType(btb);
@@ -605,6 +618,8 @@ public final class SpiWithEcjUtils {
     if (compiledValue == null || Constant.NotAConstant.equals(compiledValue)) {
       return null;
     }
+    // an array may be replaced by a single value and vice versa
+    Supplier<Object> singleValueSupplier = () -> withNewElement(Object.class, v -> getElementFromArray(v, 0), compiledValueSupplier);
     //noinspection IfCanBeSwitch
     if (compiledValue instanceof NullLiteral) {
       return MetaValueFactory.createNull();
@@ -615,11 +630,11 @@ public final class SpiWithEcjUtils {
     }
     if (compiledValue instanceof TypeBinding tb) {
       // type
-      return MetaValueFactory.createFromType(bindingToType(env, tb, () -> (TypeBinding) compiledValueSupplier.get()));
+      return MetaValueFactory.createFromType(bindingToType(env, tb, () -> withNewElement(TypeBinding.class, Function.identity(), singleValueSupplier)));
     }
     if (compiledValue instanceof FieldBinding fb) {
       // enum constants
-      var type = bindingToType(env, fb.declaringClass, () -> withNewElement(FieldBinding.class, f -> f.declaringClass, compiledValueSupplier));
+      var type = bindingToType(env, fb.declaringClass, () -> withNewElement(FieldBinding.class, f -> f.declaringClass, singleValueSupplier));
       var name = new String(fb.name);
       if (type != null) {
         for (var f : type.getFields()) {
@@ -632,7 +647,7 @@ public final class SpiWithEcjUtils {
     }
     if (compiledValue instanceof AnnotationBinding a) {
       // annotation binding
-      return MetaValueFactory.createFromAnnotation(env.createBindingAnnotation(owner, a, compiledValueSupplier));
+      return MetaValueFactory.createFromAnnotation(env.createBindingAnnotation(owner, a, singleValueSupplier));
     }
     if (compiledValue.getClass().isArray()) {
       // arrays
@@ -682,7 +697,14 @@ public final class SpiWithEcjUtils {
     return function.apply((T) val);
   }
 
+  /**
+   * @return The element at the given index or {@code null} if there is no such element. A value that is not an array is
+   *         handled like an array with one element.
+   */
   static Object getElementFromArray(Object arr, int i) {
+    if (!arr.getClass().isArray()) {
+      return i == 0 ? arr : null;
+    }
     if (i >= Array.getLength(arr)) {
       return null;
     }

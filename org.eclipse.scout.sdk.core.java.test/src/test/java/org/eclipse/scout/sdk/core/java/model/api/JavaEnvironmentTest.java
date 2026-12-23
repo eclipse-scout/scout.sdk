@@ -9,8 +9,10 @@
  */
 package org.eclipse.scout.sdk.core.java.model.api;
 
+import static java.util.stream.Collectors.joining;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
@@ -53,6 +55,90 @@ public class JavaEnvironmentTest {
     assertFalse(env.removeCompilationUnitOverride("p", "Tmp.java"));
     env.reload();
     assertFalse(env.exists("p.Tmp"));
+  }
+
+  @Test
+  public void testSharedTypeAfterFirstUserHasBeenRemoved(IJavaEnvironment env) {
+    env.registerCompilationUnitOverride("package p; public class Base<A, B> { public class Inner<C> { } }", "p", "Base.java");
+    var references = List.of("Base<String, Long[]>", "Base<? extends Number, Base<? super int[], ?>>", "Base<String, Long>.Inner<Integer>", "Base", "Base<String, Long>[][]",
+        "java.util.Map.Entry<String, Long>");
+    var fields = IntStream.range(0, references.size())
+        .mapToObj(i -> references.get(i) + " f" + i + ";")
+        .collect(joining(" "));
+    env.registerCompilationUnitOverride("package p; public class Tmp { " + fields + " }", "p", "Tmp.java");
+    env.registerCompilationUnitOverride("package p; public class Existing { " + fields + " }", "p", "Existing.java");
+    env.reload();
+
+    var first = fieldTypes(env, "p.Tmp");
+    var types = fieldTypes(env, "p.Existing");
+    var expected = types.stream().map(IType::reference).toList();
+    IntStream.range(0, types.size()).forEach(i -> assertSame(first.get(i), types.get(i), references.get(i)));
+
+    env.removeCompilationUnitOverride("p", "Tmp.java");
+    for (var i = 0; i < 2; i++) {
+      env.reload();
+      assertFalse(env.exists("p.Tmp"));
+      types.forEach(t -> assertNotNull(t.unwrap()));
+      assertEquals(expected, types.stream().map(IType::reference).toList());
+      var existing = fieldTypes(env, "p.Existing");
+      IntStream.range(0, types.size()).forEach(k -> assertSame(existing.get(k), types.get(k), references.get(k)));
+    }
+
+    env.removeCompilationUnitOverride("p", "Existing.java");
+    env.removeCompilationUnitOverride("p", "Base.java");
+    env.reload();
+    assertNull(types.getFirst().unwrap());
+  }
+
+  @Test
+  public void testSharedTypeAfterFirstUserHasChanged(IJavaEnvironment env) {
+    env.registerCompilationUnitOverride("package p; public class Base<A> { }", "p", "Base.java");
+    var fields = "Base<String> a; String b; Base<String>[] c; Base<? extends String> d; String e;";
+    env.registerCompilationUnitOverride("package p; public class First { " + fields + " }", "p", "First.java");
+    env.registerCompilationUnitOverride("package p; public class Second { " + fields + " }", "p", "Second.java");
+    env.reload();
+    var first = fieldTypes(env, "p.First");
+    var types = fieldTypes(env, "p.Second");
+    var expected = types.stream().map(IType::reference).toList();
+    IntStream.range(0, types.size()).forEach(i -> assertSame(first.get(i), types.get(i)));
+
+    env.registerCompilationUnitOverride("package p; public class First { Base<Long> a; Long b; Base<Long>[] c; Base<? super Long> d; int e; }", "p", "First.java");
+    for (var i = 0; i < 2; i++) {
+      env.reload();
+      assertEquals(expected, types.stream().map(IType::reference).toList());
+      assertEquals(types, fieldTypes(env, "p.Second"));
+      assertEquals("p.Base<java.lang.Long>", fieldTypes(env, "p.First").getFirst().reference());
+    }
+  }
+
+  @Test
+  public void testReloadWithTypeChangedToPrimitive(IJavaEnvironment env) {
+    env.registerCompilationUnitOverride("package p; public class T { String a; }", "p", "T.java");
+    env.reload();
+    var type = fieldTypes(env, "p.T").getFirst();
+    env.registerCompilationUnitOverride("package p; public class T { int a; }", "p", "T.java");
+    env.reload();
+    assertEquals(String.class.getName(), type.name());
+    assertEquals(JavaTypes._int, fieldTypes(env, "p.T").getFirst().name());
+  }
+
+  @Test
+  public void testDeclaringTypeAfterReload(IJavaEnvironment env) {
+    env.registerCompilationUnitOverride("package p; public class T { static class Inner { class Nested { } } }", "p", "T.java");
+    env.reload();
+    var inner = env.requireType("p.T").innerTypes().first().orElseThrow();
+    var nested = inner.innerTypes().first().orElseThrow();
+    var entry = env.requireType(Map.Entry.class.getName());
+    for (var i = 0; i < 3; i++) {
+      assertSame(env.requireType("p.T"), inner.declaringType().orElseThrow());
+      assertSame(inner, nested.declaringType().orElseThrow());
+      assertSame(env.requireType(Map.class.getName()), entry.declaringType().orElseThrow());
+      env.reload();
+    }
+  }
+
+  private static List<IType> fieldTypes(IJavaEnvironment env, String typeName) {
+    return env.requireType(typeName).fields().stream().map(IField::dataType).toList();
   }
 
   @Test

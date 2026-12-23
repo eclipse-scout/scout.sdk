@@ -15,6 +15,7 @@ import static org.eclipse.scout.sdk.core.java.ecj.SpiWithEcjUtils.bindingsToType
 import static org.eclipse.scout.sdk.core.java.ecj.SpiWithEcjUtils.createBindingAnnotations;
 import static org.eclipse.scout.sdk.core.java.ecj.SpiWithEcjUtils.createSourceRange;
 import static org.eclipse.scout.sdk.core.java.ecj.SpiWithEcjUtils.createTypeParameters;
+import static org.eclipse.scout.sdk.core.java.ecj.SpiWithEcjUtils.findNewTypeBinding;
 import static org.eclipse.scout.sdk.core.java.ecj.SpiWithEcjUtils.getTypeFlags;
 import static org.eclipse.scout.sdk.core.java.ecj.SpiWithEcjUtils.hasDeprecatedAnnotation;
 import static org.eclipse.scout.sdk.core.java.ecj.SpiWithEcjUtils.nvl;
@@ -76,10 +77,10 @@ public class BindingTypeWithEcj extends AbstractTypeWithEcj {
   private final FinalValue<SourceRange> m_source;
   private final FinalValue<SourceRange> m_javaDocSource;
   private final FinalValue<SourceRange> m_staticInitSource;
-  private final Supplier<? extends ReferenceBinding> m_newElementLookupStrategy;
+  private final Supplier<? extends TypeBinding> m_newElementLookupStrategy;
   private int m_flags;
 
-  protected BindingTypeWithEcj(AbstractJavaEnvironment env, ReferenceBinding binding, TypeSpi declaringType, WildcardKind wildcardKind, Supplier<? extends ReferenceBinding> newElementLookupStrategy) {
+  protected BindingTypeWithEcj(AbstractJavaEnvironment env, ReferenceBinding binding, TypeSpi declaringType, WildcardKind wildcardKind, Supplier<? extends TypeBinding> newElementLookupStrategy) {
     super(env);
     if (binding == null || binding instanceof MissingTypeBinding || binding instanceof ProblemReferenceBinding) {
       // type not found -> parsing error. do not silently continue
@@ -122,15 +123,7 @@ public class BindingTypeWithEcj extends AbstractTypeWithEcj {
 
   @Override
   public TypeSpi internalFindNewElement() {
-    var same = bindingToType(javaEnvWithEcj(), m_newElementLookupStrategy.get(), getDeclaringType(), m_wildcardKind, m_newElementLookupStrategy);
-    if (same != null) {
-      return same;
-    }
-    if (m_binding instanceof ParameterizedTypeBinding) {
-      // the original used arguments. but the same cannot be found anymore
-      return null;
-    }
-    return getJavaEnvironment().findType(getName());
+    return bindingToType(javaEnvWithEcj(), findNewTypeBinding(javaEnvWithEcj(), m_binding, m_newElementLookupStrategy), null, m_wildcardKind, m_newElementLookupStrategy);
   }
 
   @Override

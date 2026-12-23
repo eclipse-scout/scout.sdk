@@ -14,6 +14,7 @@ import static java.util.Collections.singletonList;
 import static org.eclipse.scout.sdk.core.java.JavaTypes.arrayMarker;
 import static org.eclipse.scout.sdk.core.java.ecj.SpiWithEcjUtils.bindingToType;
 import static org.eclipse.scout.sdk.core.java.ecj.SpiWithEcjUtils.createBindingAnnotations;
+import static org.eclipse.scout.sdk.core.java.ecj.SpiWithEcjUtils.findNewTypeBinding;
 
 import java.util.List;
 import java.util.function.Supplier;
@@ -70,11 +71,7 @@ public class BindingArrayTypeWithEcj extends AbstractTypeWithEcj {
 
   @Override
   public TypeSpi internalFindNewElement() {
-    var same = bindingToType(javaEnvWithEcj(), m_newElementLookupStrategy.get(), getDeclaringType(), m_wildcardKind, m_newElementLookupStrategy);
-    if (same != null) {
-      return same;
-    }
-    return getJavaEnvironment().findType(getName());
+    return bindingToType(javaEnvWithEcj(), findNewTypeBinding(javaEnvWithEcj(), m_binding, m_newElementLookupStrategy), null, m_wildcardKind, m_newElementLookupStrategy);
   }
 
   @Override

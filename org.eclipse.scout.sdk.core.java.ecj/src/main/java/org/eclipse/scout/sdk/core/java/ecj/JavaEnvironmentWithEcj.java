@@ -13,6 +13,7 @@ import static java.util.Collections.emptyList;
 import static java.util.Collections.emptyMap;
 import static java.util.Collections.unmodifiableMap;
 import static org.eclipse.scout.sdk.core.java.ecj.SpiWithEcjUtils.bindingToType;
+import static org.eclipse.scout.sdk.core.java.ecj.SpiWithEcjUtils.qualifiedNameOf;
 import static org.eclipse.scout.sdk.core.java.ecj.SpiWithEcjUtils.sourceMethodOf;
 import static org.eclipse.scout.sdk.core.log.SdkLog.onTrace;
 import static org.eclipse.scout.sdk.core.util.Ensure.fail;
@@ -44,6 +45,7 @@ import org.eclipse.jdt.internal.compiler.ast.ImportReference;
 import org.eclipse.jdt.internal.compiler.ast.MemberValuePair;
 import org.eclipse.jdt.internal.compiler.ast.TypeDeclaration;
 import org.eclipse.jdt.internal.compiler.ast.TypeParameter;
+import org.eclipse.jdt.internal.compiler.ast.Wildcard;
 import org.eclipse.jdt.internal.compiler.impl.CompilerOptions;
 import org.eclipse.jdt.internal.compiler.lookup.AnnotationBinding;
 import org.eclipse.jdt.internal.compiler.lookup.ArrayBinding;
@@ -52,10 +54,12 @@ import org.eclipse.jdt.internal.compiler.lookup.ElementValuePair;
 import org.eclipse.jdt.internal.compiler.lookup.FieldBinding;
 import org.eclipse.jdt.internal.compiler.lookup.MethodBinding;
 import org.eclipse.jdt.internal.compiler.lookup.MissingTypeBinding;
+import org.eclipse.jdt.internal.compiler.lookup.ParameterizedTypeBinding;
 import org.eclipse.jdt.internal.compiler.lookup.ReferenceBinding;
 import org.eclipse.jdt.internal.compiler.lookup.SourceTypeBinding;
 import org.eclipse.jdt.internal.compiler.lookup.TypeBinding;
 import org.eclipse.jdt.internal.compiler.lookup.TypeVariableBinding;
+import org.eclipse.jdt.internal.compiler.lookup.WildcardBinding;
 import org.eclipse.scout.sdk.core.java.JavaTypes;
 import org.eclipse.scout.sdk.core.java.ecj.SourcePositionComparators.MethodBindingComparator;
 import org.eclipse.scout.sdk.core.java.model.CompilationUnitInfo;
@@ -505,6 +509,62 @@ public class JavaEnvironmentWithEcj extends AbstractJavaEnvironment implements A
     }
   }
 
+  /**
+   * Finds the binding for the same type (including type arguments and array dimensions) in the current compiler.
+   *
+   * @param old
+   *     The binding of a previous compiler.
+   * @return The new binding or {@code null} if a part of the type no longer exists or cannot be found by name. The latter
+   *         is the case for type variables.
+   */
+  TypeBinding findNewBinding(TypeBinding old) {
+    synchronized (lock()) {
+      return switch (old) {
+        case null -> null;
+        case BaseTypeBinding base -> base;
+        case ArrayBinding array -> {
+          var leafComponentType = findNewBinding(array.leafComponentType());
+          yield leafComponentType == null ? null : getCompiler().lookupEnvironment.createArrayType(leafComponentType, array.dimensions());
+        }
+        case WildcardBinding wildcard -> findNewWildcard(wildcard);
+        case ParameterizedTypeBinding parameterized -> findNewParameterizedType(parameterized);
+        case TypeVariableBinding ignored -> null;
+        case ReferenceBinding reference -> findType(qualifiedNameOf(reference.qualifiedPackageName(), reference.qualifiedSourceName())) instanceof AbstractTypeWithEcj type ? type.getInternalBinding() : null;
+        default -> null;
+      };
+    }
+  }
+
+  private TypeBinding findNewWildcard(WildcardBinding old) {
+    var genericType = findNewBinding(old.genericType);
+    var bound = old.boundKind == Wildcard.UNBOUND ? null : findNewBinding(old.bound);
+    if (!(genericType instanceof ReferenceBinding generic) || (bound == null && old.boundKind != Wildcard.UNBOUND) || old.otherBounds != null) {
+      return null;
+    }
+    return getCompiler().lookupEnvironment.createWildcard(generic, old.rank, bound, null, old.boundKind);
+  }
+
+  private TypeBinding findNewParameterizedType(ParameterizedTypeBinding old) {
+    var enclosingType = findNewBinding(old.enclosingType());
+    if (!(findNewBinding(old.genericType()) instanceof ReferenceBinding generic) || (enclosingType == null && old.enclosingType() != null)) {
+      return null;
+    }
+    if (old.isRawType()) {
+      return getCompiler().lookupEnvironment.createRawType(generic, (ReferenceBinding) enclosingType);
+    }
+    if (old.arguments == null) {
+      return getCompiler().lookupEnvironment.createParameterizedType(generic, null, (ReferenceBinding) enclosingType);
+    }
+
+    var arguments = Arrays.stream(old.arguments)
+        .map(this::findNewBinding)
+        .toArray(TypeBinding[]::new);
+    if (arguments.length != generic.typeVariables().length || Arrays.asList(arguments).contains(null)) {
+      return null;
+    }
+    return getCompiler().lookupEnvironment.createParameterizedType(generic, arguments, (ReferenceBinding) enclosingType);
+  }
+
   public BindingAnnotationWithEcj createBindingAnnotation(AnnotatableSpi owner, AnnotationBinding binding) {
     return createBindingAnnotation(owner, binding, null);
   }
@@ -578,7 +638,7 @@ public class JavaEnvironmentWithEcj extends AbstractJavaEnvironment implements A
     }
   }
 
-  public BindingTypeWithEcj createBindingType(ReferenceBinding binding, TypeSpi declaringType, WildcardKind wildcardKind, Supplier<? extends ReferenceBinding> newElementLookupStrategy) {
+  public BindingTypeWithEcj createBindingType(ReferenceBinding binding, TypeSpi declaringType, WildcardKind wildcardKind, Supplier<? extends TypeBinding> newElementLookupStrategy) {
     assertInitialized();
     synchronized (lock()) {
       var key = new SameCompositeObject(binding, wildcardKind);
