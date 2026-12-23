@@ -14,7 +14,6 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import java.io.ByteArrayOutputStream;
 import java.nio.charset.StandardCharsets;
 
-import org.eclipse.scout.sdk.core.testing.CoreTestingUtils;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
@@ -37,7 +36,7 @@ public class StreamSourceBuilderTest {
     }
 
     var generated = out.toString(StandardCharsets.UTF_8); // here the output is flushed and available
-    Assertions.assertEquals("Myteststring//commenttest", CoreTestingUtils.removeWhitespace(generated));
+    assertEquals("My test string\n// comment test", generated);
   }
 
   @Test

@@ -10,6 +10,7 @@
 package org.eclipse.scout.sdk.core.util;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertSame;
 
 import org.junit.jupiter.api.Test;
 
@@ -22,40 +23,24 @@ public class SdkExceptionTest {
 
   @Test
   public void testMessageOnly() {
-    try {
-      throw new SdkException("msg");
-    }
-    catch (SdkException e) {
-      assertEquals("msg", e.getMessage());
-    }
+    assertEquals("msg", new SdkException("msg").getMessage());
   }
 
   @Test
   public void testMessageWithArgs() {
-    try {
-      throw new SdkException("msg{}{}", "1", 2);
-    }
-    catch (SdkException e) {
-      assertEquals("msg12", e.getMessage());
-    }
+    assertEquals("msg12", new SdkException("msg{}{}", "1", 2).getMessage());
 
-    try {
-      throw new SdkException("msg{}{}", null, 22, new Exception("inner"));
-    }
-    catch (SdkException e) {
-      assertEquals("msgnull22", e.getMessage());
-      assertEquals("inner", e.getCause().getMessage());
-    }
+    var inner = new Exception("inner");
+    var exception = new SdkException("msg{}{}", null, 22, inner);
+    assertEquals("msgnull22", exception.getMessage());
+    assertSame(inner, exception.getCause());
   }
 
   @Test
   public void testExceptionOnly() {
-    try {
-      throw new SdkException(new Exception("inner"));
-    }
-    catch (SdkException e) {
-      assertEquals("java.lang.Exception: inner", e.getMessage());
-      assertEquals("inner", e.getCause().getMessage());
-    }
+    var inner = new Exception("inner");
+    var exception = new SdkException(inner);
+    assertEquals("java.lang.Exception: inner", exception.getMessage());
+    assertSame(inner, exception.getCause());
   }
 }

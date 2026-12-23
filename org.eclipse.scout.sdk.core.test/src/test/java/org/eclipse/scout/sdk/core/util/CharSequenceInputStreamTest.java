@@ -25,15 +25,19 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Random;
 import java.util.Set;
+import java.util.concurrent.TimeUnit;
 import java.util.stream.Stream;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Timeout;
+import org.junit.jupiter.api.Timeout.ThreadMode;
 
 /**
  * <h3>{@link CharSequenceInputStreamTest}</h3>
  *
  * @since 7.0.0
  */
+@Timeout(value = 30, unit = TimeUnit.SECONDS, threadMode = ThreadMode.SEPARATE_THREAD) // also aborts endless loops
 @SuppressWarnings({"StringRepeatCanBeUsed", "UnnecessaryUnicodeEscape"})
 public class CharSequenceInputStreamTest {
   private static final String ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
@@ -48,7 +52,7 @@ public class CharSequenceInputStreamTest {
   }
 
   @SuppressWarnings("UnsecureRandomNumberGeneration")
-  private final Random m_random = new Random();
+  private final Random m_random = new Random(1);
 
   private static Iterable<String> getRequiredCharsetNames() {
     return Set.of(StandardCharsets.ISO_8859_1.name(),
@@ -99,11 +103,6 @@ public class CharSequenceInputStreamTest {
     for (var csName : getRequiredCharsetNames()) {
       testBufferedRead(TEST_STRING, csName);
     }
-  }
-
-  @Test
-  public void testBufferedReadUtf8() throws IOException {
-    testBufferedRead(TEST_STRING, "UTF-8");
   }
 
   private static void testCharsetMismatchInfiniteLoop(String csName) throws IOException {
@@ -214,20 +213,10 @@ public class CharSequenceInputStreamTest {
   }
 
   @Test
-  public void testLargeBufferedReadUtf8() throws IOException {
-    testBufferedRead(LARGE_TEST_STRING, "UTF-8");
-  }
-
-  @Test
   public void testLargeSingleByteReadRequiredCharsets() throws IOException {
     for (var csName : getRequiredCharsetNames()) {
       testSingleByteRead(LARGE_TEST_STRING, csName);
     }
-  }
-
-  @Test
-  public void testLargeSingleByteReadUtf8() throws IOException {
-    testSingleByteRead(LARGE_TEST_STRING, "UTF-8");
   }
 
   // This test is broken for charsets that don't create a single byte for each char
@@ -308,16 +297,6 @@ public class CharSequenceInputStreamTest {
     }
   }
 
-  @Test
-  public void testSingleByteReadUtf16() throws IOException {
-    testSingleByteRead(TEST_STRING, "UTF-16");
-  }
-
-  @Test
-  public void testSingleByteReadUtf8() throws IOException {
-    testSingleByteRead(TEST_STRING, "UTF-8");
-  }
-
   // This is broken for charsets that don't map each char to a byte
   private static void testSkip(String csName) throws IOException {
     try (InputStream r = new CharSequenceInputStream("test", csName)) {
@@ -361,10 +340,14 @@ public class CharSequenceInputStreamTest {
     var input = "test";
     try (InputStream r = new CharSequenceInputStream(input, csName)) {
       var available = checkAvail(r, input.length());
-      assertEquals(available - 1, r.skip(available - 1)); // skip all but one
+      var expected = input.getBytes(csName);
+      var buff = new byte[expected.length];
+      var numFirst = available - 1; // read all but one
+      assertEquals(numFirst, r.read(buff, 0, numFirst), csName);
       available = checkAvail(r, 1);
-      var buff = new byte[available];
-      assertEquals(available, r.read(buff, 0, available));
+      assertEquals(available, r.read(buff, numFirst, available), csName);
+      var numRead = numFirst + available;
+      assertArrayEquals(Arrays.copyOf(expected, numRead), Arrays.copyOf(buff, numRead), csName);
     }
   }
 

@@ -185,7 +185,7 @@ public class PropertySupportTest {
   }
 
   @Test
-  @SuppressWarnings({"unlikely-arg-type", "SimplifiableJUnitAssertion", "ConstantConditions", "EqualsBetweenInconvertibleTypes", "EqualsWithItself", "AssertBetweenInconvertibleTypes"})
+  @SuppressWarnings({"unlikely-arg-type", "SimplifiableJUnitAssertion", "ConstantConditions", "EqualsBetweenInconvertibleTypes", "EqualsWithItself"})
   public void testEqualsAndHashCode() {
     var a = new PropertySupport();
     var b = new PropertySupport("source");
@@ -201,7 +201,7 @@ public class PropertySupportTest {
     assertTrue(a.equals(d));
     assertFalse(b.equals(e));
     assertNotEquals(a.hashCode(), b.hashCode());
-    assertNotEquals(new PropertySupport(null), b.hashCode());
+    assertNotEquals(new PropertySupport(null).hashCode(), b.hashCode());
   }
 
   @Test

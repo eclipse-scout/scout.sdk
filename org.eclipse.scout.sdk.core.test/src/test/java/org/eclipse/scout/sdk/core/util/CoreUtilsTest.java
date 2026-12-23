@@ -70,7 +70,6 @@ public class CoreUtilsTest {
   @Test
   public void testExtensionOf() {
     assertEquals("", extensionOf((String) null));
-    assertEquals("", extensionOf((String) null));
     assertEquals("", extensionOf(""));
     assertEquals("gitignore", extensionOf(".gitignore"));
     assertEquals("txt", extensionOf("test.txt"));
@@ -79,7 +78,6 @@ public class CoreUtilsTest {
     assertEquals("jpg", extensionOf("test.JPG"));
     assertEquals("", extensionOf("endsWithDot."));
 
-    assertEquals("", extensionOf((Path) null));
     assertEquals("", extensionOf((Path) null));
     assertEquals("", extensionOf(Paths.get("")));
     assertEquals("gitignore", extensionOf(Paths.get(".gitignore")));

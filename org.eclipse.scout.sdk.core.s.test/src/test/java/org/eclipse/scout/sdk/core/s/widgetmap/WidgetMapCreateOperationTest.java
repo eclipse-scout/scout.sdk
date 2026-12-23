@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2024 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -9,12 +9,11 @@
  */
 package org.eclipse.scout.sdk.core.s.widgetmap;
 
-import static org.eclipse.scout.sdk.core.testing.CoreTestingUtils.removeWhitespace;
+import static org.eclipse.scout.sdk.core.testing.CoreTestingUtils.removeWhitespaceExceptBetweenWords;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 
 import java.util.List;
-import java.util.stream.Collectors;
 
 import org.eclipse.scout.sdk.core.testing.CoreTestingUtils;
 import org.eclipse.scout.sdk.core.typescript.builder.imports.IES6ImportCollector.ES6ImportDescriptor;
@@ -418,27 +417,27 @@ public class WidgetMapCreateOperationTest {
     operation.execute();
 
     assertEqualsIgnoreWhitespaces(List.of(
-        "export class " + expectedDetailFormName + " extends Form {" +
-            "declare widgetMap: " + expectedDetailFormName + "WidgetMap;" +
-            "}",
-        "export type " + expectedDetailFormName + "WidgetMap = {" +
-            "'MainBox': GroupBox;" +
-            "'LastNameField': StringField;" +
-            "'FirstNameField': StringField;" +
-            "'AgeField': NumberField;" +
-            "};",
-        "export class " + expectedDetailTableName + " extends Table {" +
-            "declare widgetMap: " + expectedDetailTableName + "WidgetMap;" +
-            "declare columnMap: " + expectedDetailTableName + "ColumnMap;" +
-            "}",
-        "export type " + expectedDetailTableName + "WidgetMap = {" +
-            "'NewMenu': Menu;" +
-            "'EditMenu': Menu;" +
-            "};",
-        "export type " + expectedDetailTableName + "ColumnMap = {" +
-            "'IdColumn': NumberColumn;" +
-            "'NameColumn': Column;" +
-            "};"),
+            "export class " + expectedDetailFormName + " extends Form {" +
+                "declare widgetMap: " + expectedDetailFormName + "WidgetMap;" +
+                "}",
+            "export type " + expectedDetailFormName + "WidgetMap = {" +
+                "'MainBox': GroupBox;" +
+                "'LastNameField': StringField;" +
+                "'FirstNameField': StringField;" +
+                "'AgeField': NumberField;" +
+                "};",
+            "export class " + expectedDetailTableName + " extends Table {" +
+                "declare widgetMap: " + expectedDetailTableName + "WidgetMap;" +
+                "declare columnMap: " + expectedDetailTableName + "ColumnMap;" +
+                "}",
+            "export type " + expectedDetailTableName + "WidgetMap = {" +
+                "'NewMenu': Menu;" +
+                "'EditMenu': Menu;" +
+                "};",
+            "export type " + expectedDetailTableName + "ColumnMap = {" +
+                "'IdColumn': NumberColumn;" +
+                "'NameColumn': Column;" +
+                "};"),
         operation.classSources());
 
     var imports = operation.importsForModel().stream().map(ES6ImportDescriptor::nameForSource).toList();
@@ -460,7 +459,7 @@ public class WidgetMapCreateOperationTest {
       return;
     }
 
-    assertEquals(removeWhitespace(expected), removeWhitespace(actual));
+    assertEquals(removeWhitespaceExceptBetweenWords(expected), removeWhitespaceExceptBetweenWords(actual));
   }
 
   private static void assertEqualsIgnoreWhitespaces(List<CharSequence> expected, List<CharSequence> actual) {
@@ -470,7 +469,7 @@ public class WidgetMapCreateOperationTest {
     }
 
     assertEquals(
-        expected.stream().map(CoreTestingUtils::removeWhitespace).collect(Collectors.toList()),
-        actual.stream().map(CoreTestingUtils::removeWhitespace).collect(Collectors.toList()));
+        expected.stream().map(CoreTestingUtils::removeWhitespaceExceptBetweenWords).toList(),
+        actual.stream().map(CoreTestingUtils::removeWhitespaceExceptBetweenWords).toList());
   }
 }

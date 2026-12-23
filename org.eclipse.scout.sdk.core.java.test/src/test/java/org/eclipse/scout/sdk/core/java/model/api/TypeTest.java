@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2025 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -10,8 +10,7 @@
 package org.eclipse.scout.sdk.core.java.model.api;
 
 import static java.util.Arrays.asList;
-import static java.util.stream.Collectors.toList;
-import static org.eclipse.scout.sdk.core.testing.CoreTestingUtils.removeWhitespace;
+import static org.eclipse.scout.sdk.core.testing.CoreTestingUtils.normalizeWhitespace;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
@@ -71,7 +70,7 @@ public class TypeTest {
 
     // direct super types
     assertEquals(asList(childClassType.requireSuperClass().elementName(), childClassType.superInterfaces().map(IType::elementName).findAny().orElseThrow()),
-        childClassType.directSuperTypes().map(IType::elementName).collect(toList()));
+        childClassType.directSuperTypes().map(IType::elementName).toList());
 
     // type parameters
     assertEquals(1, childClassType.typeParameters().count());
@@ -108,7 +107,7 @@ public class TypeTest {
     assertTrue(existing.type().isPresent());
     assertEquals(existingClass.getName(), existing.type().orElseThrow().name());
     assertNotNull(existing.unwrap());
-    assertEquals(removeWhitespace(existing.type().orElseThrow().source().orElseThrow().asCharSequence()), removeWhitespace(existing.toWorkingCopy().toJavaSource()));
+    assertEquals(normalizeWhitespace(existing.type().orElseThrow().source().orElseThrow().asCharSequence()), normalizeWhitespace(existing.toWorkingCopy().toJavaSource()));
     assertTrue(existing.source().isPresent());
     assertEquals(existingClass.getName(), existing.toWorkingCopy().fullyQualifiedName());
 
@@ -121,7 +120,7 @@ public class TypeTest {
     assertEquals(notExistingFqn, notExisting.reference());
     assertFalse(notExisting.type().isPresent());
     assertNull(notExisting.unwrap().getType());
-    assertEquals("classNotExisting{}", removeWhitespace(notExisting.toWorkingCopy().toJavaSource().toString()));
+    assertEquals("class NotExisting { }", normalizeWhitespace(notExisting.toWorkingCopy().toJavaSource().toString()));
     assertFalse(notExisting.source().isPresent());
 
     //noinspection SimplifiableJUnitAssertion,EqualsWithItself
@@ -138,12 +137,12 @@ public class TypeTest {
   @Test
   public void testSourceOfStaticInitializer(IJavaEnvironment env) {
     var classWithMembers = env.requireType(ClassWithMembers.class.getName());
-    assertEquals("static{System.out.println(\"staticsection\");}", removeWhitespace(classWithMembers.sourceOfStaticInitializer().orElseThrow().asCharSequence().toString()));
+    assertEquals("static { System.out.println(\"static section\"); }", normalizeWhitespace(classWithMembers.sourceOfStaticInitializer().orElseThrow().asCharSequence().toString()));
   }
 
   @Test
   public void testResolveTypeParamValue(IJavaEnvironment env) {
-    var resolvedTypeParamValueSignature = env.requireType(ChildClass.class.getName()).resolveTypeParamValue(0, InterfaceLevel1.class.getName()).orElseThrow().collect(toList());
+    var resolvedTypeParamValueSignature = env.requireType(ChildClass.class.getName()).resolveTypeParamValue(0, InterfaceLevel1.class.getName()).orElseThrow().toList();
     assertEquals(1, resolvedTypeParamValueSignature.size());
     assertEquals(org.eclipse.scout.sdk.core.java.fixture.Long.class.getName(), resolvedTypeParamValueSignature.getFirst().name());
 

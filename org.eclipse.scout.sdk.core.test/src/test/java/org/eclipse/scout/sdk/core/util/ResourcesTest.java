@@ -11,6 +11,7 @@ package org.eclipse.scout.sdk.core.util;
 
 import static org.eclipse.scout.sdk.core.util.Resources.toSimple;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -69,11 +70,8 @@ public class ResourcesTest {
   }
 
   @Test
-  public void testFailure() {
-    // not existing host (connect exception)
-    assertThrows(IOException.class, () -> Resources.httpGet("https://www.eclipse.orgggg/scout-not-existing-xyzabc/").close());
-
-    // there is a response (eclipse 404 page), but error status code
-    assertThrows(IOException.class, () -> Resources.httpGet("https://eclipsescout.github.io/scout-docs/25.2/whateverxxx-does-not-exist-url").close());
+  public void testUnknownHost() {
+    var exception = assertThrows(IOException.class, () -> Resources.httpGet("https://not-existing.invalid/").close());
+    assertFalse(Resources.isTemporary(exception), exception.toString());
   }
 }

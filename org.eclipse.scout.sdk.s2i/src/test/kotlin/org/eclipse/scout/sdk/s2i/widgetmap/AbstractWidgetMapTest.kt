@@ -67,6 +67,6 @@ abstract class AbstractWidgetMapTest(val modelPath: String, fixturePath: String 
         WidgetMapUpdater.update(myModelFile, myFixture.project)
         val expected = Files.readString(Paths.get("$testDataPath/$modelPath/${expectedModelFileName()}"))
         val actual = psiManager.findFile(myModelFile)!!.text
-        assertEquals(CoreTestingUtils.removeWhitespace(expected), CoreTestingUtils.removeWhitespace(actual))
+        assertEquals(CoreTestingUtils.removeWhitespaceExceptBetweenWords(expected), CoreTestingUtils.removeWhitespaceExceptBetweenWords(actual))
     }
 }

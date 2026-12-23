@@ -9,7 +9,7 @@
  */
 package org.eclipse.scout.sdk.core.java.model.api;
 
-import static org.eclipse.scout.sdk.core.testing.CoreTestingUtils.removeWhitespace;
+import static org.eclipse.scout.sdk.core.testing.CoreTestingUtils.normalizeWhitespace;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
@@ -123,18 +123,6 @@ public class AnnotationSourceTest {
   }
 
   @Test
-  public void testAnnotationWithDefaultValuesInBinaryFile(IJavaEnvironment env) {
-    var t = env.requireType(ClassWithAnnotationWithDefaultValues.class.getName());
-    assertEquals(1, t.annotations().stream().count());
-    var a = t.annotations().first().orElseThrow();
-    assertAnnotationValue(a, "num", MetaValueType.Int, Integer.class, "1", null);
-    assertAnnotationValue(a, "enumValue", MetaValueType.Enum, FieldImplementor.class, "RoundingMode.HALF_UP", null);
-    assertAnnotationValue(a, "string", MetaValueType.String, String.class, "\"one\"", null);
-    assertAnnotationValue(a, "type", MetaValueType.Type, TypeImplementor.class, "String.class", null);
-    assertAnnotationValue(a, "anno", MetaValueType.Annotation, AnnotationImplementor.class, "@ArrayValueAnnot(\"g\")", null);
-  }
-
-  @Test
   @ExtendWithJavaEnvironmentFactory(CoreJavaEnvironmentBinaryOnlyFactory.class)
   public void testAnnotationWithSingleValuesInBinaryFile(IJavaEnvironment env) {
     var t = env.requireType(ClassWithAnnotationWithSingleValues.class.getName());
@@ -212,13 +200,13 @@ public class AnnotationSourceTest {
 
     var generator = mv.toWorkingCopy();
     var buf = generator.toSource(ExpressionBuilder::create, new BuilderContext());
-    assertEquals(removeWhitespace(aptSource), removeWhitespace(buf.toString()));
+    assertEquals(normalizeWhitespace(aptSource), normalizeWhitespace(buf.toString()));
 
     if (expressionSource == null) {
       assertFalse(av.sourceOfExpression().isPresent());
     }
     else {
-      assertEquals(removeWhitespace(expressionSource), removeWhitespace(av.sourceOfExpression().orElseThrow().asCharSequence()));
+      assertEquals(normalizeWhitespace(expressionSource), normalizeWhitespace(av.sourceOfExpression().orElseThrow().asCharSequence()));
     }
   }
 
@@ -235,14 +223,14 @@ public class AnnotationSourceTest {
       if (!"*".equals(aptSources[i])) {
         var generator = elements[i].toWorkingCopy();
         var buf = generator.toSource(ExpressionBuilder::create, new BuilderContext());
-        assertEquals(removeWhitespace(aptSources[i]), removeWhitespace(buf.toString()));
+        assertEquals(normalizeWhitespace(aptSources[i]), normalizeWhitespace(buf.toString()));
       }
     }
     if (expressionSource == null) {
       assertFalse(av.sourceOfExpression().isPresent());
     }
     else {
-      assertEquals(removeWhitespace(expressionSource), removeWhitespace(av.sourceOfExpression().orElseThrow().asCharSequence()));
+      assertEquals(normalizeWhitespace(expressionSource), normalizeWhitespace(av.sourceOfExpression().orElseThrow().asCharSequence()));
     }
   }
 

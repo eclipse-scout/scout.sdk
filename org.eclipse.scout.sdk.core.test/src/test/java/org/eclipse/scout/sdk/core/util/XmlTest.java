@@ -32,6 +32,7 @@ import javax.xml.xpath.XPathExpressionException;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.api.parallel.Isolated;
 import org.xml.sax.InputSource;
 import org.xml.sax.SAXException;
 
@@ -40,6 +41,7 @@ import org.xml.sax.SAXException;
  *
  * @since 6.1.0
  */
+@Isolated("Replaces System.err")
 @SuppressWarnings("UseOfSystemOutOrSystemErr")
 public class XmlTest {
 
@@ -89,10 +91,9 @@ public class XmlTest {
   @Test
   public void testWriteDocument(@TempDir Path tempDir) throws TransformerException, IOException {
     var xml = tempDir.resolve("XmlTest.xml");
-    var document = Xml.get("<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"no\"?><root></root>");
-    assertNotNull(document);
+    var document = Xml.get("<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"no\"?><root><element>whatever</element></root>");
     Xml.writeDocument(document, true, xml);
-    assertTrue(Files.isRegularFile(xml));
+    assertEquals("<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"no\"?> <root> <element>whatever</element> </root>", normalizeWhitespace(Files.readString(xml)));
   }
 
   @Test

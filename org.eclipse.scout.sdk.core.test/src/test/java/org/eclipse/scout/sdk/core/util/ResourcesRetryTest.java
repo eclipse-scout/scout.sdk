@@ -32,6 +32,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 
 import javax.net.ssl.SSLHandshakeException;
 
+import org.eclipse.scout.sdk.core.util.Resources.HttpStatusException;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -85,7 +86,8 @@ public class ResourcesRetryTest {
   @Test
   public void testNoRetryOnPermanentError() {
     respondWith(404);
-    assertThrows(IOException.class, () -> Resources.doHttpGetWithRetry(m_uri, TIMEOUT, TIMEOUT));
+    var exception = assertThrows(HttpStatusException.class, () -> Resources.httpGet(m_uri));
+    assertTrue(exception.getMessage().contains("404"), exception.getMessage());
     assertEquals(1, m_numRequests.get());
   }
 

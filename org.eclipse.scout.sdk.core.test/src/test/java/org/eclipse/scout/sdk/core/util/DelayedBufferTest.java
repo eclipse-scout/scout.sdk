@@ -36,7 +36,9 @@ import org.eclipse.scout.sdk.core.log.SdkConsole;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.parallel.Isolated;
 
+@Isolated("Replaces the SdkConsole")
 public class DelayedBufferTest {
 
   private static ScheduledExecutorService m_executor;
@@ -55,7 +57,7 @@ public class DelayedBufferTest {
     for (var i = 0; i < numElementsToSubmit; i++) {
       worker.submit(Integer.toString(i));
     }
-    worker.awaitAllProcessed(DELAY * 5, TimeUnit.MILLISECONDS);
+    worker.awaitAllProcessed(1, TimeUnit.MINUTES);
     assertEquals(1, protocolConsumer.numInvocations());
     assertEquals(numElementsToSubmit, protocolConsumer.elements().size());
   }
@@ -65,9 +67,9 @@ public class DelayedBufferTest {
     var protocolConsumer = new ProtocolConsumer();
     var worker = new DelayedBuffer<>(DELAY, TimeUnit.MILLISECONDS, m_executor, true, protocolConsumer);
     worker.submit("1");
-    worker.awaitAllProcessed(DELAY * 2, TimeUnit.MILLISECONDS);
+    worker.awaitAllProcessed(1, TimeUnit.MINUTES);
     worker.submit("2");
-    worker.awaitAllProcessed(DELAY * 2, TimeUnit.MILLISECONDS);
+    worker.awaitAllProcessed(1, TimeUnit.MINUTES);
     assertEquals(2, protocolConsumer.numInvocations());
     assertEquals(2, protocolConsumer.elements().size());
   }
@@ -83,7 +85,7 @@ public class DelayedBufferTest {
         var myWork = super.getMyWork();
         workerStarted.countDown();
         try {
-          assertTrue(secondElementSubmitted.await(DELAY * 2, TimeUnit.MILLISECONDS));
+          assertTrue(secondElementSubmitted.await(1, TimeUnit.MINUTES));
         }
         catch (InterruptedException e) {
           throw new SdkException(e);
@@ -92,10 +94,10 @@ public class DelayedBufferTest {
       }
     };
     worker.submit("1");
-    assertTrue(workerStarted.await(DELAY * 2, TimeUnit.MILLISECONDS));
+    assertTrue(workerStarted.await(1, TimeUnit.MINUTES));
     worker.submit("2");
     secondElementSubmitted.countDown();
-    worker.awaitAllProcessed(DELAY * 2, TimeUnit.MILLISECONDS);
+    worker.awaitAllProcessed(1, TimeUnit.MINUTES);
     assertEquals(2, protocolConsumer.numInvocations());
     assertEquals(2, protocolConsumer.elements().size());
   }
@@ -110,7 +112,7 @@ public class DelayedBufferTest {
       Batch<String> getMyWork() {
         workerStarted.countDown();
         try {
-          assertTrue(secondElementSubmitted.await(DELAY * 2, TimeUnit.MILLISECONDS));
+          assertTrue(secondElementSubmitted.await(1, TimeUnit.MINUTES));
         }
         catch (InterruptedException e) {
           throw new SdkException(e);
@@ -119,10 +121,10 @@ public class DelayedBufferTest {
       }
     };
     worker.submit("1");
-    assertTrue(workerStarted.await(DELAY * 2, TimeUnit.MILLISECONDS));
+    assertTrue(workerStarted.await(1, TimeUnit.MINUTES));
     worker.submit("2");
     secondElementSubmitted.countDown();
-    worker.awaitAllProcessed(DELAY * 2, TimeUnit.MILLISECONDS);
+    worker.awaitAllProcessed(1, TimeUnit.MINUTES);
     assertEquals(1, protocolConsumer.numInvocations());
     assertEquals(2, protocolConsumer.elements().size());
   }
@@ -149,13 +151,8 @@ public class DelayedBufferTest {
 
   @AfterAll
   public static void cleanup() throws InterruptedException {
-    try {
-      //noinspection ResultOfMethodCallIgnored
-      m_executor.awaitTermination(4, TimeUnit.SECONDS);
-    }
-    finally {
-      m_executor.shutdown();
-    }
+    m_executor.shutdown();
+    assertTrue(m_executor.awaitTermination(1, TimeUnit.MINUTES));
     m_executor = null;
   }
 

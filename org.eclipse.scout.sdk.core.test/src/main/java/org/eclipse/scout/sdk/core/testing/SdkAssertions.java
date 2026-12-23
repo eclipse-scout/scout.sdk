@@ -9,13 +9,15 @@
  */
 package org.eclipse.scout.sdk.core.testing;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.util.Objects;
 
 import org.eclipse.scout.sdk.core.util.Ensure;
 import org.eclipse.scout.sdk.core.util.SdkException;
 import org.eclipse.scout.sdk.core.util.Strings;
-import org.opentest4j.AssertionFailedError;
 
 public final class SdkAssertions {
 
@@ -38,10 +40,8 @@ public final class SdkAssertions {
     catch (IOException e) {
       throw new SdkException(e);
     }
-    var expected = CoreTestingUtils.normalizeNewLines(refSrc);
-    var actual = CoreTestingUtils.normalizeNewLines(actualContent);
-    if (!Strings.equals(expected, actual)) {
-      throw new AssertionFailedError(null, expected, actual);
-    }
+    var expected = Objects.toString(CoreTestingUtils.normalizeNewLines(refSrc), null);
+    var actual = Objects.toString(CoreTestingUtils.normalizeNewLines(actualContent), null);
+    assertEquals(expected, actual, () -> "Content does not match reference file '" + fileWithExpectedContent + "'.");
   }
 }

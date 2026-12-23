@@ -36,12 +36,14 @@ import org.eclipse.scout.sdk.core.util.Strings;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.parallel.Isolated;
 
 /**
  * <h3>{@link SdkLogTest}</h3>
  *
  * @since 5.2.0
  */
+@Isolated("Replaces the SdkConsole")
 public class SdkLogTest {
 
   private static final String EXPECTED_TIME = "1970-01-01 02:00:00.000 ";
@@ -203,39 +205,35 @@ public class SdkLogTest {
 
   private static void runWithPrivateLogger(Level initialLevel, ILogTestRunner runnable) {
     var testThread = Thread.currentThread();
-    // lock to ensure only one test replaces the console at the same time (in case tests are running in parallel)
-    //noinspection SynchronizeOnThis
-    synchronized (SdkConsole.class) {
-      var backup = SdkConsole.getConsoleSpi();
-      var oldLevel = SdkLog.getLogLevel();
-      try {
-        var logContent = new StringBuilder();
-        SdkLog.setLogLevel(initialLevel);
-        SdkConsole.setConsoleSpi(new ISdkConsoleSpi() {
+    var backup = SdkConsole.getConsoleSpi();
+    var oldLevel = SdkLog.getLogLevel();
+    try {
+      var logContent = new StringBuilder();
+      SdkLog.setLogLevel(initialLevel);
+      SdkConsole.setConsoleSpi(new ISdkConsoleSpi() {
 
-          @Override
-          public void println(LogMessage msg) {
-            if (Thread.currentThread() == testThread) {
-              logContent.append(msg.all());
-            }
-            else {
-              backup.println(msg);
-            }
+        @Override
+        public void println(LogMessage msg) {
+          if (Thread.currentThread() == testThread) {
+            logContent.append(msg.all());
           }
-
-          @Override
-          public void clear() {
-            logContent.delete(0, logContent.length());
+          else {
+            backup.println(msg);
           }
-        });
+        }
 
-        runnable.run(logContent);
+        @Override
+        public void clear() {
+          logContent.delete(0, logContent.length());
+        }
+      });
 
-      }
-      finally {
-        SdkLog.setLogLevel(oldLevel);
-        SdkConsole.setConsoleSpi(backup);
-      }
+      runnable.run(logContent);
+
+    }
+    finally {
+      SdkLog.setLogLevel(oldLevel);
+      SdkConsole.setConsoleSpi(backup);
     }
   }
 

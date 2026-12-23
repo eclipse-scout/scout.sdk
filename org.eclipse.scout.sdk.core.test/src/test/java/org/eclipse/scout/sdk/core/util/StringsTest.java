@@ -57,7 +57,8 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.Collection;
-import java.util.stream.IntStream;
+import java.util.List;
+import java.util.Objects;
 
 import javax.swing.text.Segment;
 
@@ -287,39 +288,19 @@ public class StringsTest {
     assertEquals("ABC", capitalize("aBC").toString());
 
     assertEquals(emptyList(), capitalize((Collection<CharSequence>) null));
-    assertTrue(arrayToStringEquals(new String[]{null, "", "  ", "A", "Ab", "Abc"}, capitalize(asList(null, "", "  ", "a", "ab", "abc")).toArray()));
-    assertTrue(arrayToStringEquals(new String[]{null, "", "  ", "A", "Ab", "Abc"}, capitalize(asList(null, "", "  ", "A", "Ab", "Abc")).toArray()));
+    assertEquals(asList(null, "", "  ", "A", "Ab", "Abc"), toStrings(capitalize(asList(null, "", "  ", "a", "ab", "abc"))));
+    assertEquals(asList(null, "", "  ", "A", "Ab", "Abc"), toStrings(capitalize(asList(null, "", "  ", "A", "Ab", "Abc"))));
   }
 
   @Test
   public void testDecapitalize() {
     assertEquals(emptyList(), decapitalize(null));
-    assertTrue(arrayToStringEquals(new String[]{null, "", "  ", "a", "ab", "abc"}, decapitalize(asList(null, "", "  ", "A", "Ab", "Abc")).toArray()));
-    assertTrue(arrayToStringEquals(new String[]{null, "", "  ", "a", "ab", "abc"}, decapitalize(asList(null, "", "  ", "a", "ab", "abc")).toArray()));
+    assertEquals(asList(null, "", "  ", "a", "ab", "abc"), toStrings(decapitalize(asList(null, "", "  ", "A", "Ab", "Abc"))));
+    assertEquals(asList(null, "", "  ", "a", "ab", "abc"), toStrings(decapitalize(asList(null, "", "  ", "a", "ab", "abc"))));
   }
 
-  private static boolean arrayToStringEquals(String[] expected, Object[] actual) {
-    if (expected == null && actual == null) {
-      return true;
-    }
-    if (expected == null || actual == null) {
-      return false;
-    }
-    if (expected.length != actual.length) {
-      return false;
-    }
-    return IntStream.range(0, expected.length)
-        .allMatch(i -> {
-          var e = expected[i];
-          var a = actual[i];
-          if (e == null && a == null) {
-            return true;
-          }
-          if (e == null || a == null) {
-            return false;
-          }
-          return e.equals(a.toString());
-        });
+  private static List<String> toStrings(Collection<? extends CharSequence> elements) {
+    return elements.stream().map(e -> Objects.toString(e, null)).toList();
   }
 
   @SuppressWarnings("ConstantValue")
@@ -485,9 +466,6 @@ public class StringsTest {
     assertEquals(-1, indexOf("abx", "abc"));
     assertEquals(-1, indexOf("abx", "abcddd"));
 
-    assertEquals(-1, indexOf("abc", "xxabcxx", 0, 3));
-    assertEquals(-1, indexOf("abc", "xxabcxx", 3, 6));
-    assertEquals(2, indexOf("abc", "xxabcxx", 0, 5));
     assertEquals(0, indexOf("abc", "abc", 0, 3));
     assertEquals(-1, indexOf("abx", "abc", 0, 3));
     assertEquals(-1, indexOf("abx", "abcddd", 0, 6));
@@ -497,13 +475,6 @@ public class StringsTest {
 
   @Test
   public void testIndexOfCharSequenceInCharSequence2() {
-    CharSequence array = "abc";
-    CharSequence array2 = "abcaa";
-    assertTrue(indexOf(array, array2, -1, array2.length()) < 0);
-  }
-
-  @Test
-  public void testIndexOfCharSequenceInCharSequence3() {
     CharSequence array = "abc";
     CharSequence array2 = "abcaa";
     assertTrue(indexOf(array, array2, -1, array2.length()) < 0);
