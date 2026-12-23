@@ -136,7 +136,7 @@ public class MethodOverrideGenerator<TYPE extends IMethodGenerator<TYPE, BODY>, 
             .withoutAllAnnotations() // clear annotations from method
             .withComment(null)
             .withAnnotation(AnnotationGenerator.createOverride())
-            .withoutFlags(Flags.AccAbstract | Flags.AccInterface | Flags.AccDefaultMethod);
+            .withoutFlags(Flags.AccAbstract | Flags.AccInterface | Flags.AccDefaultMethod | Flags.AccNative);
 
     // apply body as specified on this generator (overwrites defaults)
     innerGenerator.withBody(b -> b.append(body()

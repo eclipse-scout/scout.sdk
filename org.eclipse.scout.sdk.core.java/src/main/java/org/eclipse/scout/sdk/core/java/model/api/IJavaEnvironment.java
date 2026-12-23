@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2023 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -248,6 +248,19 @@ public interface IJavaEnvironment {
    *         been used yet.
    */
   boolean registerCompilationUnitOverride(CharSequence source, CompilationUnitInfo cuInfo);
+
+  /**
+   * Removes an override previously registered with
+   * {@link #registerCompilationUnitOverride(CharSequence, String, String)}. {@link IType}s already loaded from the
+   * override stay available until the next {@link #reload()}.
+   *
+   * @param packageName
+   *     The package of the compilation unit or {@code null} for the default package.
+   * @param fileName
+   *     The file name of the compilation unit. Must not be blank.
+   * @return {@code true} if an override existed and has been removed.
+   */
+  boolean removeCompilationUnitOverride(String packageName, String fileName);
 
   /**
    * Unwraps the {@link IJavaEnvironment} into its underlying SPI class.

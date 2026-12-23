@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2025 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -28,7 +28,7 @@ import org.eclipse.scout.sdk.core.util.Strings;
 public class ImportCollector implements IImportCollector {
   private final IJavaBuilderContext m_context;
   private final Map<String/* simpleName */, ImportElement> m_imports = new HashMap<>();
-  private final Map<String/* simpleName */, ImportElement> m_staticImports = new HashMap<>();
+  private final Map<String/* fully qualified name */, ImportElement> m_staticImports = new HashMap<>();
 
   public ImportCollector() {
     this(null);
@@ -153,7 +153,8 @@ public class ImportCollector implements IImportCollector {
   public void addImport(CharSequence fqn, boolean fromExisting) {
     var packageName = JavaTypes.qualifier(fqn);
     var simpleName = JavaTypes.simpleName(fqn);
-    m_imports.put(simpleName, new ImportElement(false, packageName, simpleName, true, fromExisting));
+    var key = "*".equals(simpleName) ? fqn.toString() : simpleName; // there may be several wildcard imports
+    m_imports.put(key, new ImportElement(false, packageName, simpleName, true, fromExisting));
   }
 
   @Override
@@ -164,7 +165,7 @@ public class ImportCollector implements IImportCollector {
   protected void addStaticImport(CharSequence fqn, boolean fromExisting) {
     var packageName = JavaTypes.qualifier(fqn);
     var simpleName = JavaTypes.simpleName(fqn);
-    m_staticImports.put(simpleName, new ImportElement(true, packageName, simpleName, true, fromExisting));
+    m_staticImports.put(fqn.toString(), new ImportElement(true, packageName, simpleName, true, fromExisting));
   }
 
   @Override

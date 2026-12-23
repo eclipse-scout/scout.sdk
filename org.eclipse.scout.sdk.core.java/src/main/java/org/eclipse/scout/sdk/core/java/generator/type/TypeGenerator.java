@@ -36,6 +36,7 @@ import java.util.function.Function;
 import java.util.function.Predicate;
 import java.util.stream.Stream;
 
+import org.eclipse.scout.sdk.core.builder.IBuilderContext;
 import org.eclipse.scout.sdk.core.builder.ISourceBuilder;
 import org.eclipse.scout.sdk.core.java.JavaTypes;
 import org.eclipse.scout.sdk.core.java.apidef.ApiFunction;
@@ -68,7 +69,6 @@ import org.eclipse.scout.sdk.core.java.transformer.DefaultWorkingCopyTransformer
 import org.eclipse.scout.sdk.core.java.transformer.IWorkingCopyTransformer;
 import org.eclipse.scout.sdk.core.java.transformer.SimpleWorkingCopyTransformerBuilder;
 import org.eclipse.scout.sdk.core.util.Ensure;
-import org.eclipse.scout.sdk.core.util.FinalValue;
 import org.eclipse.scout.sdk.core.util.Strings;
 
 /**
@@ -79,13 +79,13 @@ import org.eclipse.scout.sdk.core.util.Strings;
 public class TypeGenerator<TYPE extends ITypeGenerator<TYPE>> extends AbstractMemberGenerator<TYPE> implements ITypeGenerator<TYPE> {
 
   private static final AtomicLong HIERARCHY_TYPE_COUNTER = new AtomicLong();
-  private static final String HIERARCHY_TYPE_KEY = "tmpHierarchyType";
+  private static final AtomicLong HIERARCHY_KEY_COUNTER = new AtomicLong();
+  private static final String HIERARCHY_TYPE_KEY_PREFIX = "tmpHierarchyType";
 
   private final List<ITypeParameterGenerator<?>> m_typeParameters;
   private final List<JavaBuilderContextFunction<String>> m_interfaces;
   private final List<SortedMemberEntry> m_members;
-  private final FinalValue<String> m_fullyQualifiedName;
-  private final FinalValue<String> m_qualifier;
+  private final String m_hierarchyTypeKey;
   private JavaBuilderContextFunction<String> m_superClass;
   private String m_declaringFullyQualifiedName;
   private boolean m_addAllNecessaryMethods;
@@ -96,14 +96,12 @@ public class TypeGenerator<TYPE extends ITypeGenerator<TYPE>> extends AbstractMe
     m_typeParameters = new ArrayList<>();
     m_interfaces = new ArrayList<>();
     m_members = new ArrayList<>();
-    m_fullyQualifiedName = new FinalValue<>();
-    m_qualifier = new FinalValue<>();
+    m_hierarchyTypeKey = createHierarchyTypeKey();
   }
 
   protected TypeGenerator(IType type, IWorkingCopyTransformer transformer) {
     super(type, transformer);
-    m_fullyQualifiedName = new FinalValue<>();
-    m_qualifier = new FinalValue<>();
+    m_hierarchyTypeKey = createHierarchyTypeKey();
     m_typeParameters = type.typeParameters()
         .map(p -> transformTypeParameter(p, transformer))
         .flatMap(Optional::stream)
@@ -187,7 +185,7 @@ public class TypeGenerator<TYPE extends ITypeGenerator<TYPE>> extends AbstractMe
       currentValidator.runWithImportCollector(() -> buildType(builder), inner -> new EnclosingTypeScopedImportCollector(inner, this));
     }
     finally {
-      builder.context().properties().setProperty(HIERARCHY_TYPE_KEY, null);
+      removeHierarchyType(builder.context());
     }
   }
 
@@ -378,12 +376,12 @@ public class TypeGenerator<TYPE extends ITypeGenerator<TYPE>> extends AbstractMe
 
   @Override
   public String fullyQualifiedName() {
-    return m_fullyQualifiedName.computeIfAbsentAndGet(this::buildFullyQualifiedName);
+    return buildFullyQualifiedName();
   }
 
   @Override
   public String qualifier() {
-    return m_qualifier.computeIfAbsentAndGet(() -> buildQualifier()[0]);
+    return buildQualifier()[0];
   }
 
   protected String[] buildQualifier() {
@@ -399,6 +397,10 @@ public class TypeGenerator<TYPE extends ITypeGenerator<TYPE>> extends AbstractMe
       return packageName
           .map(s -> new String[]{s, "."})
           .orElseGet(() -> new String[]{JavaTypes.DEFAULT_PACKAGE, ""});
+    }
+
+    if (JavaTypes.DEFAULT_PACKAGE.equals(m_declaringFullyQualifiedName)) {
+      return new String[]{JavaTypes.DEFAULT_PACKAGE, ""};
     }
 
     var declaringFqn = getDeclaringFullyQualifiedName()
@@ -600,7 +602,19 @@ public class TypeGenerator<TYPE extends ITypeGenerator<TYPE>> extends AbstractMe
 
   @Override
   public IType getHierarchyType(IJavaBuilderContext context) {
-    return context.properties().computeIfAbsent(HIERARCHY_TYPE_KEY, k -> createHierarchyType(context));
+    return context.properties().computeIfAbsent(m_hierarchyTypeKey, k -> createHierarchyType(context));
+  }
+
+  private static String createHierarchyTypeKey() {
+    return HIERARCHY_TYPE_KEY_PREFIX + HIERARCHY_KEY_COUNTER.getAndIncrement();
+  }
+
+  protected void removeHierarchyType(IBuilderContext context) {
+    var hierarchyType = context.properties().removeProperty(m_hierarchyTypeKey, IType.class);
+    if (hierarchyType == null) {
+      return;
+    }
+    hierarchyType.javaEnvironment().removeCompilationUnitOverride(hierarchyType.containingPackage().elementName(), hierarchyType.elementName() + JavaTypes.JAVA_FILE_SUFFIX);
   }
 
   protected IType createHierarchyType(IJavaBuilderContext context) {

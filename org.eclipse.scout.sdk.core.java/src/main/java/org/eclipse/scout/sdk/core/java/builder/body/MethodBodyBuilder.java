@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2023 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -22,6 +22,7 @@ import org.eclipse.scout.sdk.core.java.builder.comment.CommentBuilder;
 import org.eclipse.scout.sdk.core.java.builder.comment.ICommentBuilder;
 import org.eclipse.scout.sdk.core.java.builder.expression.ExpressionBuilder;
 import org.eclipse.scout.sdk.core.java.builder.expression.IExpressionBuilder;
+import org.eclipse.scout.sdk.core.java.generator.AbstractJavaElementGenerator;
 import org.eclipse.scout.sdk.core.java.generator.method.IMethodGenerator;
 import org.eclipse.scout.sdk.core.java.model.api.IJavaEnvironment;
 import org.eclipse.scout.sdk.core.util.Ensure;
@@ -102,6 +103,7 @@ public class MethodBodyBuilder<TYPE extends IMethodBodyBuilder<TYPE>> extends Ex
 
     var parameterNames = surroundingMethod().parameters()
         .map(p -> p.elementName(context()).orElseThrow(() -> newFail("Parameter has no name")))
+        .map(AbstractJavaElementGenerator::ensureValidJavaName)
         .map(ISourceGenerator::raw);
 
     return parenthesisOpen()

@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2023 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -45,6 +45,7 @@ public class CommentBuilderTest {
     assertJavaDocEquals("/**\n* a\n* b\n*/\n", "a\n* b");
     assertJavaDocEquals("/**\n* abc\n*/\n", "/**\nabc\n**/");
     assertJavaDocEquals("/**\n* abc\n*/\n", "/*\nabc\n*/");
+    assertJavaDocEquals("/**\n * a\n * b\n*/\n", "  /** \n * a\n * b\n */ ");
   }
 
   @Test

@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2023 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -34,6 +34,7 @@ import org.eclipse.scout.sdk.core.java.generator.method.MethodGenerator;
 import org.eclipse.scout.sdk.core.java.generator.methodparam.MethodParameterGenerator;
 import org.eclipse.scout.sdk.core.java.generator.typeparam.TypeParameterGenerator;
 import org.eclipse.scout.sdk.core.java.model.api.IJavaEnvironment;
+import org.eclipse.scout.sdk.core.java.model.api.IMethod;
 import org.eclipse.scout.sdk.core.java.testing.FixtureHelper.CoreJavaEnvironmentWithSourceFactory;
 import org.eclipse.scout.sdk.core.java.testing.context.DefaultCommentGeneratorExtension;
 import org.eclipse.scout.sdk.core.java.testing.context.ExtendWithJavaEnvironmentFactory;
@@ -54,6 +55,31 @@ public class TypeGeneratorTest {
 
   private static final String REF_FILE_FOLDER = "org/eclipse/scout/sdk/core/java/generator/type/";
   private static final AtomicLong INSERTION_ORDER = new AtomicLong();
+
+  @Test
+  public void testHierarchyTypeOfNestedTypes(IJavaEnvironment env) {
+    var generator = PrimaryTypeGenerator.create()
+        .withPackageName("p")
+        .withElementName("Outer")
+        .withInterface(Runnable.class.getName())
+        .withType(TypeGenerator.create()
+            .withElementName("Inner")
+            .withInterface(AutoCloseable.class.getName())
+            .withAllMethodsImplemented())
+        .withAllMethodsImplemented();
+    var outer = assertNoCompileErrors(env, generator);
+    assertEquals(List.of("run"), outer.methods().stream().map(IMethod::elementName).toList());
+    var inner = outer.innerTypes().first().orElseThrow();
+    assertEquals(List.of("close"), inner.methods().stream().map(IMethod::elementName).toList());
+  }
+
+  @Test
+  public void testFullyQualifiedNameFollowsChanges() {
+    var generator = TypeGenerator.create().setDeclaringFullyQualifiedName("a.b").withElementName("X");
+    assertEquals("a.b.X", generator.fullyQualifiedName());
+    assertEquals("c.Y", generator.setDeclaringFullyQualifiedName("c").withElementName("Y").fullyQualifiedName());
+    assertEquals("Y", generator.setDeclaringFullyQualifiedName(JavaTypes.DEFAULT_PACKAGE).fullyQualifiedName());
+  }
 
   @Test
   public void testTypeWithSingleFieldAndAllImplementedMethods(IJavaEnvironment env) {

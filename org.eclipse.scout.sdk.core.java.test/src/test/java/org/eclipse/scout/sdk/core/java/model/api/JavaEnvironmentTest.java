@@ -44,6 +44,17 @@ import org.junit.jupiter.api.Test;
 public class JavaEnvironmentTest {
 
   @Test
+  public void testRemoveCompilationUnitOverride(IJavaEnvironment env) {
+    env.registerCompilationUnitOverride("package p; public class Tmp {}", "p", "Tmp.java");
+    env.reload();
+    assertTrue(env.exists("p.Tmp"));
+    assertTrue(env.removeCompilationUnitOverride("p", "Tmp.java"));
+    assertFalse(env.removeCompilationUnitOverride("p", "Tmp.java"));
+    env.reload();
+    assertFalse(env.exists("p.Tmp"));
+  }
+
+  @Test
   public void testHashCodeAfterElementHasBeenRemoved(IJavaEnvironment env) {
     env.registerCompilationUnitOverride("package p; public class Tmp { int a; }", "p", "Tmp.java");
     env.reload();

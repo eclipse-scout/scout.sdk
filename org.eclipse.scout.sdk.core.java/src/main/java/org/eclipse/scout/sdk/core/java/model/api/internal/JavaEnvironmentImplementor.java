@@ -146,6 +146,11 @@ public class JavaEnvironmentImplementor implements IJavaEnvironment {
   }
 
   @Override
+  public boolean removeCompilationUnitOverride(String packageName, String fileName) {
+    return m_spi.removeCompilationUnitOverride(new CompilationUnitInfo(null, packageName, fileName));
+  }
+
+  @Override
   public List<String> compileErrors(IType type) {
     return m_spi.getCompileErrors(Ensure.notNull(type).unwrap());
   }

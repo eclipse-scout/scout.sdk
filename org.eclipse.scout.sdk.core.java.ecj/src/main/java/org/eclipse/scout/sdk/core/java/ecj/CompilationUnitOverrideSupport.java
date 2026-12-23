@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2023 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -45,10 +45,8 @@ public class CompilationUnitOverrideSupport {
    */
   public boolean addCompilationUnit(ICompilationUnit cu) {
     var packageName0 = cu.getPackageName();
-    var key = CharBuffer.wrap(CharOperation.concatWith(packageName0, cu.getMainTypeName(), SEPARATOR));
-
     var updatedExistingEntry = false;
-    var existingIcu = m_overrideCompilationUnits.put(key, cu);
+    var existingIcu = m_overrideCompilationUnits.put(keyOf(cu), cu);
     if (existingIcu != null) {
       updatedExistingEntry = !Arrays.equals(existingIcu.getContents(), cu.getContents());
     }
@@ -60,6 +58,21 @@ public class CompilationUnitOverrideSupport {
       }
     }
     return updatedExistingEntry;
+  }
+
+  /**
+   * Removes the override for the package and type name of the given compilation unit.
+   *
+   * @param cu
+   *     The compilation unit whose override should be removed.
+   * @return {@code true} if there was an override.
+   */
+  public boolean removeCompilationUnit(ICompilationUnit cu) {
+    return m_overrideCompilationUnits.remove(keyOf(cu)) != null;
+  }
+
+  private static CharBuffer keyOf(ICompilationUnit cu) {
+    return CharBuffer.wrap(CharOperation.concatWith(cu.getPackageName(), cu.getMainTypeName(), SEPARATOR));
   }
 
   public Collection<ICompilationUnit> getCompilationUnits() {

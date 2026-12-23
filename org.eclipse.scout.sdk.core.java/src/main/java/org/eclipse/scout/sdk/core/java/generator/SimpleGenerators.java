@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2023 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -19,6 +19,7 @@ import java.util.Arrays;
 import org.eclipse.scout.sdk.core.builder.ISourceBuilder;
 import org.eclipse.scout.sdk.core.generator.ISourceGenerator;
 import org.eclipse.scout.sdk.core.java.JavaTypes;
+import org.eclipse.scout.sdk.core.java.JavaUtils;
 import org.eclipse.scout.sdk.core.java.builder.expression.ExpressionBuilder;
 import org.eclipse.scout.sdk.core.java.builder.expression.IExpressionBuilder;
 import org.eclipse.scout.sdk.core.java.generator.type.ITypeGenerator;
@@ -50,11 +51,10 @@ public final class SimpleGenerators {
       case Byte -> b -> b.append(mv.as(Byte.class));
       case Short -> b -> b.append(mv.as(Short.class));
       case Char -> b -> b.append('\'')
-          .append(mv.as(Character.class))
+          .append(JavaUtils.toStringLiteral(mv.as(Character.class).toString(), "'", false))
           .append('\'');
-      case Float -> b -> b.append(mv.as(Float.class))
-          .append('f');
-      case Double -> b -> b.append(mv.as(Double.class));
+      case Float -> b -> b.append(toFloatingPointSource(mv.as(Float.class), "f"));
+      case Double -> b -> b.append(toFloatingPointSource(mv.as(Double.class), ""));
       case Bool -> b -> b.append(mv.as(Boolean.class));
       case Long -> b -> b.append(mv.as(Long.class))
           .append('L');
@@ -70,6 +70,17 @@ public final class SimpleGenerators {
       case Array -> createArrayMetaValueGenerator((IArrayMetaValue) mv, transformer);
       default -> b -> b.append("UNKNOWN(").append(mv.type().toString()).append(", ").append(mv.toString()).append(')');
     };
+  }
+
+  private static String toFloatingPointSource(Number value, String suffix) {
+    var d = value.doubleValue();
+    if (Double.isNaN(d)) {
+      return "0.0" + suffix + " / 0.0" + suffix;
+    }
+    if (Double.isInfinite(d)) {
+      return (d < 0 ? "-1.0" : "1.0") + suffix + " / 0.0" + suffix;
+    }
+    return value + suffix;
   }
 
   public static ISourceGenerator<IExpressionBuilder<?>> createArrayMetaValueGenerator(IArrayMetaValue mv, IWorkingCopyTransformer transformer) {

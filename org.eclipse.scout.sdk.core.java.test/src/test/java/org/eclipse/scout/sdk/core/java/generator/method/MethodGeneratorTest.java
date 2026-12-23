@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2023 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -14,6 +14,7 @@ import static org.eclipse.scout.sdk.core.java.testing.SdkJavaAssertions.assertEq
 import static org.eclipse.scout.sdk.core.java.testing.SdkJavaAssertions.assertNoCompileErrors;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
@@ -54,6 +55,55 @@ public class MethodGeneratorTest {
 
   private static final String TESTING_TARGET_PACKAGE = "org.eclipse.scout.sdk.test";
   private static final String REF_FILE_FOLDER = "org/eclipse/scout/sdk/core/java/generator/method/";
+
+  @Test
+  public void testSetterWithParameterNameEqualToField() {
+    assertEquals("public void setName(String name) {\nthis.name = name;\n}", toSource(MethodGenerator.createSetter("name", String.class.getName())));
+    assertEquals("public void setClass(String class_) {\nm_class = class_;\n}", toSource(MethodGenerator.createSetter("m_class", String.class.getName())));
+    assertEquals("public static void setName(String name_) {\nname = name_;\n}",
+        toSource(MethodGenerator.createSetter("name", String.class.getName(), Flags.AccPublic | Flags.AccStatic)));
+  }
+
+  @Test
+  public void testAccessorsWithoutField() {
+    assertThrows(IllegalArgumentException.class, () -> MethodGenerator.createGetter(null));
+    assertThrows(IllegalArgumentException.class, () -> MethodGenerator.createSetter(null));
+  }
+
+  @Test
+  public void testBodyByFlags() {
+    var body = "{\nreturn;\n}";
+    assertEquals("static void a() " + body, toSource(createWithBody(Flags.AccInterface | Flags.AccStatic)));
+    assertEquals("private void a() " + body, toSource(createWithBody(Flags.AccInterface | Flags.AccPrivate)));
+    assertEquals("void a();", toSource(createWithBody(Flags.AccInterface)));
+    assertEquals("native void a();", toSource(createWithBody(Flags.AccNative)));
+  }
+
+  @Test
+  public void testOverrideNativeAndReservedParameterName(IJavaEnvironment env) {
+    env.registerCompilationUnitOverride("package p; public class Base { public native int run(String record); }", "p", "Base.java");
+    env.reload();
+    var type = assertNoCompileErrors(env, PrimaryTypeGenerator.create()
+        .withPackageName("p")
+        .withElementName("Child")
+        .withSuperClass("p.Base")
+        .withMethod(MethodOverrideGenerator.createOverride().withElementName("run")));
+    var method = type.methods().first().orElseThrow();
+    assertFalse(Flags.isNative(method.flags()));
+    assertTrue(method.sourceOfBody().orElseThrow().asCharSequence().toString().contains("super.run(record_)"));
+  }
+
+  private static IMethodGenerator<?, ?> createWithBody(int flags) {
+    return MethodGenerator.create()
+        .withFlags(flags)
+        .withReturnType(JavaTypes._void)
+        .withElementName("a")
+        .withBody(b -> b.append("return;"));
+  }
+
+  private static String toSource(IMethodGenerator<?, ?> generator) {
+    return generator.withComment(null).toJavaSource().toString();
+  }
 
   @Test
   public void testVisibility() {

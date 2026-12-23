@@ -373,6 +373,21 @@ public class JavaEnvironmentWithEcj extends AbstractJavaEnvironment implements A
     }
   }
 
+  @Override
+  public boolean removeCompilationUnitOverride(CompilationUnitInfo cuInfo) {
+    var cu = new StringBasedCompilationUnitWithEcj(Ensure.notNull(cuInfo), new char[0], null /* ModuleBinding.UNNAMED */);
+    synchronized (lock()) {
+      var removed = m_fs.opt()
+          .map(FileSystemWithOverride::overrideSupport)
+          .filter(overrideSupport -> overrideSupport.removeCompilationUnit(cu))
+          .isPresent();
+      if (removed) {
+        removeTypeFromCache(cu.getFullyQualifiedName());
+      }
+      return removed;
+    }
+  }
+
   private boolean isLoadedInCompiler(String fqn, char[] src) {
     var cachedType = findExistingBindingFor(fqn);
     if (cachedType == null) {

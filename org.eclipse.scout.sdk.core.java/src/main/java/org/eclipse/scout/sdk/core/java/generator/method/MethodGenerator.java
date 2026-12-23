@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2025 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -14,6 +14,9 @@ import static java.util.stream.Collectors.toList;
 import static org.eclipse.scout.sdk.core.java.model.api.Flags.isAbstract;
 import static org.eclipse.scout.sdk.core.java.model.api.Flags.isDefaultMethod;
 import static org.eclipse.scout.sdk.core.java.model.api.Flags.isInterface;
+import static org.eclipse.scout.sdk.core.java.model.api.Flags.isNative;
+import static org.eclipse.scout.sdk.core.java.model.api.Flags.isPrivate;
+import static org.eclipse.scout.sdk.core.java.model.api.Flags.isStatic;
 import static org.eclipse.scout.sdk.core.java.model.api.Flags.isVarargs;
 import static org.eclipse.scout.sdk.core.java.transformer.IWorkingCopyTransformer.transformMethodParameter;
 import static org.eclipse.scout.sdk.core.java.transformer.IWorkingCopyTransformer.transformTypeParameter;
@@ -157,8 +160,8 @@ public class MethodGenerator<TYPE extends IMethodGenerator<TYPE, BODY>, BODY ext
    * @return The new {@link IMethodGenerator}.
    */
   public static IMethodGenerator<?, ?> createGetter(IFieldGenerator<?> fieldGenerator) {
-    var dataType = fieldGenerator.dataTypeFunc().orElseThrow(() -> newFail("Cannot create getter for field because it has no data type."));
-    var fieldName = Ensure.notNull(fieldGenerator).elementName().orElseThrow(() -> newFail("Cannot create getter for field because it has no name."));
+    var dataType = Ensure.notNull(fieldGenerator).dataTypeFunc().orElseThrow(() -> newFail("Cannot create getter for field because it has no data type."));
+    var fieldName = fieldGenerator.elementName().orElseThrow(() -> newFail("Cannot create getter for field because it has no name."));
     return createGetterFunc(fieldName, dataType, Flags.AccPublic);
   }
 
@@ -244,8 +247,8 @@ public class MethodGenerator<TYPE extends IMethodGenerator<TYPE, BODY>, BODY ext
    * @return The new {@link IMethodGenerator}.
    */
   public static IMethodGenerator<?, ?> createSetter(IFieldGenerator<?> fieldGenerator) {
-    var dataType = fieldGenerator.dataTypeFunc().orElseThrow(() -> newFail("Cannot create setter for field because it has no data type."));
-    return createSetter(Ensure.notNull(fieldGenerator).elementName().orElseThrow(() -> newFail("Cannot create setter for field because it has no name.")),
+    var dataType = Ensure.notNull(fieldGenerator).dataTypeFunc().orElseThrow(() -> newFail("Cannot create setter for field because it has no data type."));
+    return createSetter(fieldGenerator.elementName().orElseThrow(() -> newFail("Cannot create setter for field because it has no name.")),
         dataType, Flags.AccPublic, null);
   }
 
@@ -329,7 +332,11 @@ public class MethodGenerator<TYPE extends IMethodGenerator<TYPE, BODY>, BODY ext
    */
   public static IMethodGenerator<?, ?> createSetter(String fieldName, Function<IJavaBuilderContext, String> dataTypeFunction, int flags, String paramNamePrefix) {
     var setterBaseName = getGetterSetterBaseName(fieldName); // starts with an uppercase char
-    var parameterName = getPrefixedMethodParameterName(paramNamePrefix, setterBaseName);
+    var parameterNameCandidate = ensureValidJavaName(getPrefixedMethodParameterName(paramNamePrefix, setterBaseName));
+    var isHidingField = parameterNameCandidate.equals(fieldName);
+    var isStaticSetter = isStatic(flags);
+    var parameterName = isHidingField && isStaticSetter ? parameterNameCandidate + '_' : parameterNameCandidate;
+    var fieldReference = isHidingField && !isStaticSetter ? "this." + fieldName : fieldName;
     return create()
         .withElementName(PropertyBean.SETTER_PREFIX + setterBaseName)
         .withFlags(flags)
@@ -339,11 +346,14 @@ public class MethodGenerator<TYPE extends IMethodGenerator<TYPE, BODY>, BODY ext
                 .withDataTypeFunc(dataTypeFunction)
                 .withElementName(parameterName))
         .withComment(IJavaElementCommentBuilder::appendDefaultElementComment)
-        .withBody(b -> b.append(fieldName).equalSign().append(parameterName).semicolon());
+        .withBody(b -> b.append(fieldReference).equalSign().append(parameterName).semicolon());
   }
 
   protected static boolean canHaveBody(int methodFlags) {
-    return (!isInterface(methodFlags) || isDefaultMethod(methodFlags)) && !isAbstract(methodFlags);
+    if (isAbstract(methodFlags) || isNative(methodFlags)) {
+      return false;
+    }
+    return !isInterface(methodFlags) || isDefaultMethod(methodFlags) || isStatic(methodFlags) || isPrivate(methodFlags);
   }
 
   protected static String getGetterSetterBaseName(String fieldName) {

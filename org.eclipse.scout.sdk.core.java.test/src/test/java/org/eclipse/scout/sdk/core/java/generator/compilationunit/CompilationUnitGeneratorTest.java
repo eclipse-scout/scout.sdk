@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2023 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -11,6 +11,7 @@ package org.eclipse.scout.sdk.core.java.generator.compilationunit;
 
 import static org.eclipse.scout.sdk.core.java.testing.SdkJavaAssertions.assertEqualsRefFile;
 import static org.eclipse.scout.sdk.core.java.testing.SdkJavaAssertions.assertNoCompileErrors;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -37,6 +38,17 @@ import org.junit.jupiter.api.extension.ExtendWith;
 public class CompilationUnitGeneratorTest {
 
   private static final String REF_FILE_FOLDER = "org/eclipse/scout/sdk/core/java/generator/compilationunit/";
+
+  @Test
+  public void testWithoutTypeRemovesAllMatches() {
+    var generator = CompilationUnitGenerator.create()
+        .withElementName("A")
+        .withType(TypeGenerator.create().withElementName("A"))
+        .withType(TypeGenerator.create().withElementName("B"))
+        .withType(TypeGenerator.create().withElementName("C"));
+    generator.withoutType(t -> !"A".equals(t.elementName().orElseThrow()));
+    assertEquals(1, generator.types().count());
+  }
 
   @Test
   public void testCompilationUnit(IJavaEnvironment env) {

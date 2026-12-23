@@ -26,9 +26,9 @@ import org.eclipse.scout.sdk.core.util.Strings;
  */
 public class CommentBuilder<TYPE extends ICommentBuilder<TYPE>> extends SourceBuilderWrapper<TYPE> implements ICommentBuilder<TYPE> {
 
-  private static final Pattern REGEX_COMMENT_PATTERN1 = Pattern.compile("^s*/\\*\\*?s*$");
-  private static final Pattern REGEX_COMMENT_PATTERN2 = Pattern.compile("^s*\\*\\*?/s*$");
-  private static final Pattern REGEX_COMMENT_PATTERN3 = Pattern.compile("^s*\\*.*$");
+  private static final Pattern REGEX_COMMENT_PATTERN1 = Pattern.compile("^\\s*/\\*\\*?\\s*$");
+  private static final Pattern REGEX_COMMENT_PATTERN2 = Pattern.compile("^\\s*\\*\\*?/\\s*$");
+  private static final Pattern REGEX_COMMENT_PATTERN3 = Pattern.compile("^\\s*\\*.*$");
 
   protected CommentBuilder(ISourceBuilder<?> inner) {
     super(inner);
