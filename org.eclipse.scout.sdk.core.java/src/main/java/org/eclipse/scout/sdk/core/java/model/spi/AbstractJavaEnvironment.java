@@ -19,6 +19,7 @@ import java.util.WeakHashMap;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicInteger;
 
+import org.eclipse.scout.sdk.core.java.JavaTypes;
 import org.eclipse.scout.sdk.core.java.model.api.IJavaElement;
 import org.eclipse.scout.sdk.core.java.model.api.IJavaEnvironment;
 import org.eclipse.scout.sdk.core.java.model.api.IType;
@@ -113,8 +114,13 @@ public abstract class AbstractJavaEnvironment implements JavaEnvironmentSpi {
   protected void onReloadEnd() {
   }
 
-  protected Object removeTypeFromCache(String fqn) {
-    return m_typeCache.remove(fqn);
+  /**
+   * Removes the cached lookup results for the given type, its inner types and its array types.
+   */
+  protected void removeTypeFromCache(String fqn) {
+    var innerTypePrefix = fqn + JavaTypes.C_DOLLAR;
+    var arrayTypePrefix = fqn + JavaTypes.arrayMarker();
+    m_typeCache.keySet().removeIf(name -> name.equals(fqn) || name.startsWith(innerTypePrefix) || name.startsWith(arrayTypePrefix));
   }
 
   /**

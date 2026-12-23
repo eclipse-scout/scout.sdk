@@ -370,7 +370,8 @@ public class JavaEnvironmentWithEcjBuilder<T extends JavaEnvironmentWithEcjBuild
       return;
     }
 
-    for (var path : sourceAttachmentsFor) {
+    for (var attachmentFor : sourceAttachmentsFor) {
+      var path = currentDirectory().resolve(attachmentFor);
       if (path.endsWith("target/classes")) {
         filterAndAppendSourcePath(path.getParent().getParent().resolve(ISourceFolders.MAIN_JAVA_SOURCE_FOLDER), collector);
         filterAndAppendSourcePath(path.getParent().getParent().resolve(ISourceFolders.GENERATED_ANNOTATIONS_SOURCE_FOLDER), collector);

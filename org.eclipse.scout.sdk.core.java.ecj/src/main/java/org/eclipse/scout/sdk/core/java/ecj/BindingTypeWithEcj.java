@@ -20,12 +20,14 @@ import static org.eclipse.scout.sdk.core.java.ecj.SpiWithEcjUtils.getTypeFlags;
 import static org.eclipse.scout.sdk.core.java.ecj.SpiWithEcjUtils.hasDeprecatedAnnotation;
 import static org.eclipse.scout.sdk.core.java.ecj.SpiWithEcjUtils.nvl;
 import static org.eclipse.scout.sdk.core.java.ecj.SpiWithEcjUtils.qualifiedNameOf;
+import static org.eclipse.scout.sdk.core.java.ecj.SpiWithEcjUtils.sourceOfStaticInitializer;
 
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.function.Supplier;
 
+import org.eclipse.jdt.internal.compiler.ast.TypeDeclaration;
 import org.eclipse.jdt.internal.compiler.lookup.Binding;
 import org.eclipse.jdt.internal.compiler.lookup.ClassScope;
 import org.eclipse.jdt.internal.compiler.lookup.ExtraCompilerModifiers;
@@ -262,7 +264,7 @@ public class BindingTypeWithEcj extends AbstractTypeWithEcj {
 
   @Override
   public List<TypeSpi> getTypes() {
-    return m_memberTypes.computeIfAbsentAndGet(() -> bindingsToTypes(javaEnvWithEcj(), computeMemberTypes(this), this, () -> withNewElement(BindingTypeWithEcj::computeMemberTypes)));
+    return m_memberTypes.computeIfAbsentAndGet(() -> bindingsToTypes(javaEnvWithEcj(), computeMemberTypes(this), isWildcardType() ? null : this, () -> withNewElement(BindingTypeWithEcj::computeMemberTypes)));
   }
 
   protected static ReferenceBinding[] computeMemberTypes(BindingTypeWithEcj owner) {
@@ -281,7 +283,9 @@ public class BindingTypeWithEcj extends AbstractTypeWithEcj {
   }
 
   protected static ReferenceBinding getEnclosingTypeBinding(BindingTypeWithEcj t) {
-    return t.m_binding.enclosingType();
+    synchronized (t.javaEnvWithEcj().lock()) {
+      return t.m_binding.enclosingType();
+    }
   }
 
   @Override
@@ -348,8 +352,8 @@ public class BindingTypeWithEcj extends AbstractTypeWithEcj {
   protected static TypeBinding[] computeTypeArguments(BindingTypeWithEcj type) {
     type.getSourceTypeBinding();
     var owner = type.m_binding;
-    if (owner instanceof ParameterizedTypeBinding) {
-      return ((ParameterizedTypeBinding) owner).arguments;
+    if (owner instanceof ParameterizedTypeBinding parameterized) {
+      return parameterized.arguments;
     }
     return Binding.NO_TYPES;
   }
@@ -360,7 +364,9 @@ public class BindingTypeWithEcj extends AbstractTypeWithEcj {
     if (m_binding.actualType() != null) {
       refType = m_binding.actualType();
     }
-    return refType.typeVariables();
+    synchronized (javaEnvWithEcj().lock()) {
+      return refType.typeVariables();
+    }
   }
 
   @Override
@@ -398,13 +404,7 @@ public class BindingTypeWithEcj extends AbstractTypeWithEcj {
    * if the type is a source type then return it, otherwise return null
    */
   protected SourceTypeBinding getSourceTypeBinding() {
-    return m_sourceTypeBindingRef.computeIfAbsentAndGet(() -> {
-      var b = nvl(m_binding.original(), m_binding);
-      if (b instanceof SourceTypeBinding) {
-        return (SourceTypeBinding) b;
-      }
-      return null;
-    });
+    return m_sourceTypeBindingRef.computeIfAbsentAndGet(() -> nvl(m_binding.original(), m_binding) instanceof SourceTypeBinding stb ? stb : null);
   }
 
   @Override
@@ -412,41 +412,32 @@ public class BindingTypeWithEcj extends AbstractTypeWithEcj {
     return m_binding.compoundName == null || m_binding.compoundName.length < 1;
   }
 
+  private TypeDeclaration sourceType() {
+    var scope = getInternalClassScope();
+    return scope == null ? null : scope.referenceContext;
+  }
+
   @Override
   public SourceRange getSource() {
     return m_source.computeIfAbsentAndGet(() -> {
-      var reference = nvl(m_binding.original(), m_binding);
-      if (reference instanceof SourceTypeBinding) {
-        var decl = ((SourceTypeBinding) reference).scope.referenceContext;
-        return javaEnvWithEcj().getSource(getCompilationUnit(), decl.declarationSourceStart, decl.declarationSourceEnd);
-      }
-      return null;
+      var decl = sourceType();
+      return decl == null ? null : javaEnvWithEcj().getSource(getCompilationUnit(), decl.declarationSourceStart, decl.declarationSourceEnd);
     });
   }
 
   @Override
   public SourceRange getSourceOfStaticInitializer() {
     return m_staticInitSource.computeIfAbsentAndGet(() -> {
-      if (m_binding instanceof SourceTypeBinding) {
-        var decl = ((SourceTypeBinding) m_binding).scope.referenceContext;
-        return Arrays.stream(decl.fields)
-            .filter(fieldDecl -> fieldDecl.type == null && fieldDecl.name == null)
-            .findAny()
-            .map(fieldDecl -> javaEnvWithEcj().getSource(getCompilationUnit(), fieldDecl.declarationSourceStart, fieldDecl.declarationSourceEnd))
-            .orElse(null);
-      }
-      return null;
+      var decl = sourceType();
+      return decl == null ? null : sourceOfStaticInitializer(decl, getCompilationUnit(), javaEnvWithEcj());
     });
   }
 
   @Override
   public SourceRange getJavaDoc() {
     return m_javaDocSource.computeIfAbsentAndGet(() -> {
-      if (m_binding instanceof SourceTypeBinding) {
-        var decl = ((SourceTypeBinding) m_binding).scope.referenceContext;
-        return createSourceRange(decl.javadoc, getCompilationUnit(), javaEnvWithEcj());
-      }
-      return null;
+      var decl = sourceType();
+      return decl == null ? null : createSourceRange(decl.javadoc, getCompilationUnit(), javaEnvWithEcj());
     });
   }
 }

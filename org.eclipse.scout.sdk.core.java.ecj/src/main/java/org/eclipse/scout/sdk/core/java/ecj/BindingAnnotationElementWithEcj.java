@@ -12,8 +12,9 @@ package org.eclipse.scout.sdk.core.java.ecj;
 import static org.eclipse.scout.sdk.core.java.ecj.SpiWithEcjUtils.findAnnotationValueDeclaration;
 import static org.eclipse.scout.sdk.core.java.ecj.SpiWithEcjUtils.findNewAnnotationElementIn;
 import static org.eclipse.scout.sdk.core.java.ecj.SpiWithEcjUtils.resolveCompiledValue;
+import static org.eclipse.scout.sdk.core.java.ecj.SpiWithEcjUtils.sourceOfAnnotationElement;
+import static org.eclipse.scout.sdk.core.java.ecj.SpiWithEcjUtils.sourceOfAnnotationExpression;
 
-import org.eclipse.jdt.internal.compiler.ast.Expression;
 import org.eclipse.jdt.internal.compiler.ast.MemberValuePair;
 import org.eclipse.jdt.internal.compiler.lookup.ElementValuePair;
 import org.eclipse.scout.sdk.core.java.ecj.metavalue.MetaValueFactory;
@@ -69,7 +70,9 @@ public class BindingAnnotationElementWithEcj extends AbstractJavaElementWithEcj<
   }
 
   protected static Object getAnnotationElementValue(BindingAnnotationElementWithEcj a) {
-    return a.m_binding.getValue();
+    synchronized (a.javaEnvWithEcj().lock()) {
+      return a.m_binding.getValue();
+    }
   }
 
   @Override
@@ -100,31 +103,11 @@ public class BindingAnnotationElementWithEcj extends AbstractJavaElementWithEcj<
 
   @Override
   public SourceRange getSource() {
-    return m_source.computeIfAbsentAndGet(() -> {
-      var pairDecl = memberValuePair();
-      if (pairDecl == null) {
-        return null;
-      }
-      return new SourceRange(pairDecl.toString(), pairDecl.sourceStart);
-    });
-  }
-
-  protected Expression getValueExpression() {
-    var pairDecl = memberValuePair();
-    if (pairDecl == null) {
-      return null;
-    }
-    return pairDecl.value;
+    return m_source.computeIfAbsentAndGet(() -> sourceOfAnnotationElement(this, memberValuePair(), javaEnvWithEcj()));
   }
 
   @Override
   public SourceRange getSourceOfExpression() {
-    return m_expressionSource.computeIfAbsentAndGet(() -> {
-      var expr = getValueExpression();
-      if (expr != null) {
-        return new SourceRange(expr.toString(), expr.sourceStart);
-      }
-      return null;
-    });
+    return m_expressionSource.computeIfAbsentAndGet(() -> sourceOfAnnotationExpression(this, memberValuePair(), javaEnvWithEcj()));
   }
 }

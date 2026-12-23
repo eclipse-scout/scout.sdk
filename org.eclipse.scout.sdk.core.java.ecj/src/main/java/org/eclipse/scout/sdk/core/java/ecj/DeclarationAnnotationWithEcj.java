@@ -12,7 +12,7 @@ package org.eclipse.scout.sdk.core.java.ecj;
 import static org.eclipse.scout.sdk.core.java.ecj.SpiWithEcjUtils.bindingToType;
 import static org.eclipse.scout.sdk.core.java.ecj.SpiWithEcjUtils.classScopeOf;
 import static org.eclipse.scout.sdk.core.java.ecj.SpiWithEcjUtils.declaringTypeOf;
-import static org.eclipse.scout.sdk.core.java.ecj.SpiWithEcjUtils.findNewAnnotationIn;
+import static org.eclipse.scout.sdk.core.java.ecj.SpiWithEcjUtils.findNewAnnotation;
 
 import java.util.Map;
 
@@ -47,7 +47,7 @@ public class DeclarationAnnotationWithEcj extends AbstractJavaElementWithEcj<IAn
 
   @Override
   public AnnotationSpi internalFindNewElement() {
-    return findNewAnnotationIn(getOwner(), getElementName());
+    return findNewAnnotation(this);
   }
 
   @Override
@@ -60,7 +60,9 @@ public class DeclarationAnnotationWithEcj extends AbstractJavaElementWithEcj<IAn
   }
 
   protected static TypeBinding getAnnotationTypeBinding(DeclarationAnnotationWithEcj a) {
-    return a.m_astNode.type.resolveType(classScopeOf(a.getOwner()));
+    synchronized (a.javaEnvWithEcj().lock()) {
+      return a.m_astNode.type.resolveType(classScopeOf(a.getOwner()));
+    }
   }
 
   @Override

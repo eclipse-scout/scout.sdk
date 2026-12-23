@@ -12,7 +12,7 @@ package org.eclipse.scout.sdk.core.java.ecj;
 import static java.util.Collections.emptyList;
 import static org.eclipse.scout.sdk.core.java.ecj.SpiWithEcjUtils.bindingToType;
 import static org.eclipse.scout.sdk.core.java.ecj.SpiWithEcjUtils.classScopeOf;
-import static org.eclipse.scout.sdk.core.java.ecj.SpiWithEcjUtils.compileExpression;
+import static org.eclipse.scout.sdk.core.java.ecj.SpiWithEcjUtils.compileInitializer;
 import static org.eclipse.scout.sdk.core.java.ecj.SpiWithEcjUtils.createDeclarationAnnotations;
 import static org.eclipse.scout.sdk.core.java.ecj.SpiWithEcjUtils.createSourceRange;
 import static org.eclipse.scout.sdk.core.java.ecj.SpiWithEcjUtils.getFieldFlags;
@@ -91,7 +91,7 @@ public class DeclarationFieldWithEcj extends AbstractMemberWithEcj<IField> imple
   }
 
   protected static Object computeConstantValue(DeclarationFieldWithEcj f) {
-    return compileExpression(f.m_astNode.initialization, null, f.javaEnvWithEcj());
+    return compileInitializer(f.m_astNode, classScopeOf(f), f.javaEnvWithEcj());
   }
 
   @Override
@@ -100,6 +100,10 @@ public class DeclarationFieldWithEcj extends AbstractMemberWithEcj<IField> imple
   }
 
   protected static TypeBinding getDataTypeBinding(DeclarationFieldWithEcj fd) {
+    if (fd.m_astNode.type == null) {
+      // enum constant
+      return fd.m_astNode.binding == null ? null : fd.m_astNode.binding.type;
+    }
     var tb = fd.m_astNode.type.resolvedType;
     if (tb != null) {
       return tb;
@@ -112,7 +116,7 @@ public class DeclarationFieldWithEcj extends AbstractMemberWithEcj<IField> imple
   @Override
   public TypeSpi getDataType() {
     return m_type.computeIfAbsentAndGet(() -> {
-      if (m_astNode.type == null) {
+      if (m_astNode instanceof Initializer) {
         // static { } section
         return javaEnvWithEcj().createVoidType();
       }

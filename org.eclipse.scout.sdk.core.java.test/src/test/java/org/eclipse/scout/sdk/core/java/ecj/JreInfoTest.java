@@ -11,11 +11,16 @@ package org.eclipse.scout.sdk.core.java.ecj;
 
 import static java.util.Arrays.asList;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.Objects;
 import java.util.regex.Pattern;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 /**
  * <h3>{@link JreInfoTest}</h3>
@@ -82,5 +87,16 @@ public class JreInfoTest {
     var version = JreInfo.parseVersion(asList(Pattern.compile("\\n").split(fileContent)));
     assertEquals(expectedJavaVersion, version);
     assertEquals(expectedFeatureLevel, JreInfo.computeFeatureLevel(Objects.requireNonNull(version)));
+  }
+
+  @Test
+  public void testResolveRtSourceZip(@TempDir Path dir) throws IOException {
+    var jre = Files.createDirectories(dir.resolve("jdk/jre/lib")).getParent();
+    assertNull(JreInfo.resolveRtSourceZip(null));
+    assertNull(JreInfo.resolveRtSourceZip(jre));
+    var outerZip = Files.createFile(dir.resolve("jdk/src.zip"));
+    assertEquals(outerZip, JreInfo.resolveRtSourceZip(jre));
+    var innerZip = Files.createFile(jre.resolve("lib/src.zip"));
+    assertEquals(innerZip, JreInfo.resolveRtSourceZip(jre));
   }
 }

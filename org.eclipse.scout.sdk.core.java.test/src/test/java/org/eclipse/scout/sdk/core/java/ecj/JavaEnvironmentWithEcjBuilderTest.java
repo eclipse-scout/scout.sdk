@@ -10,10 +10,16 @@
 package org.eclipse.scout.sdk.core.java.ecj;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
+import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.stream.Stream;
 
 import org.eclipse.scout.sdk.core.java.model.spi.ClasspathSpi;
 import org.junit.jupiter.api.Test;
@@ -30,6 +36,19 @@ public class JavaEnvironmentWithEcjBuilderTest {
     assertEquals(1, JavaEnvironmentWithEcjBuilder.bucketOf(createClasspathEntryMock(true), p -> false).intValue());
     assertEquals(2, JavaEnvironmentWithEcjBuilder.bucketOf(createClasspathEntryMock(false), p -> true).intValue());
     assertEquals(3, JavaEnvironmentWithEcjBuilder.bucketOf(createClasspathEntryMock(false), p -> false).intValue());
+  }
+
+  @Test
+  public void testSourceAttachmentsOfRelativePaths() {
+    var builder = JavaEnvironmentWithEcjBuilder.create();
+    var entries = new ArrayList<ClasspathEntry>();
+    builder.appendSourceAttachments(List.of(Path.of("target/classes"), Path.of("target/test-classes"), Path.of("not-existing.jar")), entries);
+    var expected = Stream.of("src/main/java", "src/test/java")
+        .map(builder.currentDirectory()::resolve)
+        .filter(Files::isDirectory)
+        .toList();
+    assertFalse(expected.isEmpty());
+    assertTrue(entries.stream().map(ClasspathEntry::path).toList().containsAll(expected));
   }
 
   private static ClasspathEntry createClasspathEntryMock(boolean isSource) {

@@ -18,15 +18,19 @@ import static org.eclipse.scout.sdk.core.java.ecj.SpiWithEcjUtils.createSourceRa
 import static org.eclipse.scout.sdk.core.java.ecj.SpiWithEcjUtils.getTypeFlags;
 import static org.eclipse.scout.sdk.core.java.ecj.SpiWithEcjUtils.hasDeprecatedAnnotation;
 import static org.eclipse.scout.sdk.core.java.ecj.SpiWithEcjUtils.qualifiedNameOf;
+import static org.eclipse.scout.sdk.core.java.ecj.SpiWithEcjUtils.sourceOfStaticInitializer;
 import static org.eclipse.scout.sdk.core.java.ecj.SpiWithEcjUtils.toTypeParameterSpi;
 
 import java.util.Arrays;
+import java.util.Collection;
 import java.util.List;
 import java.util.Objects;
+import java.util.function.Consumer;
 
 import org.eclipse.jdt.core.compiler.CharOperation;
 import org.eclipse.jdt.internal.compiler.ast.TypeDeclaration;
 import org.eclipse.jdt.internal.compiler.lookup.Binding;
+import org.eclipse.jdt.internal.compiler.lookup.SourceTypeBinding;
 import org.eclipse.jdt.internal.compiler.lookup.TypeBinding;
 import org.eclipse.jdt.internal.compiler.lookup.TypeConstants;
 import org.eclipse.scout.sdk.core.java.model.api.Flags;
@@ -90,13 +94,20 @@ public class DeclarationTypeWithEcj extends AbstractTypeWithEcj {
 
   @Override
   public TypeSpi internalFindNewElement() {
+    if (m_declaringType != null) {
+      var newDeclaringType = m_declaringType.internalFindNewElement();
+      return newDeclaringType == null ? null : findTypeWithSameName(newDeclaringType.getTypes());
+    }
     var newSpi = getJavaEnvironment().findType(getName());
     if (newSpi == null) {
       return null;
     }
-    return newSpi.getCompilationUnit()
-        .getTypes().stream()
-        .filter(declType -> declType.getName().equals(getName()))
+    return findTypeWithSameName(newSpi.getCompilationUnit().getTypes());
+  }
+
+  private TypeSpi findTypeWithSameName(Collection<? extends TypeSpi> candidates) {
+    return candidates.stream()
+        .filter(candidate -> candidate.getName().equals(getName()))
         .findFirst()
         .orElse(null);
   }
@@ -161,9 +172,22 @@ public class DeclarationTypeWithEcj extends AbstractTypeWithEcj {
     return m_annotations.computeIfAbsentAndGet(() -> createDeclarationAnnotations(javaEnvWithEcj(), this, m_astNode.annotations));
   }
 
+  /**
+   * Ensures that the types used in the declarations of the members are resolved.
+   */
+  private void resolveMembers(Consumer<SourceTypeBinding> resolver) {
+    if (m_astNode.binding == null) {
+      return;
+    }
+    synchronized (javaEnvWithEcj().lock()) {
+      resolver.accept(m_astNode.binding);
+    }
+  }
+
   @Override
   public List<FieldSpi> getFields() {
     return m_fields.computeIfAbsentAndGet(() -> {
+      resolveMembers(SourceTypeBinding::fields);
       var fields = m_astNode.fields;
       if (fields == null || fields.length < 1) {
         return emptyList();
@@ -177,6 +201,7 @@ public class DeclarationTypeWithEcj extends AbstractTypeWithEcj {
   @Override
   public List<MethodSpi> getMethods() {
     return m_methods.computeIfAbsentAndGet(() -> {
+      resolveMembers(SourceTypeBinding::methods);
       var methods = m_astNode.methods;
       if (methods == null || methods.length < 1) {
         return emptyList();
@@ -287,17 +312,7 @@ public class DeclarationTypeWithEcj extends AbstractTypeWithEcj {
 
   @Override
   public SourceRange getSourceOfStaticInitializer() {
-    return m_staticInitSource.computeIfAbsentAndGet(() -> {
-      var fields = m_astNode.fields;
-      if (fields == null) {
-        return null;
-      }
-      return Arrays.stream(fields)
-          .filter(fieldDecl -> fieldDecl.type == null && fieldDecl.name == null)
-          .findAny()
-          .map(fieldDecl -> javaEnvWithEcj().getSource(m_cu, fieldDecl.declarationSourceStart, fieldDecl.declarationSourceEnd))
-          .orElse(null);
-    });
+    return m_staticInitSource.computeIfAbsentAndGet(() -> sourceOfStaticInitializer(m_astNode, m_cu, javaEnvWithEcj()));
   }
 
   @Override

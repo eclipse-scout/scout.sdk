@@ -15,6 +15,7 @@ import static org.eclipse.scout.sdk.core.java.JavaTypes.arrayMarker;
 import static org.eclipse.scout.sdk.core.java.ecj.SpiWithEcjUtils.bindingToType;
 import static org.eclipse.scout.sdk.core.java.ecj.SpiWithEcjUtils.createBindingAnnotations;
 import static org.eclipse.scout.sdk.core.java.ecj.SpiWithEcjUtils.findNewTypeBinding;
+import static org.eclipse.scout.sdk.core.java.ecj.SpiWithEcjUtils.nvl;
 
 import java.util.List;
 import java.util.function.Supplier;
@@ -116,7 +117,8 @@ public class BindingArrayTypeWithEcj extends AbstractTypeWithEcj {
   @Override
   public String getName() {
     return m_name.computeIfAbsentAndGet(() -> {
-      var componentTypeName = getLeafComponentType().getName();
+      var componentType = getLeafComponentType();
+      var componentTypeName = nvl(componentType.getName(), componentType.getElementName()); // an unbounded wildcard has no name
       var b = new StringBuilder(componentTypeName.length() + (2 * m_arrayDimension));
       b.append(componentTypeName);
       b.append(arrayMarker(m_arrayDimension));

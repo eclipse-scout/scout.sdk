@@ -66,13 +66,14 @@ public abstract class AbstractSpiElement<API> {
    * 
    * @param function
    *          The function to call. The input to the function is never {@code null}.
-   * @return The result of the function call.
+   * @return The result of the function call or {@code null} if there is no new element or if it is of another kind than
+   *         this element.
    */
   @SuppressWarnings("unchecked")
   protected <T, R> R withNewElement(Function<T, R> function) {
     var newSpi = internalFindNewElement();
-    if (newSpi == null) {
-      // after a new resolve the item can always be missing afterward (e.g. it was deleted in the source)
+    if (!getClass().isInstance(newSpi)) {
+      // after a new resolve the item can always be missing or of another kind afterward (e.g. it was deleted in the source)
       return null;
     }
     return function.apply((T) newSpi);

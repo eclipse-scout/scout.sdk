@@ -135,14 +135,14 @@ public class DeclarationMethodWithEcj extends AbstractMemberWithEcj<IMethod> imp
   }
 
   private boolean isVarArgs() {
-    var arguments = m_astNode.arguments;
+    var arguments = m_astNode.arguments(true); // includes the record components for compact constructors
     return arguments != null && arguments.length > 0 && arguments[arguments.length - 1].isVarArgs();
   }
 
   @Override
   public List<MethodParameterSpi> getParameters() {
     return m_arguments.computeIfAbsentAndGet(() -> {
-      var arguments = m_astNode.arguments;
+      var arguments = m_astNode.arguments(true);
       if (arguments == null || arguments.length < 1) {
         return emptyList();
       }

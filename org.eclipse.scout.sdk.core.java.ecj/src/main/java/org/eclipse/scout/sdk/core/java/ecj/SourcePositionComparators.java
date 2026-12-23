@@ -42,11 +42,11 @@ final class SourcePositionComparators {
 
     static int getSourcePosition(TypeBinding rb) {
       var tb = nvl(rb.original(), rb);
-      if (!(tb instanceof SourceTypeBinding)) {
+      if (!(tb instanceof SourceTypeBinding stb)) {
         return UNKNOWN_SOURCE_POS;
       }
 
-      var decl = ((SourceTypeBinding) tb).scope.referenceContext;
+      var decl = stb.scope.referenceContext;
       if (decl == null) {
         return UNKNOWN_SOURCE_POS;
       }

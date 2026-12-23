@@ -64,8 +64,8 @@ public class DeclarationTypeParameterWithEcj extends AbstractJavaElementWithEcj<
     }
 
     synchronized (javaEnvWithEcj().lock()) {
-      if (scope instanceof ClassScope) {
-        r.resolveType((ClassScope) scope);
+      if (scope instanceof ClassScope classScope) {
+        r.resolveType(classScope);
       }
       else {
         r.resolveType((BlockScope) scope);

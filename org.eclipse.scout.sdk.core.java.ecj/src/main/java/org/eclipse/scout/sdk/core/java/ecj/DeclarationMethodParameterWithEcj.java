@@ -17,7 +17,7 @@ import static org.eclipse.scout.sdk.core.java.ecj.SpiWithEcjUtils.resolveTypeOfA
 
 import java.util.List;
 
-import org.eclipse.jdt.internal.compiler.ast.Argument;
+import org.eclipse.jdt.internal.compiler.ast.AbstractVariableDeclaration;
 import org.eclipse.jdt.internal.compiler.lookup.TypeBinding;
 import org.eclipse.scout.sdk.core.java.model.api.IMethodParameter;
 import org.eclipse.scout.sdk.core.java.model.api.internal.MethodParameterImplementor;
@@ -35,7 +35,7 @@ import org.eclipse.scout.sdk.core.util.SourceRange;
  */
 public class DeclarationMethodParameterWithEcj extends AbstractJavaElementWithEcj<IMethodParameter> implements MethodParameterSpi {
   private final DeclarationMethodWithEcj m_declaringMethod;
-  private final Argument m_astNode;
+  private final AbstractVariableDeclaration m_astNode;
   private final int m_index;
   private final FinalValue<String> m_name;
   private final FinalValue<TypeSpi> m_dataType;
@@ -43,7 +43,7 @@ public class DeclarationMethodParameterWithEcj extends AbstractJavaElementWithEc
   private final FinalValue<SourceRange> m_source;
   private int m_flags;
 
-  protected DeclarationMethodParameterWithEcj(AbstractJavaEnvironment env, DeclarationMethodWithEcj declaringMethod, Argument astNode, int index) {
+  protected DeclarationMethodParameterWithEcj(AbstractJavaEnvironment env, DeclarationMethodWithEcj declaringMethod, AbstractVariableDeclaration astNode, int index) {
     super(env);
     m_declaringMethod = Ensure.notNull(declaringMethod);
     m_astNode = Ensure.notNull(astNode);
@@ -69,7 +69,7 @@ public class DeclarationMethodParameterWithEcj extends AbstractJavaElementWithEc
     return new MethodParameterImplementor(this);
   }
 
-  public Argument getInternalArgument() {
+  public AbstractVariableDeclaration getInternalArgument() {
     return m_astNode;
   }
 

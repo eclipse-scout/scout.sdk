@@ -74,7 +74,10 @@ public class DeclarationCompilationUnitWithEcj extends AbstractJavaElementWithEc
   }
 
   protected TypeSpi findTypeBySimpleNameInternal(String simpleName, Scope scopeForTypeLookup) {
-    var type = scopeForTypeLookup.getType(simpleName.toCharArray());
+    TypeBinding type;
+    synchronized (javaEnvWithEcj().lock()) {
+      type = scopeForTypeLookup.getType(simpleName.toCharArray());
+    }
     if (type instanceof MissingTypeBinding || type instanceof ProblemReferenceBinding) {
       return null;
     }

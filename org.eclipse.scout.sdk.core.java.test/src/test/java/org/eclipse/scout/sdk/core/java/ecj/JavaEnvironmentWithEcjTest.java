@@ -21,10 +21,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicReference;
 
-import org.eclipse.jdt.internal.compiler.ast.MemberValuePair;
 import org.eclipse.jdt.internal.compiler.lookup.ElementValuePair;
 import org.eclipse.jdt.internal.compiler.lookup.ReferenceBinding;
-import org.eclipse.jdt.internal.compiler.lookup.TypeBinding;
 import org.eclipse.scout.sdk.core.java.JavaTypes;
 import org.eclipse.scout.sdk.core.java.model.CompilationUnitInfo;
 import org.eclipse.scout.sdk.core.java.model.api.IJavaEnvironment;
@@ -74,7 +72,6 @@ public class JavaEnvironmentWithEcjTest {
     assertNotNull(candidate);
     assertEquals(0, JavaEnvironmentWithEcjTest.<Map<Object, JavaElementSpi>> fieldValue(candidate, "m_elements").size());
     assertEquals(0, JavaEnvironmentWithEcjTest.<Map<ReferenceBinding, Map<String, ElementValuePair>>> fieldValue(candidate, "m_evpCache").size());
-    assertEquals(0, JavaEnvironmentWithEcjTest.<Map<TypeBinding, Map<String, MemberValuePair>>> fieldValue(candidate, "m_mvpCache").size());
     assertEquals(0, JavaEnvironmentWithEcjTest.<Map<CharBuffer, char[]>> fieldValue(candidate, "m_sourceCache").size());
     assertFalse(JavaEnvironmentWithEcjTest.<Collection<? extends ClasspathEntry>> fieldValue(candidate, "m_rawClassPath").isEmpty()); // classpath is preserved so that the environment can be reinitialized
     assertFalse(JavaEnvironmentWithEcjTest.<FinalValue<EcjAstCompiler>> fieldValue(candidate, "m_compiler").isSet());

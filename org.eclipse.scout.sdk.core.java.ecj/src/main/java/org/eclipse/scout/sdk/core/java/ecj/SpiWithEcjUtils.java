@@ -12,6 +12,7 @@ package org.eclipse.scout.sdk.core.java.ecj;
 import static java.util.Collections.emptyList;
 import static java.util.stream.Collectors.toList;
 
+import static org.eclipse.scout.sdk.core.log.SdkLog.onTrace;
 import java.lang.reflect.Array;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -35,7 +36,9 @@ import org.eclipse.jdt.internal.compiler.ast.ClassLiteralAccess;
 import org.eclipse.jdt.internal.compiler.ast.DoubleLiteral;
 import org.eclipse.jdt.internal.compiler.ast.Expression;
 import org.eclipse.jdt.internal.compiler.ast.FalseLiteral;
+import org.eclipse.jdt.internal.compiler.ast.FieldDeclaration;
 import org.eclipse.jdt.internal.compiler.ast.FloatLiteral;
+import org.eclipse.jdt.internal.compiler.ast.Initializer;
 import org.eclipse.jdt.internal.compiler.ast.IntLiteral;
 import org.eclipse.jdt.internal.compiler.ast.Literal;
 import org.eclipse.jdt.internal.compiler.ast.Location;
@@ -50,6 +53,7 @@ import org.eclipse.jdt.internal.compiler.ast.Reference;
 import org.eclipse.jdt.internal.compiler.ast.SingleMemberAnnotation;
 import org.eclipse.jdt.internal.compiler.ast.StringLiteral;
 import org.eclipse.jdt.internal.compiler.ast.TrueLiteral;
+import org.eclipse.jdt.internal.compiler.ast.TypeDeclaration;
 import org.eclipse.jdt.internal.compiler.ast.TypeParameter;
 import org.eclipse.jdt.internal.compiler.ast.UnaryExpression;
 import org.eclipse.jdt.internal.compiler.classfmt.ClassFileConstants;
@@ -68,9 +72,10 @@ import org.eclipse.jdt.internal.compiler.lookup.FieldBinding;
 import org.eclipse.jdt.internal.compiler.lookup.MethodBinding;
 import org.eclipse.jdt.internal.compiler.lookup.MethodScope;
 import org.eclipse.jdt.internal.compiler.lookup.MissingTypeBinding;
+import org.eclipse.jdt.internal.compiler.lookup.ParameterizedTypeBinding;
+import org.eclipse.jdt.internal.compiler.lookup.ProblemReferenceBinding;
 import org.eclipse.jdt.internal.compiler.lookup.ReferenceBinding;
 import org.eclipse.jdt.internal.compiler.lookup.Scope;
-import org.eclipse.jdt.internal.compiler.lookup.SourceTypeBinding;
 import org.eclipse.jdt.internal.compiler.lookup.TypeBinding;
 import org.eclipse.jdt.internal.compiler.lookup.TypeIds;
 import org.eclipse.jdt.internal.compiler.lookup.TypeVariableBinding;
@@ -82,6 +87,7 @@ import org.eclipse.scout.sdk.core.java.JavaTypes;
 import org.eclipse.scout.sdk.core.java.ecj.metavalue.MetaValueFactory;
 import org.eclipse.scout.sdk.core.java.model.api.Flags;
 import org.eclipse.scout.sdk.core.java.model.api.IMetaValue;
+import org.eclipse.scout.sdk.core.java.model.api.MissingTypeException;
 import org.eclipse.scout.sdk.core.java.model.spi.AbstractJavaEnvironment;
 import org.eclipse.scout.sdk.core.java.model.spi.AbstractSpiElement;
 import org.eclipse.scout.sdk.core.java.model.spi.AnnotatableSpi;
@@ -94,6 +100,7 @@ import org.eclipse.scout.sdk.core.java.model.spi.MethodParameterSpi;
 import org.eclipse.scout.sdk.core.java.model.spi.MethodSpi;
 import org.eclipse.scout.sdk.core.java.model.spi.TypeParameterSpi;
 import org.eclipse.scout.sdk.core.java.model.spi.TypeSpi;
+import org.eclipse.scout.sdk.core.log.SdkLog;
 import org.eclipse.scout.sdk.core.util.SdkException;
 import org.eclipse.scout.sdk.core.util.SourceRange;
 import org.eclipse.scout.sdk.core.util.Strings;
@@ -138,14 +145,26 @@ public final class SpiWithEcjUtils {
   /**
    * Finds the binding for the same type in the current compiler. If it no longer exists, the binding returned by the
    * lookup strategy is used, even if it is another type.
+   *
+   * @return The new binding or {@code null} if there is none, if it cannot be resolved or if only one of the types is an
+   *         array.
    */
   static TypeBinding findNewTypeBinding(JavaEnvironmentWithEcj env, TypeBinding old, Supplier<? extends TypeBinding> newElementLookupStrategy) {
     var candidate = newElementLookupStrategy.get();
-    if (candidate != null && Strings.equals(candidate.signableName(), old.signableName())) {
-      return candidate;
+    if (candidate == null || !Strings.equals(candidate.signableName(), old.signableName())) {
+      candidate = nvl(env.findNewBinding(old), candidate);
     }
-    var same = env.findNewBinding(old);
-    return same == null ? candidate : same;
+    var type = candidate instanceof WildcardBinding wildcard ? wildcard.allBounds() : candidate;
+    var isSameKind = old instanceof ArrayBinding ? type instanceof ArrayBinding : type instanceof ReferenceBinding;
+    return isSameKind && !isMissing(type) ? candidate : null;
+  }
+
+  private static boolean isMissing(TypeBinding binding) {
+    var type = binding.leafComponentType();
+    if (type instanceof ParameterizedTypeBinding parameterized) {
+      type = parameterized.genericType();
+    }
+    return type instanceof MissingTypeBinding || type instanceof ProblemReferenceBinding;
   }
 
   static TypeBinding findBindingWithKey(TypeBinding[] newBindings, char[] key) {
@@ -186,15 +205,129 @@ public final class SpiWithEcjUtils {
     return env.getSource(cu, node.sourceStart(), node.sourceEnd());
   }
 
-  static AnnotationSpi findNewAnnotationIn(AnnotatableSpi owner, String typeName) {
+  /**
+   * Finds the annotation of the same type on the new owner. If the annotation is repeated, the one at the same position
+   * is returned.
+   */
+  static AnnotationSpi findNewAnnotation(AnnotationSpi old) {
+    var owner = old.getOwner();
     var newOwner = (AnnotatableSpi) ((AbstractSpiElement<?>) owner).internalFindNewElement();
     if (newOwner == null) {
       return null;
     }
-    return newOwner.getAnnotations().stream()
-        .filter(a -> typeName.equals(a.getElementName()))
-        .findAny()
+    var typeName = annotationTypeNameOf(old);
+    var position = annotationsWithType(owner, typeName).indexOf(old);
+    return annotationsWithType(newOwner, typeName).stream()
+        .skip(Math.max(position, 0))
+        .findFirst()
         .orElse(null);
+  }
+
+  private static List<AnnotationSpi> annotationsWithType(AnnotatableSpi owner, String typeName) {
+    return owner.getAnnotations().stream()
+        .filter(annotation -> typeName.equals(annotationTypeNameOf(annotation)))
+        .collect(toList());
+  }
+
+  /**
+   * @return The fully qualified name of the annotation type. Also available if the type cannot be resolved.
+   */
+  private static String annotationTypeNameOf(AnnotationSpi annotation) {
+    var type = switch (annotation) {
+      case BindingAnnotationWithEcj binding -> BindingAnnotationWithEcj.getBindingAnnotationType(binding);
+      case DeclarationAnnotationWithEcj declaration -> DeclarationAnnotationWithEcj.getAnnotationTypeBinding(declaration);
+      default -> throw new SdkException("Unknown annotation type: {}", annotation.getClass().getName());
+    };
+    return type == null ? "" : qualifiedNameOf(type.qualifiedPackageName(), type.qualifiedSourceName());
+  }
+
+  /**
+   * @return The source of the {@code static} initializer or {@code null} if there is none.
+   */
+  static SourceRange sourceOfStaticInitializer(TypeDeclaration declaration, CompilationUnitSpi cu, JavaEnvironmentWithEcj env) {
+    if (declaration.fields == null) {
+      return null;
+    }
+    return Arrays.stream(declaration.fields)
+        .filter(field -> field instanceof Initializer && field.isStatic())
+        .findFirst()
+        .map(field -> env.getSource(cu, field.declarationSourceStart, field.declarationSourceEnd))
+        .orElse(null);
+  }
+
+  static SourceRange sourceOfAnnotationElement(JavaElementSpi element, MemberValuePair declaration, JavaEnvironmentWithEcj env) {
+    if (declaration == null) {
+      return null;
+    }
+    return sourceOfAnnotationElement(element, declaration.sourceStart, declaration.value == null ? declaration.sourceEnd : endOf(declaration.value), env);
+  }
+
+  static SourceRange sourceOfAnnotationExpression(JavaElementSpi element, MemberValuePair declaration, JavaEnvironmentWithEcj env) {
+    if (declaration == null || declaration.value == null) {
+      return null;
+    }
+    return sourceOfAnnotationElement(element, declaration.value.sourceStart, endOf(declaration.value), env);
+  }
+
+  private static SourceRange sourceOfAnnotationElement(JavaElementSpi element, int start, int end, JavaEnvironmentWithEcj env) {
+    return env.getSource(declaringTypeOf(element).getCompilationUnit(), start, end);
+  }
+
+  private static int endOf(Expression expression) {
+    return expression instanceof Annotation annotation ? annotation.declarationSourceEnd : expression.sourceEnd;
+  }
+
+  /**
+   * Computes the value of a field.
+   *
+   * @return The compiled value as returned by {@link #compileExpression(Expression, ClassScope, JavaEnvironmentWithEcj)}.
+   */
+  static Object compileInitializer(FieldDeclaration field, ClassScope scope, JavaEnvironmentWithEcj env) {
+    synchronized (env.lock()) {
+      if (field.initialization != null && field.binding != null) {
+        var declaringType = scope.referenceContext;
+        field.resolve(field.isStatic() ? declaringType.staticInitializerScope : declaringType.initializerScope);
+        var constant = constantOf(field.binding, env);
+        if (constant != null) {
+          return constant;
+        }
+      }
+      return compileExpression(field.initialization, scope, env);
+    }
+  }
+
+  /**
+   * Resolves the annotations of an element declared in a compilation unit including their values.
+   */
+  static void resolveAnnotations(AnnotatableSpi owner, JavaEnvironmentWithEcj env) {
+    synchronized (env.lock()) {
+      if (owner instanceof DeclarationMethodParameterWithEcj parameter) {
+        var method = parameter.getDeclaringMethod().getInternalMethodDeclaration().binding;
+        if (method != null) {
+          method.getParameterAnnotations();
+        }
+        return;
+      }
+      var binding = switch (owner) {
+        case DeclarationTypeWithEcj type -> type.getInternalTypeDeclaration().binding;
+        case DeclarationFieldWithEcj field -> field.getInternalFieldDeclaration().binding;
+        case DeclarationMethodWithEcj method -> method.getInternalMethodDeclaration().binding;
+        default -> null;
+      };
+      if (binding != null) {
+        binding.getAnnotations();
+      }
+    }
+  }
+
+  /**
+   * @return The constant value of the field or {@code null} if it is not a constant.
+   */
+  static Constant constantOf(FieldBinding field, JavaEnvironmentWithEcj env) {
+    synchronized (env.lock()) {
+      var constant = field.constant();
+      return Constant.NotAConstant.equals(constant) ? null : constant;
+    }
   }
 
   static AnnotationElementSpi findNewAnnotationElementIn(AnnotationSpi annotation, String name) {
@@ -212,9 +345,19 @@ public final class SpiWithEcjUtils {
     }
 
     return newType.getMethods().stream()
-        .filter(newM -> methodId.equals(newM.getMethodId()))
+        .filter(newM -> hasMethodId(newM, methodId))
         .findFirst()
         .orElse(null);
+  }
+
+  private static boolean hasMethodId(MethodSpi method, String methodId) {
+    try {
+      return methodId.equals(method.getMethodId());
+    }
+    catch (MissingTypeException e) {
+      SdkLog.debug("Parameter types of method '{}' cannot be resolved.", method.getElementName(), onTrace(e));
+      return false;
+    }
   }
 
   static String qualifiedNameOf(char[] pck, char[] sourceName) {
@@ -377,8 +520,8 @@ public final class SpiWithEcjUtils {
     if (t instanceof DeclarationTypeWithEcj declarationType) {
       return declarationType.getInternalTypeDeclaration().scope;
     }
-    if (t instanceof AbstractTypeWithEcj type && type.getInternalBinding() instanceof SourceTypeBinding stb) {
-      return stb.scope;
+    if (t instanceof BindingTypeWithEcj bindingType) {
+      return bindingType.getInternalClassScope();
     }
     return null;
   }
@@ -420,30 +563,34 @@ public final class SpiWithEcjUtils {
     return a;
   }
 
+  @SuppressWarnings("squid:S1168")
+  private static Annotation[] declaredAnnotationsOf(AnnotatableSpi owner) {
+    return switch (owner) {
+      case BindingTypeWithEcj type -> {
+        var scope = type.getInternalClassScope();
+        yield scope == null ? null : scope.referenceContext.annotations;
+      }
+      case BindingMethodWithEcj method -> {
+        var declaration = sourceMethodOf(method);
+        yield declaration == null ? null : declaration.annotations;
+      }
+      case BindingFieldWithEcj field -> annotationsOf(field.sourceField());
+      case BindingMethodParameterWithEcj parameter -> annotationsOf(parameter.parameterDeclaration());
+      case DeclarationTypeWithEcj type -> type.getInternalTypeDeclaration().annotations;
+      case DeclarationMethodWithEcj method -> method.getInternalMethodDeclaration().annotations;
+      case DeclarationFieldWithEcj field -> field.getInternalFieldDeclaration().annotations;
+      case DeclarationMethodParameterWithEcj parameter -> parameter.getInternalArgument().annotations;
+      default -> null;
+    };
+  }
+
+  @SuppressWarnings("squid:S1168")
+  private static Annotation[] annotationsOf(AbstractVariableDeclaration declaration) {
+    return declaration == null ? null : declaration.annotations;
+  }
+
   static Annotation findAnnotationDeclaration(AnnotationSpi annotationSpi) {
-    Annotation[] declaredAnnotations = null;
-    var owner = annotationSpi.getOwner();
-    if (owner instanceof AbstractTypeWithEcj type) {
-      var b = type.getInternalBinding();
-      b = nvl(b.actualType(), b);
-      if (b instanceof SourceTypeBinding stb) {
-        declaredAnnotations = stb.scope.referenceContext.annotations;
-      }
-    }
-    else if (owner instanceof BindingMethodWithEcj method) {
-      var b = method.getInternalBinding();
-      var sourceMethod = sourceMethodOf(b);
-      if (sourceMethod != null) {
-        declaredAnnotations = sourceMethod.annotations;
-      }
-    }
-    else if (owner instanceof BindingFieldWithEcj field) {
-      var b = field.getInternalBinding();
-      b = nvl(b.original(), b);
-      if (b.sourceField() != null) {
-        declaredAnnotations = b.sourceField().annotations;
-      }
-    }
+    var declaredAnnotations = declaredAnnotationsOf(annotationSpi.getOwner());
     if (declaredAnnotations != null && annotationSpi instanceof BindingAnnotationWithEcj bindingAnnotation) {
       var binding = bindingAnnotation.getInternalBinding();
 
@@ -479,9 +626,10 @@ public final class SpiWithEcjUtils {
     if (annotationDeclaration == null) {
       return null;
     }
-    var v = new FindMemberValuePairVisitor(a.getInternalBinding());
-    annotationDeclaration.traverse(v, (BlockScope) null);
-    return v.getResult();
+    return Arrays.stream(annotationDeclaration.memberValuePairs())
+        .filter(pair -> pair.compilerElementPair == a.getInternalBinding())
+        .findFirst()
+        .orElse(null);
   }
 
   static List<BindingAnnotationWithEcj> createBindingAnnotations(AnnotatableSpi owner, Binding binding) {
@@ -518,8 +666,14 @@ public final class SpiWithEcjUtils {
    * transform this {@link Expression} to a compiled binding value of type {@link Constant}, {@link TypeBinding},
    * {@link FieldBinding}, {@link AnnotationBinding}
    */
-  @SuppressWarnings("pmd:NPathComplexity")
   static Object compileExpression(Expression expression, ClassScope scopeForTypeLookup, JavaEnvironmentWithEcj env) {
+    synchronized (env.lock()) {
+      return compileExpressionLocked(expression, scopeForTypeLookup, env);
+    }
+  }
+
+  @SuppressWarnings("pmd:NPathComplexity")
+  private static Object compileExpressionLocked(Expression expression, ClassScope scopeForTypeLookup, JavaEnvironmentWithEcj env) {
     //noinspection IfCanBeSwitch
     if (expression == null) {
       return null;
@@ -560,9 +714,7 @@ public final class SpiWithEcjUtils {
         var type = classLiteral.type;
         if (type != null) {
           if (type.resolvedType == null && scopeForTypeLookup != null) {
-            synchronized (env.lock()) {
-              type.resolveType(scopeForTypeLookup);
-            }
+            type.resolveType(scopeForTypeLookup);
           }
           val = type.resolvedType;
         }
@@ -572,9 +724,7 @@ public final class SpiWithEcjUtils {
     if (expression instanceof Annotation annotation) {
       var compilerAnnotation = annotation.getCompilerAnnotation();
       if (compilerAnnotation == null) {
-        synchronized (env.lock()) {
-          annotation.resolveType(scopeForTypeLookup.referenceContext.staticInitializerScope);
-        }
+        annotation.resolveType(scopeForTypeLookup.referenceContext.staticInitializerScope);
       }
       return annotation.getCompilerAnnotation();
     }
@@ -583,7 +733,7 @@ public final class SpiWithEcjUtils {
       if (expression instanceof NameReference nameReference) {
         var binding = nameReference.binding;
         if (binding != null && binding.kind() == Binding.FIELD) {
-          fieldBinding = (FieldBinding) binding;
+          fieldBinding = expression instanceof QualifiedNameReference qualifiedReference ? qualifiedReference.lastFieldBinding() : (FieldBinding) binding;
         }
         else if (expression instanceof QualifiedNameReference qualifiedReference) {
           var tokens = qualifiedReference.tokens;
@@ -591,7 +741,7 @@ public final class SpiWithEcjUtils {
           if (baseType instanceof ReferenceBinding ref) {
             var field = ref.getField(tokens[tokens.length - 1], true);
             if (field != null) {
-              return field;
+              return valueOf(field, env);
             }
           }
           var str = CharOperation.toString(tokens);
@@ -602,10 +752,21 @@ public final class SpiWithEcjUtils {
         fieldBinding = reference.fieldBinding();
       }
       if (fieldBinding != null) {
-        return fieldBinding;
+        return valueOf(fieldBinding, env);
       }
     }
     return ElementValuePair.getValue(expression);
+  }
+
+  /**
+   * @return The {@link Constant} of the field, the field itself if it is an enum constant or {@code null} otherwise.
+   */
+  private static Object valueOf(FieldBinding field, JavaEnvironmentWithEcj env) {
+    var constant = constantOf(field, env);
+    if (constant != null) {
+      return constant;
+    }
+    return (field.modifiers & ClassFileConstants.AccEnum) != 0 ? field : null;
   }
 
   /**
@@ -745,7 +906,7 @@ public final class SpiWithEcjUtils {
     }
     return annotations.stream()
         .filter(Objects::nonNull)
-        .anyMatch(annotation -> DEPRECATED_ANNOTATION_FQN.equals(annotation.getType().getName()));
+        .anyMatch(annotation -> DEPRECATED_ANNOTATION_FQN.equals(annotationTypeNameOf(annotation)));
   }
 
   private static final class FindAnnotationVisitor extends ASTVisitor {
@@ -782,26 +943,4 @@ public final class SpiWithEcjUtils {
       return m_result == null;
     }
   }
-
-  private static final class FindMemberValuePairVisitor extends ASTVisitor {
-    private final ElementValuePair m_binding;
-    private MemberValuePair m_result;
-
-    private FindMemberValuePairVisitor(ElementValuePair binding) {
-      m_binding = binding;
-    }
-
-    public MemberValuePair getResult() {
-      return m_result;
-    }
-
-    @Override
-    public boolean visit(MemberValuePair pair, BlockScope scope) {
-      if (pair.compilerElementPair == m_binding) {
-        m_result = pair;
-      }
-      return m_result == null;
-    }
-  }
-
 }

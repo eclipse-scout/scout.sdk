@@ -13,11 +13,13 @@ import static org.eclipse.scout.sdk.core.java.ecj.SpiWithEcjUtils.bindingToType;
 import static org.eclipse.scout.sdk.core.java.ecj.SpiWithEcjUtils.bindingsToTypes;
 import static org.eclipse.scout.sdk.core.java.ecj.SpiWithEcjUtils.classScopeOf;
 import static org.eclipse.scout.sdk.core.java.ecj.SpiWithEcjUtils.declaringTypeOf;
+import static org.eclipse.scout.sdk.core.java.ecj.SpiWithEcjUtils.sourceMethodOf;
 
 import java.util.ArrayList;
 import java.util.List;
 
 import org.eclipse.jdt.core.compiler.CharOperation;
+import org.eclipse.jdt.internal.compiler.ast.TypeParameter;
 import org.eclipse.jdt.internal.compiler.lookup.ReferenceBinding;
 import org.eclipse.jdt.internal.compiler.lookup.TypeConstants;
 import org.eclipse.jdt.internal.compiler.lookup.TypeVariableBinding;
@@ -121,17 +123,24 @@ public class BindingTypeParameterWithEcj extends AbstractJavaElementWithEcj<ITyp
     return m_declaringMember;
   }
 
+  @SuppressWarnings("squid:S1168")
+  private TypeParameter[] typeParameterDeclarations() {
+    if (m_declaringMember instanceof BindingMethodWithEcj method) {
+      var declaration = sourceMethodOf(method);
+      return declaration == null ? null : declaration.typeParameters();
+    }
+    var classScope = classScopeOf(m_declaringMember);
+    return classScope == null ? null : classScope.referenceContext.typeParameters;
+  }
+
   @Override
   public SourceRange getSource() {
     return m_source.computeIfAbsentAndGet(() -> {
-      var classScope = classScopeOf(this);
-      if (classScope == null) {
+      var declarations = typeParameterDeclarations();
+      if (declarations == null || m_index >= declarations.length) {
         return null;
       }
-      var decl = classScope.referenceContext.typeParameters[m_index];
-      if (decl == null) {
-        return null;
-      }
+      var decl = declarations[m_index];
       var cu = declaringTypeOf(this).getCompilationUnit();
       return javaEnvWithEcj().getSource(cu, decl.declarationSourceStart, decl.declarationSourceEnd);
     });

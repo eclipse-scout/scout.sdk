@@ -11,15 +11,18 @@ package org.eclipse.scout.sdk.core.java.ecj;
 
 import static java.util.Collections.emptyList;
 import static org.eclipse.scout.sdk.core.java.ecj.SpiWithEcjUtils.bindingToType;
-import static org.eclipse.scout.sdk.core.java.ecj.SpiWithEcjUtils.compileExpression;
+import static org.eclipse.scout.sdk.core.java.ecj.SpiWithEcjUtils.compileInitializer;
+import static org.eclipse.scout.sdk.core.java.ecj.SpiWithEcjUtils.constantOf;
 import static org.eclipse.scout.sdk.core.java.ecj.SpiWithEcjUtils.createBindingAnnotations;
 import static org.eclipse.scout.sdk.core.java.ecj.SpiWithEcjUtils.createSourceRange;
 import static org.eclipse.scout.sdk.core.java.ecj.SpiWithEcjUtils.getFieldFlags;
 import static org.eclipse.scout.sdk.core.java.ecj.SpiWithEcjUtils.hasDeprecatedAnnotation;
+import static org.eclipse.scout.sdk.core.java.ecj.SpiWithEcjUtils.nvl;
 import static org.eclipse.scout.sdk.core.java.ecj.SpiWithEcjUtils.resolveCompiledValue;
 
 import java.util.List;
 
+import org.eclipse.jdt.internal.compiler.ast.FieldDeclaration;
 import org.eclipse.jdt.internal.compiler.lookup.FieldBinding;
 import org.eclipse.jdt.internal.compiler.lookup.SourceTypeBinding;
 import org.eclipse.jdt.internal.compiler.lookup.TypeBinding;
@@ -115,7 +118,7 @@ public class BindingFieldWithEcj extends AbstractMemberWithEcj<IField> implement
   }
 
   protected static Object getFieldValue(BindingFieldWithEcj f) {
-    return f.m_binding.constant();
+    return constantOf(f.m_binding, f.javaEnvWithEcj());
   }
 
   @Override
@@ -133,10 +136,14 @@ public class BindingFieldWithEcj extends AbstractMemberWithEcj<IField> implement
     var origBinding = field.m_binding.original();
     var refBinding = origBinding.declaringClass;
     if (refBinding instanceof SourceTypeBinding stb) {
-      var initEx = stb.scope.referenceContext.declarationOf(origBinding).initialization;
-      return compileExpression(initEx, stb.scope, javaEnvWithEcj());
+      var declaration = field.sourceField();
+      return declaration == null ? null : compileInitializer(declaration, stb.scope, javaEnvWithEcj());
     }
     return null;
+  }
+
+  FieldDeclaration sourceField() {
+    return nvl(m_binding.original(), m_binding).sourceField();
   }
 
   @Override
@@ -152,7 +159,7 @@ public class BindingFieldWithEcj extends AbstractMemberWithEcj<IField> implement
   @Override
   public SourceRange getSource() {
     return m_source.computeIfAbsentAndGet(() -> {
-      var decl = m_binding.sourceField();
+      var decl = sourceField();
       if (decl == null) {
         return null;
       }
@@ -163,7 +170,7 @@ public class BindingFieldWithEcj extends AbstractMemberWithEcj<IField> implement
   @Override
   public SourceRange getSourceOfInitializer() {
     return m_initializerSource.computeIfAbsentAndGet(() -> {
-      var decl = m_binding.sourceField();
+      var decl = sourceField();
       if (decl == null) {
         return null;
       }
@@ -174,7 +181,7 @@ public class BindingFieldWithEcj extends AbstractMemberWithEcj<IField> implement
   @Override
   public SourceRange getJavaDoc() {
     return m_javaDocSource.computeIfAbsentAndGet(() -> {
-      var decl = m_binding.sourceField();
+      var decl = sourceField();
       if (decl == null) {
         return null;
       }

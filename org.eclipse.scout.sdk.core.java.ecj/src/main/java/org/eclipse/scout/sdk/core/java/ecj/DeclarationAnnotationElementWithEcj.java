@@ -12,7 +12,10 @@ package org.eclipse.scout.sdk.core.java.ecj;
 import static org.eclipse.scout.sdk.core.java.ecj.SpiWithEcjUtils.classScopeOf;
 import static org.eclipse.scout.sdk.core.java.ecj.SpiWithEcjUtils.compileExpression;
 import static org.eclipse.scout.sdk.core.java.ecj.SpiWithEcjUtils.findNewAnnotationElementIn;
+import static org.eclipse.scout.sdk.core.java.ecj.SpiWithEcjUtils.resolveAnnotations;
 import static org.eclipse.scout.sdk.core.java.ecj.SpiWithEcjUtils.resolveCompiledValue;
+import static org.eclipse.scout.sdk.core.java.ecj.SpiWithEcjUtils.sourceOfAnnotationElement;
+import static org.eclipse.scout.sdk.core.java.ecj.SpiWithEcjUtils.sourceOfAnnotationExpression;
 
 import org.eclipse.jdt.internal.compiler.ast.MemberValuePair;
 import org.eclipse.scout.sdk.core.java.ecj.metavalue.MetaValueFactory;
@@ -29,16 +32,14 @@ public class DeclarationAnnotationElementWithEcj extends AbstractJavaElementWith
   private final AnnotationSpi m_declaringAnnotation;
   private final MemberValuePair m_astNode;
   private final String m_name;
-  private final boolean m_syntheticDefaultValue;
   private final FinalValue<IMetaValue> m_value;
   private final FinalValue<SourceRange> m_source;
   private final FinalValue<SourceRange> m_expressionSource;
 
-  protected DeclarationAnnotationElementWithEcj(AbstractJavaEnvironment env, AnnotationSpi declaringAnnotation, MemberValuePair astNode, boolean syntheticDefaultValue) {
+  protected DeclarationAnnotationElementWithEcj(AbstractJavaEnvironment env, AnnotationSpi declaringAnnotation, MemberValuePair astNode) {
     super(env);
     m_declaringAnnotation = declaringAnnotation;
     m_astNode = astNode;
-    m_syntheticDefaultValue = syntheticDefaultValue;
     m_name = new String(astNode.name);
     m_value = new FinalValue<>();
     m_source = new FinalValue<>();
@@ -74,7 +75,9 @@ public class DeclarationAnnotationElementWithEcj extends AbstractJavaElementWith
   }
 
   protected static Object resolveExpressionOf(DeclarationAnnotationElementWithEcj element) {
-    var scope = classScopeOf(element.getDeclaringAnnotation().getOwner());
+    var owner = element.getDeclaringAnnotation().getOwner();
+    resolveAnnotations(owner, element.javaEnvWithEcj());
+    var scope = classScopeOf(owner);
     return compileExpression(element.m_astNode.value, scope, element.javaEnvWithEcj());
   }
 
@@ -85,22 +88,16 @@ public class DeclarationAnnotationElementWithEcj extends AbstractJavaElementWith
 
   @Override
   public boolean isDefaultValue() {
-    return m_syntheticDefaultValue;
+    return false;
   }
 
   @Override
   public SourceRange getSource() {
-    return m_source.computeIfAbsentAndGet(() -> new SourceRange(m_astNode.toString(), m_astNode.sourceStart));
+    return m_source.computeIfAbsentAndGet(() -> sourceOfAnnotationElement(this, m_astNode, javaEnvWithEcj()));
   }
 
   @Override
   public SourceRange getSourceOfExpression() {
-    return m_expressionSource.computeIfAbsentAndGet(() -> {
-      var expr = m_astNode.value;
-      if (expr == null) {
-        return null;
-      }
-      return new SourceRange(expr.toString(), expr.sourceStart);
-    });
+    return m_expressionSource.computeIfAbsentAndGet(() -> sourceOfAnnotationExpression(this, m_astNode, javaEnvWithEcj()));
   }
 }

@@ -89,7 +89,7 @@ public class EcjAstCompiler extends org.eclipse.jdt.internal.compiler.Compiler {
   }
 
   /**
-   * @return null when no errors
+   * @return The messages of all compile errors. An empty {@link List} if there are none.
    */
   public List<String> getCompileErrors(CompilationUnitDeclaration unit) {
     synchronized (m_lock) {

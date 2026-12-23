@@ -83,7 +83,7 @@ public class AnnotationSourceTest {
     assertAnnotationArrayValues(a, "strings", MetaValueType.String, String.class, new String[]{"\"alpha\"", "\"alpha\""}, "{\"alpha\", ClassWithAnnotationConstants.ALPHA}");
     assertAnnotationArrayValues(a, "types", MetaValueType.Type, TypeImplementor.class, new String[]{"String.class", "String.class"}, "{String.class, String.class}");
     assertAnnotationArrayValues(a, "annos", MetaValueType.Annotation, AnnotationImplementor.class, new String[]{"*", "*"},
-        "{@AnnotationWithSingleValues(type = Integer.class,enumValue = RoundingMode.HALF_UP,num = 11,string = \"beta\",anno = @ValueAnnot(\"g1\")), @AnnotationWithSingleValues(type = Integer.class,enumValue = RoundingMode.HALF_DOWN,num = 12,string = ClassWithAnnotationConstants.BETA,anno = @ValueAnnot(\"g2\"))}");
+        "{ @AnnotationWithSingleValues(type = Integer.class, enumValue = RoundingMode.HALF_UP, num = 11, string = \"beta\", anno = @ValueAnnot(\"g1\")), @AnnotationWithSingleValues(type = Integer.class, enumValue = RoundingMode.HALF_DOWN, num = 12, string = ClassWithAnnotationConstants.BETA, anno = @ValueAnnot(\"g2\")), }");
     //deep check
     var annos0 = a.element("annos").orElseThrow().value().as(IAnnotation[].class)[0];
     assertAnnotationValue(annos0, "num", MetaValueType.Int, Integer.class, "11", "11");
@@ -106,7 +106,7 @@ public class AnnotationSourceTest {
     assertAnnotationArrayValues(a, "strings", MetaValueType.String, String.class, new String[]{"\"gamma\"", "\"gamma\""}, "{\"gamma\", ClassWithAnnotationConstants.GAMMA}");
     assertAnnotationArrayValues(a, "types", MetaValueType.Type, TypeImplementor.class, new String[]{"Float.class", "Float.class"}, "{Float.class, Float.class}");
     assertAnnotationArrayValues(a, "annos", MetaValueType.Annotation, AnnotationImplementor.class, new String[]{"*", "*"},
-        "{@AnnotationWithSingleValues(type = Double.class,enumValue = RoundingMode.HALF_EVEN,num = 31,string = \"delta\",anno = @ValueAnnot(\"g3\")), @AnnotationWithSingleValues(type = Double.class,enumValue = RoundingMode.HALF_EVEN,num = 32,string = ClassWithAnnotationConstants.DELTA,anno = @ValueAnnot(\"g4\"))}");
+        "{ @AnnotationWithSingleValues(type = Double.class, enumValue = RoundingMode.HALF_EVEN, num = 31, string = \"delta\", anno = @ValueAnnot(\"g3\")), @AnnotationWithSingleValues(type = Double.class, enumValue = RoundingMode.HALF_EVEN, num = 32, string = ClassWithAnnotationConstants.DELTA, anno = @ValueAnnot(\"g4\")), }");
     //deep check
     annos0 = a.element("annos").orElseThrow().value().as(IAnnotation[].class)[0];
     assertAnnotationValue(annos0, "num", MetaValueType.Int, Integer.class, "31", "31");

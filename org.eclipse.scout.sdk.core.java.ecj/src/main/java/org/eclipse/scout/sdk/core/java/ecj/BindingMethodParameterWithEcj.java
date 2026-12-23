@@ -12,10 +12,10 @@ package org.eclipse.scout.sdk.core.java.ecj;
 import static java.util.Collections.emptyList;
 import static org.eclipse.scout.sdk.core.java.ecj.SpiWithEcjUtils.bindingToType;
 import static org.eclipse.scout.sdk.core.java.ecj.SpiWithEcjUtils.createBindingAnnotations;
-import static org.eclipse.scout.sdk.core.java.ecj.SpiWithEcjUtils.sourceMethodOf;
 
 import java.util.List;
 
+import org.eclipse.jdt.internal.compiler.ast.AbstractVariableDeclaration;
 import org.eclipse.jdt.internal.compiler.lookup.AnnotationBinding;
 import org.eclipse.jdt.internal.compiler.lookup.TypeBinding;
 import org.eclipse.scout.sdk.core.java.model.api.IMethodParameter;
@@ -114,16 +114,18 @@ public class BindingMethodParameterWithEcj extends AbstractJavaElementWithEcj<IM
     return createBindingAnnotations(this, annotations[m_index]);
   }
 
+  AbstractVariableDeclaration parameterDeclaration() {
+    return m_declaringMethod.parameterDeclaration(m_index);
+  }
+
   @Override
   public SourceRange getSource() {
     return m_source.computeIfAbsentAndGet(() -> {
-      var declMethod = sourceMethodOf(m_declaringMethod);
-      if (declMethod != null) {
-        var cu = m_declaringMethod.getDeclaringType().getCompilationUnit();
-        var decl = declMethod.arguments[m_index];
-        return javaEnvWithEcj().getSource(cu, decl.declarationSourceStart, decl.declarationSourceEnd);
+      var decl = parameterDeclaration();
+      if (decl == null) {
+        return null;
       }
-      return null;
+      return javaEnvWithEcj().getSource(m_declaringMethod.getDeclaringType().getCompilationUnit(), decl.declarationSourceStart, decl.declarationSourceEnd);
     });
   }
 }

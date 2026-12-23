@@ -25,7 +25,7 @@ import static org.eclipse.scout.sdk.core.java.ecj.SpiWithEcjUtils.sourceMethodOf
 import java.util.ArrayList;
 import java.util.List;
 
-import org.eclipse.jdt.internal.compiler.ast.AbstractMethodDeclaration;
+import org.eclipse.jdt.internal.compiler.ast.AbstractVariableDeclaration;
 import org.eclipse.jdt.internal.compiler.lookup.MethodBinding;
 import org.eclipse.jdt.internal.compiler.lookup.ReferenceBinding;
 import org.eclipse.jdt.internal.compiler.lookup.TypeBinding;
@@ -153,44 +153,36 @@ public class BindingMethodWithEcj extends AbstractMemberWithEcj<IMethod> impleme
 
       List<MethodParameterSpi> result = new ArrayList<>(arguments.length);
       var originalBinding = m_binding.original();
-      var sourceMethod = m_binding.sourceMethod();
-      var originalSourceMethod = originalBinding.sourceMethod();
-
       for (var i = 0; i < arguments.length; i++) {
-        var name = getParamName(m_binding, sourceMethod, i);
+        var declaration = parameterDeclaration(i);
+        var name = getParamName(m_binding, i);
         if (name == null) {
-          name = getParamName(originalBinding, originalSourceMethod, i);
-          if (name == null) {
-            name = ("arg" + i).toCharArray();
-          }
+          name = getParamName(originalBinding, i);
         }
-
-        var flags = Flags.AccDefault;
-        if (sourceMethod != null && sourceMethod.arguments.length > i) {
-          flags = sourceMethod.arguments[i].modifiers;
+        if (name == null) {
+          name = declaration == null ? ("arg" + i).toCharArray() : declaration.name;
         }
-        else if (originalSourceMethod != null && originalSourceMethod.arguments.length > i) {
-          flags = originalSourceMethod.arguments[i].modifiers;
-        }
-
+        var flags = declaration == null ? Flags.AccDefault : declaration.modifiers;
         result.add(javaEnvWithEcj().createBindingMethodParameter(this, arguments[i], name, flags, i));
       }
       return result;
     });
   }
 
+  /**
+   * @return The declaration of the parameter at the given index or {@code null} if there is no source available. For
+   *         compact constructors this is the record component.
+   */
+  AbstractVariableDeclaration parameterDeclaration(int index) {
+    var sourceMethod = sourceMethodOf(m_binding);
+    var declarations = sourceMethod == null ? null : sourceMethod.arguments(true);
+    return declarations == null || index >= declarations.length ? null : declarations[index];
+  }
+
   @SuppressWarnings("squid:S1168") // return empty array instead of null
-  protected static char[] getParamName(MethodBinding b, AbstractMethodDeclaration sourceMethod, int paramIndex) {
-    if (b.parameterNames.length > paramIndex) {
-      return b.parameterNames[paramIndex];
-    }
-
-    if (sourceMethod != null && sourceMethod.arguments.length > paramIndex) {
-      return sourceMethod.arguments[paramIndex].name;
-    }
-
-    // if no parameter name info is in the class file
-    return null;
+  protected static char[] getParamName(MethodBinding b, int paramIndex) {
+    // empty if no parameter name info is in the class file
+    return b.parameterNames.length > paramIndex ? b.parameterNames[paramIndex] : null;
   }
 
   protected TypeVariableBinding[] getTypeVariables() {

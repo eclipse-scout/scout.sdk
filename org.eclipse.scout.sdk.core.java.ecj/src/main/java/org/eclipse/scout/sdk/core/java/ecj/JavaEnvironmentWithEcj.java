@@ -14,7 +14,6 @@ import static java.util.Collections.emptyMap;
 import static java.util.Collections.unmodifiableMap;
 import static org.eclipse.scout.sdk.core.java.ecj.SpiWithEcjUtils.bindingToType;
 import static org.eclipse.scout.sdk.core.java.ecj.SpiWithEcjUtils.qualifiedNameOf;
-import static org.eclipse.scout.sdk.core.java.ecj.SpiWithEcjUtils.sourceMethodOf;
 import static org.eclipse.scout.sdk.core.log.SdkLog.onTrace;
 import static org.eclipse.scout.sdk.core.util.Ensure.fail;
 
@@ -36,9 +35,8 @@ import java.util.function.Supplier;
 
 import org.eclipse.jdt.core.compiler.CharOperation;
 import org.eclipse.jdt.internal.compiler.ast.AbstractMethodDeclaration;
+import org.eclipse.jdt.internal.compiler.ast.AbstractVariableDeclaration;
 import org.eclipse.jdt.internal.compiler.ast.Annotation;
-import org.eclipse.jdt.internal.compiler.ast.AnnotationMethodDeclaration;
-import org.eclipse.jdt.internal.compiler.ast.Argument;
 import org.eclipse.jdt.internal.compiler.ast.CompilationUnitDeclaration;
 import org.eclipse.jdt.internal.compiler.ast.FieldDeclaration;
 import org.eclipse.jdt.internal.compiler.ast.ImportReference;
@@ -94,7 +92,6 @@ public class JavaEnvironmentWithEcj extends AbstractJavaEnvironment implements A
   // caches
   private final Map<Object, JavaElementSpi> m_elements; // all except TypeSpi. Types are stored in super class
   private final Map<ReferenceBinding, Map<String, ElementValuePair>> m_evpCache; // cache for annotation elements
-  private final Map<TypeBinding, Map<String, MemberValuePair>> m_mvpCache; // cache for annotation elements
   private final Map<CharBuffer /* file path */, char[] /* source contents */> m_sourceCache; // cache for file source
   private FinalValue<FileSystemWithOverride> m_fs;
   private FinalValue<EcjAstCompiler> m_compiler;
@@ -112,7 +109,6 @@ public class JavaEnvironmentWithEcj extends AbstractJavaEnvironment implements A
 
     m_elements = new ConcurrentHashMap<>();
     m_evpCache = new ConcurrentHashMap<>();
-    m_mvpCache = new ConcurrentHashMap<>();
     m_sourceCache = new HashMap<>(); // normal map is ok: all access is synchronized
     m_fs = new FinalValue<>();
     m_compiler = new FinalValue<>();
@@ -279,7 +275,6 @@ public class JavaEnvironmentWithEcj extends AbstractJavaEnvironment implements A
       cleanup();
       m_elements.clear();
       m_evpCache.clear();
-      m_mvpCache.clear();
       m_sourceCache.clear();
 
       var oldFs = m_fs.get();
@@ -433,12 +428,12 @@ public class JavaEnvironmentWithEcj extends AbstractJavaEnvironment implements A
    * </ul>
    */
   public SourceRange getSource(CompilationUnitSpi cu, int start, int end) {
-    if (!(cu instanceof DeclarationCompilationUnitWithEcj)) {
+    if (!(cu instanceof DeclarationCompilationUnitWithEcj declaration)) {
       return null;
     }
     assertInitialized();
 
-    var src = getSource(((DeclarationCompilationUnitWithEcj) cu).getInternalCompilationUnitDeclaration());
+    var src = getSource(declaration.getInternalCompilationUnitDeclaration());
     if (src == null) {
       return null;
     }
@@ -617,7 +612,7 @@ public class JavaEnvironmentWithEcj extends AbstractJavaEnvironment implements A
   public BindingFieldWithEcj createBindingField(AbstractTypeWithEcj declaringType, FieldBinding binding) {
     assertInitialized();
     synchronized (lock()) {
-      var key = new SameCompositeObject(binding);
+      var key = new SameCompositeObject(declaringType, binding);
       return (BindingFieldWithEcj) m_elements.computeIfAbsent(key, k -> new BindingFieldWithEcj(this, declaringType, binding));
     }
   }
@@ -625,7 +620,7 @@ public class JavaEnvironmentWithEcj extends AbstractJavaEnvironment implements A
   public BindingMethodWithEcj createBindingMethod(BindingTypeWithEcj declaringType, MethodBinding binding) {
     assertInitialized();
     synchronized (lock()) {
-      var key = new SameCompositeObject(binding);
+      var key = new SameCompositeObject(declaringType, binding);
       return (BindingMethodWithEcj) m_elements.computeIfAbsent(key, k -> new BindingMethodWithEcj(this, declaringType, binding));
     }
   }
@@ -662,11 +657,11 @@ public class JavaEnvironmentWithEcj extends AbstractJavaEnvironment implements A
     }
   }
 
-  public DeclarationAnnotationElementWithEcj createDeclarationAnnotationValue(AnnotationSpi declaringAnnotation, MemberValuePair astNode, boolean syntheticDefaultValue) {
+  public DeclarationAnnotationElementWithEcj createDeclarationAnnotationValue(AnnotationSpi declaringAnnotation, MemberValuePair astNode) {
     assertInitialized();
     synchronized (lock()) {
       var key = new SameCompositeObject(astNode);
-      return (DeclarationAnnotationElementWithEcj) m_elements.computeIfAbsent(key, k -> new DeclarationAnnotationElementWithEcj(this, declaringAnnotation, astNode, syntheticDefaultValue));
+      return (DeclarationAnnotationElementWithEcj) m_elements.computeIfAbsent(key, k -> new DeclarationAnnotationElementWithEcj(this, declaringAnnotation, astNode));
     }
   }
 
@@ -702,7 +697,7 @@ public class JavaEnvironmentWithEcj extends AbstractJavaEnvironment implements A
     }
   }
 
-  public DeclarationMethodParameterWithEcj createDeclarationMethodParameter(DeclarationMethodWithEcj declaringMethod, Argument astNode, int index) {
+  public DeclarationMethodParameterWithEcj createDeclarationMethodParameter(DeclarationMethodWithEcj declaringMethod, AbstractVariableDeclaration astNode, int index) {
     assertInitialized();
     synchronized (lock()) {
       var key = new SameCompositeObject(astNode);
@@ -740,7 +735,7 @@ public class JavaEnvironmentWithEcj extends AbstractJavaEnvironment implements A
 
   @Override
   public PackageSpi getPackage(String name) {
-    return createPackage(name);
+    return createPackage(Strings.isEmpty(name) ? null : name);
   }
 
   public SyntheticCompilationUnitWithEcj createSyntheticCompilationUnit(BindingTypeWithEcj mainType) {
@@ -780,38 +775,6 @@ public class JavaEnvironmentWithEcj extends AbstractJavaEnvironment implements A
       }
       else {
         defaultValues.put(name, null);
-      }
-    }
-    return unmodifiableMap(defaultValues);
-  }
-
-  public Map<String, MemberValuePair> getDeclarationAnnotationSyntheticDefaultValues(TypeBinding typeBinding) {
-    assertInitialized();
-    synchronized (lock()) {
-      return m_mvpCache.computeIfAbsent(typeBinding, JavaEnvironmentWithEcj::computeDeclarationAnnotationSyntheticDefaultValues);
-    }
-  }
-
-  protected static Map<String, MemberValuePair> computeDeclarationAnnotationSyntheticDefaultValues(TypeBinding typeBinding) {
-    var valueMethods = ((ReferenceBinding) typeBinding).methods();
-    if (valueMethods == null || valueMethods.length < 1) {
-      return emptyMap();
-    }
-
-    valueMethods = Arrays.copyOf(valueMethods, valueMethods.length);
-    Arrays.sort(valueMethods, MethodBindingComparator.INSTANCE);
-
-    Map<String, MemberValuePair> defaultValues = LinkedHashMap.newLinkedHashMap(valueMethods.length);
-    for (var mb : valueMethods) {
-      var name = new String(mb.selector);
-      var md0 = Ensure.notNull(sourceMethodOf(mb), "binding is binary. Source method could not be found.");
-      if (md0 instanceof AnnotationMethodDeclaration md) {
-        if (md.defaultValue != null) {
-          defaultValues.put(name, new MemberValuePair(mb.selector, md.defaultValue.sourceStart, md.defaultValue.sourceEnd, md.defaultValue));
-        }
-        else {
-          defaultValues.put(name, null);
-        }
       }
     }
     return unmodifiableMap(defaultValues);
