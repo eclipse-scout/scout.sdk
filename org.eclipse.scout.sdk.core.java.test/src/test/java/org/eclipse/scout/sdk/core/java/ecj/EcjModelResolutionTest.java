@@ -305,6 +305,58 @@ public class EcjModelResolutionTest {
   }
 
   @Test
+  public void testPackagesInSeveralFolders(@TempDir Path dir) throws IOException {
+    var builder = JavaEnvironmentWithEcjBuilder.create().withRunningClasspath(false);
+    for (var i = 0; i < 4; i++) {
+      builder.withAbsoluteSourcePath(Files.createDirectories(dir.resolve("src" + i)).toString());
+    }
+    writeType(dir.resolve("src0"), "a", "First", "");
+    writeType(dir.resolve("src1"), "a.b", "Second", "extends a.First");
+    writeType(dir.resolve("src2"), "a.b", "Third", "extends Second");
+    writeType(dir.resolve("src2"), "x.y.z", "Deep", "{ a.b.Third f; } class Secondary");
+    writeType(dir.resolve("src3"), "a", "First", "extends Shadowed");
+    writeType(dir.resolve("src3"), "", "InDefaultPackage", "");
+    builder.accept(env -> {
+      for (var missing : List.of("a.Third", "a.b.First", "a.b.c.First", "x.Deep", "x.y.Deep", "A.First", "a.B.Second", "a.b.second")) {
+        assertFalse(env.exists(missing), missing);
+      }
+      assertEquals("a.b.Third", env.requireType("x.y.z.Deep").fields().first().orElseThrow().dataType().name());
+      assertEquals(List.of("a.b.Third", "a.b.Second", "a.First", "java.lang.Object"), env.requireType("a.b.Third").superTypes().stream().map(IType::name).toList());
+      assertTrue(env.exists("InDefaultPackage"));
+      assertTrue(env.exists("java.util.concurrent.atomic.AtomicLong"));
+
+      env.registerCompilationUnitOverride("package only.registered; class New extends a.b.Second { }", "only.registered", "New.java");
+      assertEquals("a.b.Second", env.requireType("only.registered.New").requireSuperClass().name());
+
+      writeType(dir.resolve("src3"), "added.later", "Type", "extends a.First");
+      env.reload();
+      assertEquals("a.First", env.requireType("added.later.Type").requireSuperClass().name());
+    });
+  }
+
+  private static void writeType(Path sourceFolder, String packageName, String name, String declaration) {
+    var folder = sourceFolder.resolve(packageName.replace('.', '/'));
+    try {
+      Files.createDirectories(folder);
+    }
+    catch (IOException e) {
+      throw new UncheckedIOException(e);
+    }
+    write(folder.resolve(name + ".java"), (packageName.isEmpty() ? "" : "package " + packageName + "; ") + "public class " + name + ' ' + declaration + " { }");
+  }
+
+  @Test
+  public void testNameWithInvalidPathCharacters(@TempDir Path dir) {
+    writeType(dir, "p", "A", "");
+    JavaEnvironmentWithEcjBuilder.create().withRunningClasspath(false).withAbsoluteSourcePath(dir.toString()).accept(env -> {
+      for (var name : List.of("p.\0.A", "p\0q.A", "p.A<java.lang.String>", "p.A<p.B>")) {
+        assertFalse(env.exists(name));
+      }
+      assertTrue(env.exists("p.A"));
+    });
+  }
+
+  @Test
   public void testReloadWithMissingParameterTypes() {
     forEachModel(Map.of("A", "class A { void m(Missing a) { } void m(Other a) { } void m(java.util.List<Missing> a, Missing[] b) { } void z(String s) { } }"), type -> {
       var methods = type.methods().stream().toList();

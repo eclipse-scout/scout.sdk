@@ -9,10 +9,16 @@
  */
 package org.eclipse.scout.sdk.core.java.ecj;
 
+import java.io.File;
 import java.io.PrintWriter;
+import java.util.Arrays;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.Set;
+import java.util.function.Supplier;
 
 import org.eclipse.jdt.core.compiler.CharOperation;
+import org.eclipse.jdt.internal.compiler.batch.ClasspathDirectory;
 import org.eclipse.jdt.internal.compiler.batch.FileSystem;
 import org.eclipse.jdt.internal.compiler.env.NameEnvironmentAnswer;
 import org.eclipse.jdt.internal.compiler.lookup.ModuleBinding;
@@ -28,12 +34,52 @@ public class FileSystemWithOverride extends FileSystem {
   private final JreInfo m_jreInfo;
   private final CompilationUnitOverrideSupport m_overrideSupport;
   private final Set<ClasspathEntry> m_cpEntries;
+  private final Classpath[] m_allClasspaths;
+  private final Map<String, Classpath[]> m_classpathsByPackage;
 
   protected FileSystemWithOverride(ClasspathBuilder cp, CompilationUnitOverrideSupport overrideSupport) {
     super(cp.fullClasspath().toArray(new Classpath[0]), null, false, new PrintWriter(new SdkLogWriter()));
     m_jreInfo = cp.jreInfo();
     m_cpEntries = cp.userClasspathEntries();
     m_overrideSupport = overrideSupport;
+    m_allClasspaths = classpaths;
+    m_classpathsByPackage = new HashMap<>();
+  }
+
+  /**
+   * Executes a search using only the classpath entries that may contain the given package. This is much faster if there
+   * are many folders on the classpath.
+   */
+  private <T> T searchInPackage(char[][] packageName, Supplier<T> search) {
+    classpaths = classpathsOf(packageName);
+    try {
+      return search.get();
+    }
+    finally {
+      classpaths = m_allClasspaths;
+    }
+  }
+
+  /**
+   * @return All classpath entries except the folders that do not contain the given package.
+   */
+  private Classpath[] classpathsOf(char[][] packageName) {
+    if (packageName == null || packageName.length < 1) {
+      return m_allClasspaths;
+    }
+
+    var relativePath = CharOperation.toString(packageName).replace('.', '/');
+    var existing = m_classpathsByPackage.get(relativePath);
+    if (existing != null) {
+      return existing;
+    }
+
+    // a folder can only contain the package if it contains the parent package
+    var result = Arrays.stream(classpathsOf(CharOperation.subarray(packageName, 0, packageName.length - 1)))
+        .filter(classpath -> !(classpath instanceof ClasspathDirectory) || new File(classpath.getPath(), relativePath).isDirectory())
+        .toArray(Classpath[]::new);
+    m_classpathsByPackage.put(relativePath, result);
+    return result;
   }
 
   private NameEnvironmentAnswer searchInOverrideSupport(char[] typeName, char[][] packageName) {
@@ -56,7 +102,7 @@ public class FileSystemWithOverride extends FileSystem {
 
   @Override
   public char[][] getModulesDeclaringPackage(char[][] packageName, char[] moduleName) {
-    var classpathModules = super.getModulesDeclaringPackage(packageName, moduleName);
+    var classpathModules = searchInPackage(packageName, () -> super.getModulesDeclaringPackage(packageName, moduleName));
     if (hasModule(moduleName)) {
       return classpathModules; // no need to check in override as Scout does not support the module system
     }
@@ -107,7 +153,7 @@ public class FileSystemWithOverride extends FileSystem {
         return answer;
       }
     }
-    return super.findType(compoundName, moduleName);
+    return searchInPackage(CharOperation.subarray(compoundName, 0, compoundName.length - 1), () -> super.findType(compoundName, moduleName));
   }
 
   @Override
@@ -118,7 +164,7 @@ public class FileSystemWithOverride extends FileSystem {
         return answer;
       }
     }
-    return super.findType(typeName, packageName, moduleName);
+    return searchInPackage(packageName, () -> super.findType(typeName, packageName, moduleName));
   }
 
   @Override
@@ -159,6 +205,7 @@ public class FileSystemWithOverride extends FileSystem {
   @Override
   public void cleanup() {
     m_cpEntries.clear();
+    m_classpathsByPackage.clear();
     super.cleanup();
   }
 }
