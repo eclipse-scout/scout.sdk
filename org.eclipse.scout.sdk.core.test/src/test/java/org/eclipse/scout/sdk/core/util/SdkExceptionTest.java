@@ -54,7 +54,7 @@ public class SdkExceptionTest {
       throw new SdkException(new Exception("inner"));
     }
     catch (SdkException e) {
-      assertEquals("", e.getMessage());
+      assertEquals("java.lang.Exception: inner", e.getMessage());
       assertEquals("inner", e.getCause().getMessage());
     }
   }

@@ -44,6 +44,6 @@ public class SdkException extends RuntimeException {
   }
 
   public SdkException(Throwable cause) {
-    this("", cause);
+    super(cause);
   }
 }
