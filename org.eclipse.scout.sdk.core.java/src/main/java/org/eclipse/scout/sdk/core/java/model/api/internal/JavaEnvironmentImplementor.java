@@ -10,7 +10,6 @@
 package org.eclipse.scout.sdk.core.java.model.api.internal;
 
 import static java.util.Comparator.comparingInt;
-import static java.util.stream.Collectors.toList;
 import static org.eclipse.scout.sdk.core.util.Ensure.newFail;
 import static org.eclipse.scout.sdk.core.util.Strings.toCharArray;
 
@@ -228,7 +227,7 @@ public class JavaEnvironmentImplementor implements IJavaEnvironment {
       }
       return sorter.stream()
           .map(P_ClasspathComposite::entry)
-          .collect(toList());
+          .toList();
     });
   }
 

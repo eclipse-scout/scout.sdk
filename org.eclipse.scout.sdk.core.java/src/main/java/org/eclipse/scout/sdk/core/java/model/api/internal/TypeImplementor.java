@@ -421,8 +421,7 @@ public class TypeImplementor extends AbstractMemberImplementor<TypeSpi> implemen
     }
     var myName = name();
     var unboxed = JavaTypes.unboxToPrimitive(myName);
-    //noinspection StringEquality
-    if (unboxed == myName) {
+    if (Objects.equals(unboxed, myName)) {
       return this; // there is no primitive type for this type
     }
     return javaEnvironment().requireType(unboxed);

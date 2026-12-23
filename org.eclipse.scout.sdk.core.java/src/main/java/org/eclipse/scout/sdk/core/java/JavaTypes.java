@@ -10,7 +10,6 @@
 package org.eclipse.scout.sdk.core.java;
 
 import static java.util.Collections.emptyList;
-import static java.util.stream.Collectors.toList;
 import static org.eclipse.scout.sdk.core.util.Strings.indexOf;
 import static org.eclipse.scout.sdk.core.util.Strings.lastIndexOf;
 
@@ -432,7 +431,7 @@ public final class JavaTypes {
     var paramTypeNames = method.getParameters().stream()
         .map(MethodParameterSpi::getDataType)
         .map(TypeSpi::getName)
-        .collect(toList());
+        .toList();
     return JavaTypes.createMethodIdentifier(method.getElementName(), paramTypeNames);
   }
 
@@ -490,7 +489,7 @@ public final class JavaTypes {
     var args = Arrays.stream(paramTypes)
         .map(Type::getTypeName)
         .map(name -> name.replace(" ", ""))
-        .collect(toList());
+        .toList();
     return createMethodIdentifier(method.getName(), args);
   }
 

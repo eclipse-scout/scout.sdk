@@ -12,7 +12,6 @@ package org.eclipse.scout.sdk.core.java.ecj;
 import static java.util.Collections.emptyList;
 import static java.util.Collections.emptyMap;
 import static java.util.Collections.unmodifiableMap;
-import static java.util.stream.Collectors.toList;
 import static org.eclipse.scout.sdk.core.java.ecj.SpiWithEcjUtils.bindingToType;
 import static org.eclipse.scout.sdk.core.java.ecj.SpiWithEcjUtils.sourceMethodOf;
 import static org.eclipse.scout.sdk.core.log.SdkLog.onTrace;
@@ -123,7 +122,7 @@ public class JavaEnvironmentWithEcj extends AbstractJavaEnvironment implements A
     }
     return list.stream()
         .filter(Objects::nonNull)
-        .collect(toList());
+        .toList();
   }
 
   @Override
@@ -228,7 +227,7 @@ public class JavaEnvironmentWithEcj extends AbstractJavaEnvironment implements A
 
   /**
    * @return A {@link Path} to the JRE (not JDK!) home. May be {@code null}. In that case the running Java home will be
-   *         used.
+   * used.
    */
   public Path javaHome() {
     return m_javaHome;
@@ -302,12 +301,12 @@ public class JavaEnvironmentWithEcj extends AbstractJavaEnvironment implements A
    * are also available in the destination environment after the runnable has been executed.
    *
    * @param src
-   *          The source environment
+   *     The source environment
    * @param dest
-   *          The destination environment
+   *     The destination environment
    * @param task
-   *          The task. May be {@code null} if nothing should be executed but only the overrides should be copied from
-   *          src to dest.
+   *     The task. May be {@code null} if nothing should be executed but only the overrides should be copied from
+   *     src to dest.
    */
   protected void runPreservingOverrides(JavaEnvironmentWithEcj src, JavaEnvironmentWithEcj dest, Runnable task) {
     synchronized (lock()) {
@@ -394,8 +393,8 @@ public class JavaEnvironmentWithEcj extends AbstractJavaEnvironment implements A
       return false; // has not yet been used. no reload required.
     }
 
-    if (cachedType instanceof SourceTypeBinding) {
-      var decl = ((SourceTypeBinding) cachedType).scope.compilationUnitScope().referenceContext;
+    if (cachedType instanceof SourceTypeBinding stb) {
+      var decl = stb.scope.compilationUnitScope().referenceContext;
       var existing = getSource(decl);
       return !Arrays.equals(existing, src); // only reload if source is different
     }
@@ -420,14 +419,14 @@ public class JavaEnvironmentWithEcj extends AbstractJavaEnvironment implements A
 
   /**
    * @param cu
-   *          the compilation unit to get the source for
+   *     the compilation unit to get the source for
    * @return the source of the compilation unit or null. The source is only available if the compilation unit is one of
-   *         the following
-   *         <ul>
-   *         <li>source in workspace</li>
-   *         <li>class in jar and source in same jar</li>
-   *         <li>class in jar and source attachment to jar is defined</li>
-   *         </ul>
+   * the following
+   * <ul>
+   * <li>source in workspace</li>
+   * <li>class in jar and source in same jar</li>
+   * <li>class in jar and source attachment to jar is defined</li>
+   * </ul>
    */
   public SourceRange getSource(CompilationUnitSpi cu, int start, int end) {
     if (!(cu instanceof DeclarationCompilationUnitWithEcj)) {
@@ -694,7 +693,7 @@ public class JavaEnvironmentWithEcj extends AbstractJavaEnvironment implements A
 
   /**
    * @return the (cached) default values {@link AnnotationElementSpi#isDefaultValue()} for the annotation in correct
-   *         source order of the annotation type declaration
+   * source order of the annotation type declaration
    */
   public Map<String, ElementValuePair> getBindingAnnotationSyntheticDefaultValues(ReferenceBinding annotationType) {
     assertInitialized();
