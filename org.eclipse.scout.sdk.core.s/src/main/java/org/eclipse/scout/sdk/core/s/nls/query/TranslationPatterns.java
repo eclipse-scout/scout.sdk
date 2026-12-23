@@ -10,8 +10,6 @@
 package org.eclipse.scout.sdk.core.s.nls.query;
 
 import static java.util.stream.Collectors.joining;
-import static org.eclipse.scout.sdk.core.util.SourceState.isInCode;
-import static org.eclipse.scout.sdk.core.util.SourceState.isInString;
 import static org.eclipse.scout.sdk.core.util.Strings.nextLineEnd;
 
 import java.nio.CharBuffer;
@@ -100,24 +98,24 @@ public final class TranslationPatterns {
       return Strings.equals(IGNORE_MARKER, end, false);
     }
 
-    protected static boolean isKeyInCode(CharSequence content, int offset) {
+    protected static boolean isKeyInCode(FileQueryInput fileQueryInput, int offset) {
       /* the start index itself is inside the string literal and therefore never in the code. subtract two (one to get to the string delimiter and one to get to the char before */
       var posBeforeKeyMatch = offset - 2;
-      return isInCode(content, posBeforeKeyMatch);
+      return fileQueryInput.regions().isInCode(posBeforeKeyMatch);
     }
 
-    protected static boolean isAcceptedCodeMatch(MatchResult match, int keyGroup, CharSequence content) {
+    protected static boolean isAcceptedCodeMatch(MatchResult match, int keyGroup, FileQueryInput fileQueryInput) {
       var endIndex = match.end(keyGroup);
-      if (lineEndsWithIgnoreMarker(content, endIndex)) {
+      if (lineEndsWithIgnoreMarker(fileQueryInput.fileContent(), endIndex)) {
         return false;
       }
 
       var startIndex = match.start(keyGroup);
-      return isKeyInCode(content, startIndex);
+      return isKeyInCode(fileQueryInput, startIndex);
     }
 
     protected static Optional<FileRange> keyRangeIfInCode(MatchResult match, FileQueryInput fileQueryInput, int keyGroup) {
-      if (!isAcceptedCodeMatch(match, keyGroup, fileQueryInput.fileContent())) {
+      if (!isAcceptedCodeMatch(match, keyGroup, fileQueryInput)) {
         return Optional.empty();
       }
       return Optional.of(toFileRange(match, fileQueryInput, keyGroup));
@@ -188,8 +186,7 @@ public final class TranslationPatterns {
         return Optional.empty();
       }
 
-      var startIndex = match.start(1);
-      if (!isInString(fileQueryInput.fileContent(), startIndex)) {
+      if (!fileQueryInput.regions().isInString(match.start())) {
         return Optional.empty();
       }
 

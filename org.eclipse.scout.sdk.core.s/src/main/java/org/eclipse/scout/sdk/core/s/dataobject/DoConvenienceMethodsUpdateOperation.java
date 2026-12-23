@@ -49,7 +49,8 @@ import org.eclipse.scout.sdk.core.s.java.generator.annotation.ScoutAnnotationGen
 import org.eclipse.scout.sdk.core.s.java.generator.method.IScoutMethodGenerator;
 import org.eclipse.scout.sdk.core.s.java.generator.method.ScoutDoMethodGenerator;
 import org.eclipse.scout.sdk.core.util.SourceRange;
-import org.eclipse.scout.sdk.core.util.SourceState;
+import org.eclipse.scout.sdk.core.util.SourceRegions;
+import org.eclipse.scout.sdk.core.util.SourceSyntax;
 import org.eclipse.scout.sdk.core.util.Strings;
 
 @SuppressWarnings("MethodMayBeStatic")
@@ -132,8 +133,9 @@ public class DoConvenienceMethodsUpdateOperation implements BiConsumer<IEnvironm
     if (Strings.isBlank(importsToAdd)) {
       return newSource;
     }
+    var regions = SourceRegions.parse(newSource, SourceSyntax.JAVA);
     return IMPORT_PATTERN.matcher(newSource).results()
-        .filter(r -> SourceState.isInCode(newSource, r.start()))
+        .filter(r -> regions.isInCode(r.start()))
         .findAny()
         .map(r -> insertInto(newSource, importsToAdd, r.end()))
         .orElse(newSource);

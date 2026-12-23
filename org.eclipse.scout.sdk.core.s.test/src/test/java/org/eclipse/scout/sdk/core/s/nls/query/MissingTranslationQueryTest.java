@@ -10,13 +10,13 @@
 package org.eclipse.scout.sdk.core.s.nls.query;
 
 import static java.util.Collections.emptyList;
-import static java.util.stream.Collectors.toList;
 import static org.eclipse.scout.sdk.core.s.nls.query.TranslationKeysQueryTest.searchIn;
 import static org.eclipse.scout.sdk.core.s.nls.query.TranslationPatterns.HtmlScoutMessagePattern.textToNextNewLine;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doReturn;
+import static org.mockito.Mockito.spy;
 
 import java.nio.file.Path;
 import java.nio.file.Paths;
@@ -39,7 +39,6 @@ import org.eclipse.scout.sdk.core.s.testing.context.TestingEnvironment;
 import org.eclipse.scout.sdk.core.s.util.search.FileRange;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.Mockito;
 
 @ExtendWithTestingEnvironment(primary = @ExtendWithJavaEnvironmentFactory(ScoutFullJavaEnvironmentFactory.class))
 public class MissingTranslationQueryTest {
@@ -131,23 +130,23 @@ public class MissingTranslationQueryTest {
         htmlTestFile,
         htmlTestFile4)
         .sorted()
-        .collect(toList()),
+        .toList(),
         query.result()
             .map(FileRange::file)
             .map(Path::toString)
             .sorted()
-            .collect(toList()));
+            .toList());
 
     // verify weak findings
     assertEquals(Stream.of(javaTestFileWithSuffix, jsTestFileWithNonExistingVariable)
         .sorted()
-        .collect(toList()),
+        .toList(),
         query.result()
             .filter(r -> r.severity() <= Level.INFO.intValue())
             .map(FileRange::file)
             .map(Path::toString)
             .sorted()
-            .collect(toList()));
+            .toList());
 
     assertEquals(0, query.result(Paths.get("notexisting")).size());
     assertFileRange(query, javaTestFileWithSuffix, 14, 20, Level.INFO.intValue());
@@ -163,6 +162,24 @@ public class MissingTranslationQueryTest {
     var query = createQuery(env);
     searchIn(query, "test1.java", "TEXTS.get(\"aa\")");
     assertEquals(0, query.result().count());
+  }
+
+  @Test
+  public void testTemplateLiteralsAndRegex() {
+    var query = createQueryWithKeys(new String[]{});
+    searchIn(query, "code.ts", "let a = `<b>${this.session.text('aa')}</b>`;");
+    searchIn(query, "text.ts", "let a = `<b>this.session.text('aa')</b>`;");
+    searchIn(query, "model.ts", "let a = `${textKey:aa}`;");
+    searchIn(query, "regex.ts", "a.replace(/'/g, ''); session.text('aa'); // session.text('bb')");
+    searchIn(query, "comment.ts", "a.replace(/'/g, ''); // session.text('aa')");
+    searchIn(query, "textBlock.java", "a = \"\"\"\n a \" b \"\"\"; TEXTS.get(\"aa\")");
+
+    assertEquals(Stream.of("code.ts", "model.ts", "regex.ts", "textBlock.java").toList(),
+        query.result()
+            .map(FileRange::file)
+            .map(Path::toString)
+            .sorted()
+            .toList());
   }
 
   @Test
@@ -195,20 +212,20 @@ public class MissingTranslationQueryTest {
 
     assertEquals(Stream.of("test1.js", "test4.js", "test5.js")
         .sorted()
-        .collect(toList()),
+        .toList(),
         query.result()
             .map(FileRange::file)
             .map(Path::toString)
             .sorted()
-            .collect(toList()));
+            .toList());
   }
 
   protected static MissingTranslationQuery createQuery(TestingEnvironment env) {
-    return new MissingTranslationQuery((p, s) -> Translations.storesForModule(p, env, new NullProgress(), s).collect(toList()));
+    return new MissingTranslationQuery((p, s) -> Translations.storesForModule(p, env, new NullProgress(), s).toList());
   }
 
   protected static MissingTranslationQuery createQueryWithKeys(String[] javaKeys, String... nodeKeys) {
-    var spy = Mockito.spy(new MissingTranslationQuery((p, s) -> emptyList()));
+    var spy = spy(new MissingTranslationQuery((p, s) -> emptyList()));
     Set<String> existingJavaKeys = new HashSet<>(Arrays.asList(javaKeys));
     Set<String> existingNodeKeys = new HashSet<>(Arrays.asList(nodeKeys));
     doReturn(Optional.of(existingJavaKeys)).when(spy).accessibleKeysForModule(any(), eq(DependencyScope.JAVA));
