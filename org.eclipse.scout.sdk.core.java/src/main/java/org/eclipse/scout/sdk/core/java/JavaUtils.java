@@ -10,23 +10,28 @@
 package org.eclipse.scout.sdk.core.java;
 
 import java.util.Locale;
+import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 import org.eclipse.scout.sdk.core.util.Strings;
 
 public final class JavaUtils {
 
-  @SuppressWarnings("HardcodedLineSeparator")
-  private static final Pattern REGEX_COMMENT_REMOVE_1 = Pattern.compile("//.*?\r\n");
-  @SuppressWarnings("HardcodedLineSeparator")
-  private static final Pattern REGEX_COMMENT_REMOVE_2 = Pattern.compile("//.*?\n");
-  private static final Pattern REGEX_COMMENT_REMOVE_3 = Pattern.compile("(?s)/\\*.*?\\*/");
+  /**
+   * Matches comments and literals. Literals (group 1) are matched to skip comment markers inside them.
+   */
+  private static final Pattern REGEX_LITERAL_OR_COMMENT = Pattern.compile(
+      "(\"\"\"[^\"\\\\]*+(?:(?:\\\\[\\s\\S]|\"(?!\"\"))[^\"\\\\]*+)*+\"\"\""
+          + "|\"[^\"\\\\\\r\\n]*+(?:\\\\.[^\"\\\\\\r\\n]*+)*+\""
+          + "|'[^'\\\\\\r\\n]*+(?:\\\\.[^'\\\\\\r\\n]*+)*+')"
+          + "|//[^\\r\\n]*+(?:\\r?\\n)?"
+          + "|/\\*[\\s\\S]*?\\*/");
 
   private JavaUtils() {
   }
 
   /**
-   * Removes all comments in the given java source.
+   * Removes all comments in the given Java source.
    *
    * @param methodBody
    *          The Java source
@@ -39,10 +44,8 @@ public final class JavaUtils {
     if (Strings.isBlank(methodBody)) {
       return methodBody.toString();
     }
-    var retVal = REGEX_COMMENT_REMOVE_1.matcher(methodBody).replaceAll("");
-    retVal = REGEX_COMMENT_REMOVE_2.matcher(retVal).replaceAll("");
-    retVal = REGEX_COMMENT_REMOVE_3.matcher(retVal).replaceAll("");
-    return retVal;
+    return REGEX_LITERAL_OR_COMMENT.matcher(methodBody)
+        .replaceAll(match -> match.group(1) == null ? "" : Matcher.quoteReplacement(match.group(1)));
   }
 
   /**
@@ -95,6 +98,9 @@ public final class JavaUtils {
             break;
           case 'b':
             buffer.append('\b');
+            break;
+          case 's':
+            buffer.append(' ');
             break;
           case 't':
             buffer.append('\t');

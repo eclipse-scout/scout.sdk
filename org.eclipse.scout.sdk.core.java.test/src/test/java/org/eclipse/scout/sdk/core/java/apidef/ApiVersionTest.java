@@ -24,6 +24,11 @@ import org.junit.jupiter.api.Test;
 public class ApiVersionTest {
 
   @Test
+  public void testParseWithTooLargeSegment() {
+    assertTrue(ApiVersion.parse("20230101123456").isEmpty());
+  }
+
+  @Test
   public void testParse() {
     assertParseResult("43.245.1");
     assertParseResult("245", "245");

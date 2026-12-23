@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2023 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -18,6 +18,19 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import org.junit.jupiter.api.Test;
 
 public class JavaUtilsTest {
+
+  @Test
+  public void testRemoveCommentsKeepsLiterals() {
+    assertEquals("var u = \"http://x\"; foo(); ", removeComments("var u = \"http://x\"; foo(); // end"));
+    assertEquals(" foo();", removeComments("/* see http://x */ foo();"));
+    assertEquals("a(\"\\\"/*\", '\"', \"$1\");b", removeComments("a(\"\\\"/*\", '\"', \"$1\");/* \" */b"));
+    assertEquals("\"\"\"\n // \"text\" /* a */\n\"\"\";\n", removeComments("\"\"\"\n // \"text\" /* a */\n\"\"\";\n// c\r\n"));
+  }
+
+  @Test
+  public void testFromStringLiteralWithSpaceEscape() {
+    assertEquals("a b", fromStringLiteral("\"a\\sb\"").toString());
+  }
 
   @Test
   public void testRemoveComments() {

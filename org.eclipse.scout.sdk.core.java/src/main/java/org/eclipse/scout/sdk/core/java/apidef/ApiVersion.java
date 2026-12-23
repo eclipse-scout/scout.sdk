@@ -18,6 +18,7 @@ import java.util.Optional;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
+import org.eclipse.scout.sdk.core.log.SdkLog;
 import org.eclipse.scout.sdk.core.util.Ensure;
 import org.eclipse.scout.sdk.core.util.Strings;
 
@@ -102,13 +103,18 @@ public class ApiVersion implements Comparable<ApiVersion> {
       return Optional.empty();
     }
 
-    var segments = Stream.of(1, 3, 5)
-        .map(matcher::group)
-        .filter(Strings::hasText)
-        .mapToInt(Integer::parseInt)
-        .toArray();
-    var suffix = matcher.group(6);
-    return Optional.of(new ApiVersion(segments, suffix));
+    try {
+      var segments = Stream.of(1, 3, 5)
+          .map(matcher::group)
+          .filter(Strings::hasText)
+          .mapToInt(Integer::parseInt)
+          .toArray();
+      return Optional.of(new ApiVersion(segments, matcher.group(6)));
+    }
+    catch (NumberFormatException e) {
+      SdkLog.debug("Version '{}' has a segment that is too large.", version, e);
+      return Optional.empty();
+    }
   }
 
   /**

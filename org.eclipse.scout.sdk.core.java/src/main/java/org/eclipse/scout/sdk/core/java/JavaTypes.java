@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2023 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -11,7 +11,6 @@ package org.eclipse.scout.sdk.core.java;
 
 import static java.util.Collections.emptyList;
 import static java.util.stream.Collectors.toList;
-import static java.util.stream.Collectors.toUnmodifiableSet;
 import static org.eclipse.scout.sdk.core.util.Strings.indexOf;
 import static org.eclipse.scout.sdk.core.util.Strings.lastIndexOf;
 
@@ -26,13 +25,11 @@ import java.util.Deque;
 import java.util.List;
 import java.util.Set;
 import java.util.function.BiFunction;
-import java.util.stream.Stream;
 
 import org.eclipse.scout.sdk.core.java.model.spi.MethodParameterSpi;
 import org.eclipse.scout.sdk.core.java.model.spi.MethodSpi;
 import org.eclipse.scout.sdk.core.java.model.spi.TypeSpi;
 import org.eclipse.scout.sdk.core.util.Ensure;
-import org.eclipse.scout.sdk.core.util.FinalValue;
 
 /**
  * <h3>{@link JavaTypes}</h3>
@@ -199,7 +196,10 @@ public final class JavaTypes {
   private static final String ARRAY_MARKER = "[]";
 
   private static final char C_ARRAY = '[';
-  private static final FinalValue<Set<String>> JAVA_KEYWORDS = new FinalValue<>();
+  private static final Set<String> JAVA_KEYWORDS = Set.of(
+      "abstract", "assert", _boolean, "break", "byte", "case", "catch", "char", "class", "const", "continue", "default", "do", _double, "else", "enum", EXTENDS, "final", "finally", _float, "for",
+      "goto", "if", IMPLEMENTS, "import", "instanceof", "int", "interface", "long", "native", "new", "package", "private", "protected", "public", "return", _short, "static", "strictfp", SUPER, "switch", "synchronized", "this",
+      "throw", "throws", "transient", "try", "void", "volatile", "while", "false", "null", "true", "yield", "var", "_", "record", "sealed", "permits", "non-sealed", "when");
   private static final char[][] WILDCARD_MARKERS = {
       (C_SPACE + EXTENDS + C_SPACE).toCharArray(),
       (C_SPACE + SUPER + C_SPACE).toCharArray(),
@@ -224,11 +224,7 @@ public final class JavaTypes {
    * @return An unmodifiable {@link Set} holding all reserved java keywords.
    */
   public static Set<String> getJavaKeyWords() {
-    return JAVA_KEYWORDS.computeIfAbsentAndGet(() -> Stream
-        .of("abstract", "assert", "boolean", "break", "byte", "case", "catch", "char", "class", "const", "continue", "default", "do", "double", "else", "enum", EXTENDS, "final", "finally", "float", "for",
-            "goto", "if", IMPLEMENTS, "import", "instanceof", "int", "interface", "long", "native", "new", "package", "private", "protected", "public", "return", "short", "static", "strictfp", SUPER, "switch", "synchronized", "this",
-            "throw", "throws", "transient", "try", "void", "volatile", "while", "false", "null", "true", "yield", "var", "_", "record", "sealed", "permits", "non-sealed", "when")
-        .collect(toUnmodifiableSet()));
+    return JAVA_KEYWORDS;
   }
 
   /**

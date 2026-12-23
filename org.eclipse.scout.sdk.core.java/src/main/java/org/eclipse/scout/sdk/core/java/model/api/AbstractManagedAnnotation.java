@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2023 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -73,7 +73,7 @@ public abstract class AbstractManagedAnnotation {
     }
     catch (IllegalArgumentException | IllegalAccessException | NoSuchFieldException | SecurityException e) {
       throw new SdkException("Failed to read field {} of {}. Each managed annotation must define its {} using a field called '{}' of type {}.",
-          TYPE_NAME_FIELD_NAME, a, ITypeNameSupplier.class.getSimpleName(), TYPE_NAME_FIELD_NAME, e, ApiFunction.class.getSimpleName());
+          TYPE_NAME_FIELD_NAME, a, ITypeNameSupplier.class.getSimpleName(), TYPE_NAME_FIELD_NAME, ApiFunction.class.getSimpleName(), e);
     }
   }
 
