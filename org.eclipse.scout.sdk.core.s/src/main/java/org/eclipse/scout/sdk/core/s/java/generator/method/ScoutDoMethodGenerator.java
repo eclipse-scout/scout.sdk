@@ -451,12 +451,17 @@ public final class ScoutDoMethodGenerator extends ScoutMethodGenerator<ScoutDoMe
     var declaringClassFqn = declaringType.fullyQualifiedName();
     var hierarchyType = declaringType.getHierarchyType(context);
     return createConvenienceMethods(name, kind, dataTypeRef, isInherited, hierarchyType)
-        .peek(m -> {
-          // for chained setters: replace the return type from the name of the synthetic temporary class to the one of the generator given 
-          if (m.elementName(context).orElse("").startsWith(PropertyBean.CHAINED_SETTER_PREFIX)) {
-            m.withReturnType(declaringClassFqn);
-          }
-        });
+        .map(generator -> replaceChainedSetterReturnType(generator, declaringClassFqn, context));
+  }
+
+  /**
+   * Replaces the return type of chained setters (the name of the temporary hierarchy type) with the type given.
+   */
+  private static IScoutMethodGenerator<?, ?> replaceChainedSetterReturnType(IScoutMethodGenerator<?, ?> generator, String returnType, IJavaBuilderContext context) {
+    if (generator.elementName(context).orElse("").startsWith(PropertyBean.CHAINED_SETTER_PREFIX)) {
+      generator.withReturnType(returnType);
+    }
+    return generator;
   }
 
   /**

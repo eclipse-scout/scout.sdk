@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2023 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -47,11 +47,10 @@ public class CompilationUnitScopedImportCollector extends WrappedImportCollector
   }
 
   protected void consumeAllTypeNamesRec(Stream<ITypeGenerator<?>> stream) {
-    stream
-        .peek(g -> consumeAllTypeNamesRec(g.types()))
-        .map(ITypeGenerator::fullyQualifiedName)
-        .map(TypeReferenceDescriptor::new)
-        .forEach(this::reserveElement);
+    stream.forEach(g -> {
+      consumeAllTypeNamesRec(g.types());
+      reserveElement(new TypeReferenceDescriptor(g.fullyQualifiedName()));
+    });
   }
 
   @Override

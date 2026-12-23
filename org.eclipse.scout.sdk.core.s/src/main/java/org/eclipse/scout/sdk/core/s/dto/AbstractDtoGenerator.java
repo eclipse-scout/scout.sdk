@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2023 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -139,9 +139,12 @@ public abstract class AbstractDtoGenerator<TYPE extends AbstractDtoGenerator<TYP
     }
 
     var javaEnvironment = targetEnvironment();
-    var allSuperInterfaceMethods = interfaces.stream()
+    var existingInterfaces = interfaces.stream()
         .filter(javaEnvironment::exists)
-        .peek(ifcType -> withInterface(ifcType.reference()))
+        .toList();
+    existingInterfaces.forEach(ifcType -> withInterface(ifcType.reference()));
+
+    var allSuperInterfaceMethods = existingInterfaces.stream()
         .flatMap(ifcType -> ifcType.methods().withSuperTypes(true).stream())
         .map(IMethod::identifier)
         .collect(toSet());

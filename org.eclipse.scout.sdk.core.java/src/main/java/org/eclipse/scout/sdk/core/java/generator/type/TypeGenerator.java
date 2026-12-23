@@ -129,21 +129,18 @@ public class TypeGenerator<TYPE extends ITypeGenerator<TYPE>> extends AbstractMe
     m_members = new ArrayList<>();
     type.fields().stream()
         .map(f -> transformField(f, transformer)
-            .map(g -> new SortedMemberEntry(g, f)))
+            .map(g -> new SortedMemberEntry(applyConnection(g, this), f)))
         .flatMap(Optional::stream)
-        .peek(s -> applyConnection(s.generator(), this))
         .collect(toCollection(() -> m_members));
     type.methods().stream()
         .map(m -> transformMethod(m, transformer)
-            .map(g -> new SortedMemberEntry(g, m)))
+            .map(g -> new SortedMemberEntry(applyConnection(g, this), m)))
         .flatMap(Optional::stream)
-        .peek(s -> applyConnection(s.generator(), this))
         .collect(toCollection(() -> m_members));
     type.innerTypes().stream()
         .map(t -> transformType(t, transformer)
-            .map(g -> new SortedMemberEntry(g, t)))
+            .map(g -> new SortedMemberEntry(applyConnection(g, this), t)))
         .flatMap(Optional::stream)
-        .peek(s -> applyConnection(s.generator(), this))
         .collect(toCollection(() -> m_members));
 
     var declaringFqn = type.declaringType()

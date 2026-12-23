@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2023 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -56,7 +56,7 @@ import org.eclipse.scout.sdk.core.util.Strings;
 @SuppressWarnings("MethodMayBeStatic")
 public class DoConvenienceMethodsUpdateOperation implements BiConsumer<IEnvironment, IProgress> {
 
-  private static final Pattern IMPORT_PATTERN = Pattern.compile("import\\s+[\\w_.]+;");
+  private static final Pattern IMPORT_PATTERN = Pattern.compile("import\\s+[\\w.]+;");
 
   private final List<IType> m_dataObjects = new ArrayList<>();
   private String m_lineSeparator;
@@ -67,7 +67,7 @@ public class DoConvenienceMethodsUpdateOperation implements BiConsumer<IEnvironm
     progress.init(dataObjects.size(), toString());
     var writeOperations = dataObjects.stream()
         .flatMap(t -> updateDataObject(t, environment, progress.newChild(1)).stream())
-        .collect(toList());
+        .toList();
     SdkFuture.awaitAll(writeOperations);
   }
 
@@ -162,14 +162,14 @@ public class DoConvenienceMethodsUpdateOperation implements BiConsumer<IEnvironm
         .parameters().stream()
         .map(p -> p.source().orElseThrow())
         .map(SourceRange::asCharSequence)
-        .collect(toList());
+        .toList();
     return createMethodIdentifier(m.elementName(), paramSource);
   }
 
   protected String createMethodDeclarationSource(IMethodGenerator<?, ?> m, IJavaBuilderContext context) {
     var paramSource = m.parameters()
         .map(p -> p.toJavaSource(context))
-        .collect(toList());
+        .toList();
     return createMethodIdentifier(m.elementName(context).orElseThrow(), paramSource);
   }
 
@@ -229,12 +229,16 @@ public class DoConvenienceMethodsUpdateOperation implements BiConsumer<IEnvironm
   }
 
   protected Stream<IScoutMethodGenerator<?, ?>> buildMethodGeneratorsFor(DataObjectNode node, IType owner, IScoutAnnotationApi scoutApi) {
-    var methodGenerators = ScoutDoMethodGenerator.createConvenienceMethods(node.name(), node.kind(), node.dataType().reference(), node.isInherited(), owner);
-    methodGenerators = methodGenerators.peek(g -> copyAnnotations(node.method(), g, scoutApi));
-    if (!node.hasJavaDoc()) {
-      return methodGenerators;
+    return ScoutDoMethodGenerator.createConvenienceMethods(node.name(), node.kind(), node.dataType().reference(), node.isInherited(), owner)
+        .map(generator -> addAnnotationsAndJavaDoc(generator, node, scoutApi));
+  }
+
+  protected IScoutMethodGenerator<?, ?> addAnnotationsAndJavaDoc(IScoutMethodGenerator<?, ?> generator, DataObjectNode node, IScoutAnnotationApi scoutApi) {
+    copyAnnotations(node.method(), generator, scoutApi);
+    if (node.hasJavaDoc()) {
+      generator.withComment(b -> appendJavaDocLink(b, node.name()));
     }
-    return methodGenerators.peek(g -> g.withComment(b -> appendJavaDocLink(b, node.name())));
+    return generator;
   }
 
   protected void copyAnnotations(IAnnotatable source, IAnnotatableGenerator<?> target, IScoutAnnotationApi scoutApi) {

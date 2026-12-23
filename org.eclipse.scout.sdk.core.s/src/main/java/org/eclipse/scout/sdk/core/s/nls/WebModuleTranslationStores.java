@@ -120,7 +120,12 @@ public final class WebModuleTranslationStores {
     return Translations.storesForModule(modulePath, env, progress, DependencyScope.JAVA) // only calculate the visible text services once for each module.
         .<ITranslationStore> map(store -> new FilteredTranslationStore(store, keysOfContributor))
         .filter(store -> store.entries().findAny().isPresent()) // ignore stores that are not mentioned in the contributors
-        .peek(store -> SdkLog.debug("Translation store '{}' found in module '{}' (referenced from accessible UiTextContributor).", store, modulePath));
+        .map(store -> logStoreFound(store, modulePath));
+  }
+
+  private static ITranslationStore logStoreFound(ITranslationStore store, Path modulePath) {
+    SdkLog.debug("Translation store '{}' found in module '{}' (referenced from accessible UiTextContributor).", store, modulePath);
+    return store;
   }
 
   static Stream<String> getTextContributorsReferencedInPackageJson(CharSequence packageJsonContent) {

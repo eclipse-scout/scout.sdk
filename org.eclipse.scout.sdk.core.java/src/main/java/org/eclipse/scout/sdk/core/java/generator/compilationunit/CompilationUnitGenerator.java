@@ -86,9 +86,8 @@ public class CompilationUnitGenerator<TYPE extends ICompilationUnitGenerator<TYP
     m_types = cu.types().stream()
         .filter(t -> !t.elementName().equals(JavaTypes.PackageInfo))
         .map(t -> transformType(t, transformer)
-            .map(g -> new SortedMemberEntry(g, t)))
+            .map(g -> new SortedMemberEntry(applyConnection(g, this), t)))
         .flatMap(Optional::stream)
-        .peek(entry -> applyConnection((ITypeGenerator<?>) entry.generator(), this))
         .collect(toList());
     m_footerSourceBuilders = new ArrayList<>();
     cu.javaDoc()
