@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2023 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -12,12 +12,24 @@ package org.eclipse.scout.sdk.core.java.model.api;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotSame;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.List;
+import java.util.Optional;
 import java.util.Set;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.TimeUnit;
+import java.util.stream.IntStream;
 
 import org.eclipse.scout.sdk.core.java.JavaTypes;
+import org.eclipse.scout.sdk.core.java.apidef.Api;
+import org.eclipse.scout.sdk.core.java.apidef.ApiVersion;
 import org.eclipse.scout.sdk.core.java.fixture.ChildClass;
+import org.eclipse.scout.sdk.core.java.fixture.apidef.IJavaApi;
+import org.eclipse.scout.sdk.core.java.fixture.apidef.JavaApiProvider;
+import org.eclipse.scout.sdk.core.java.model.spi.MethodSpi;
 import org.eclipse.scout.sdk.core.java.testing.FixtureHelper.CoreJavaEnvironmentBinaryOnlyFactory;
 import org.eclipse.scout.sdk.core.java.testing.FixtureHelper.CoreJavaEnvironmentWithSourceFactory;
 import org.eclipse.scout.sdk.core.java.testing.context.ExtendWithJavaEnvironmentFactory;
@@ -30,6 +42,52 @@ import org.junit.jupiter.api.Test;
  */
 @ExtendWithJavaEnvironmentFactory(CoreJavaEnvironmentWithSourceFactory.class)
 public class JavaEnvironmentTest {
+
+  @Test
+  public void testHashCodeAfterElementHasBeenRemoved(IJavaEnvironment env) {
+    env.registerCompilationUnitOverride("package p; public class Tmp { int a; }", "p", "Tmp.java");
+    env.reload();
+    var field = env.requireType("p.Tmp").fields().first().orElseThrow();
+    var hash = field.hashCode();
+    env.registerCompilationUnitOverride("package p; public class Tmp { }", "p", "Tmp.java");
+    env.reload();
+    assertNull(field.unwrap());
+    assertEquals(hash, field.hashCode());
+    env.reload();
+  }
+
+  @Test
+  public void testWrapReturnsSameInstanceConcurrently(IJavaEnvironment env) {
+    for (var i = 0; i < 20; i++) {
+      env.reload();
+      var methods = env.requireType(String.class.getName()).unwrap().getMethods();
+      var first = CompletableFuture.supplyAsync(() -> methods.stream().map(MethodSpi::wrap).toList());
+      var second = methods.stream().map(MethodSpi::wrap).toList();
+      var other = first.join();
+      IntStream.range(0, second.size()).forEach(k -> assertSame(second.get(k), other.get(k)));
+    }
+  }
+
+  @Test
+  public void testApiProviderAccessingEnvironmentDuringReload(IJavaEnvironment env) {
+    var provider = new JavaApiProvider() {
+      @Override
+      public Optional<ApiVersion> version(IJavaEnvironment context) {
+        var otherThread = CompletableFuture.supplyAsync(() -> context.findType(List.class.getName()));
+        assertTrue(otherThread.orTimeout(10, TimeUnit.SECONDS).join().isPresent());
+        var reload = CompletableFuture.runAsync(context::reload);
+        reload.orTimeout(10, TimeUnit.SECONDS).join();
+        return super.version(context);
+      }
+    };
+    Api.registerProvider(IJavaApi.class, provider);
+    try {
+      env.api(IJavaApi.class);
+    }
+    finally {
+      Api.unregisterProvider(IJavaApi.class);
+    }
+  }
 
   @Test
   public void testReloadOfIcuMultipleTimes(IJavaEnvironment env) {

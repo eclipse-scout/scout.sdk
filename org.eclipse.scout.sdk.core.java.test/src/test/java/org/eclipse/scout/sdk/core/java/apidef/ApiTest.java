@@ -11,6 +11,13 @@ package org.eclipse.scout.sdk.core.java.apidef;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.util.Collection;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import org.eclipse.scout.sdk.core.java.ecj.JavaEnvironmentFactories.EmptyJavaEnvironmentFactory;
 import org.eclipse.scout.sdk.core.java.fixture.apidef.IJavaApi;
@@ -27,6 +34,29 @@ public class ApiTest {
   @BeforeAll
   public static void setup() {
     Api.registerProvider(IJavaApi.class, new JavaApiProvider());
+  }
+
+  @Test
+  public void testProviderNotCalledWithRegistryLock() {
+    var knownApisCalled = new AtomicInteger();
+    IApiProvider provider = new JavaApiProvider() {
+      @Override
+      public Collection<Class<? extends IApiSpecification>> knownApis() {
+        var otherThread = CompletableFuture.supplyAsync(() -> Api.allKnownTypes().size());
+        assertTrue(otherThread.orTimeout(10, TimeUnit.SECONDS).join() > 0);
+        knownApisCalled.incrementAndGet();
+        return super.knownApis();
+      }
+    };
+    Api.registerProvider(IJavaApi.class, provider);
+    try {
+      var version = new ApiVersion(11);
+      assertSame(Api.create(IJavaApi.class, version), Api.create(IJavaApi.class, version));
+      assertEquals(1, knownApisCalled.get());
+    }
+    finally {
+      Api.registerProvider(IJavaApi.class, new JavaApiProvider());
+    }
   }
 
   @Test

@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2025 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -52,8 +52,10 @@ import org.eclipse.scout.sdk.core.util.Strings;
  */
 public class JavaEnvironmentImplementor implements IJavaEnvironment {
   private final JavaEnvironmentSpi m_spi;
-  private FinalValue<List<IClasspathEntry>> m_sourceFoldersSorted;
-  private final Map<Class<? extends IApiSpecification>, Optional<? extends IApiSpecification>> m_apiCache;
+  @SuppressWarnings("java:S3077") // thread-safe type, only the reference changes
+  private volatile FinalValue<List<IClasspathEntry>> m_sourceFoldersSorted;
+  @SuppressWarnings("java:S3077") // thread-safe type, only the reference changes
+  private volatile Map<Class<? extends IApiSpecification>, Optional<? extends IApiSpecification>> m_apiCache;
 
   public JavaEnvironmentImplementor(JavaEnvironmentSpi spi) {
     m_spi = spi;
@@ -170,10 +172,16 @@ public class JavaEnvironmentImplementor implements IJavaEnvironment {
   }
 
   @Override
-  @SuppressWarnings("unchecked")
+  @SuppressWarnings({"unchecked", "java:S2789", "OptionalAssignedToNull"})
   public <A extends IApiSpecification> Optional<A> api(Class<A> apiDefinition) {
     var key = apiDefinition == null ? (Class<A>) IApiSpecification.class : apiDefinition;
-    var api = m_apiCache.computeIfAbsent(key, this::createApi);
+    var cache = m_apiCache;
+    var api = cache.get(key);
+    if (api == null) {
+      var created = createApi(key); // calls the provider without holding a lock
+      var existing = cache.putIfAbsent(key, created);
+      api = existing == null ? created : existing;
+    }
     return (Optional<A>) api; // is empty in case the apiDefinition class is null or the API could not be found in this environment.
   }
 
@@ -226,7 +234,7 @@ public class JavaEnvironmentImplementor implements IJavaEnvironment {
 
   public void spiChanged() {
     m_sourceFoldersSorted = new FinalValue<>();
-    m_apiCache.clear();
+    m_apiCache = new ConcurrentHashMap<>();
   }
 
   protected static int priorityOfSourceFolder(IClasspathEntry sf) {

@@ -9,13 +9,14 @@
  */
 package org.eclipse.scout.sdk.core.java.model.spi;
 
+import static java.util.Collections.emptyList;
 import static java.util.stream.Collectors.groupingBy;
 
 import java.util.ArrayList;
 import java.util.Collection;
-import java.util.HashMap;
 import java.util.Map;
 import java.util.WeakHashMap;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import org.eclipse.scout.sdk.core.java.model.api.IJavaElement;
@@ -23,6 +24,7 @@ import org.eclipse.scout.sdk.core.java.model.api.IJavaEnvironment;
 import org.eclipse.scout.sdk.core.java.model.api.IType;
 import org.eclipse.scout.sdk.core.java.model.api.internal.AbstractJavaElementImplementor;
 import org.eclipse.scout.sdk.core.java.model.api.internal.JavaEnvironmentImplementor;
+import org.eclipse.scout.sdk.core.util.Ensure;
 
 /**
  * <h3>{@link AbstractJavaEnvironment}</h3>
@@ -41,7 +43,7 @@ public abstract class AbstractJavaEnvironment implements JavaEnvironmentSpi {
 
   protected AbstractJavaEnvironment() {
     m_instanceLock = new Object();
-    m_typeCache = new HashMap<>();
+    m_typeCache = new ConcurrentHashMap<>(); // read without lock, only modified while holding it
     m_detachedApis = new WeakHashMap<>();
     //noinspection ThisEscapedInObjectConstruction
     m_api = new JavaEnvironmentImplementor(this);
@@ -59,10 +61,14 @@ public abstract class AbstractJavaEnvironment implements JavaEnvironmentSpi {
 
   @Override
   public TypeSpi findType(String fqn) {
-    var elem = m_typeCache.get(fqn); // fast check without synchronizing
+    var elem = m_typeCache.get(Ensure.notNull(fqn)); // fast check without synchronizing
     if (elem == null) {
       synchronized (lock()) {
-        elem = m_typeCache.computeIfAbsent(fqn, this::doFindTypeInternal);
+        elem = m_typeCache.get(fqn);
+        if (elem == null) {
+          elem = doFindTypeInternal(fqn); // may call findType recursively
+          m_typeCache.put(fqn, elem);
+        }
       }
     }
     if (elem == NULL_OBJECT) {
@@ -94,7 +100,7 @@ public abstract class AbstractJavaEnvironment implements JavaEnvironmentSpi {
   protected abstract Collection<JavaElementSpi> allElements();
 
   protected void cleanup() {
-    synchronized (lock()) { // ensure instance lock is acquired because the clear of the map uses its own lock as well which might lead to deadlocks
+    synchronized (lock()) {
       m_typeCache.clear();
       m_api.spiChanged();
     }
@@ -128,6 +134,7 @@ public abstract class AbstractJavaEnvironment implements JavaEnvironmentSpi {
       // includes all previously detached APIs including a reference to an SPI element that belongs to the currently closing compiler instance.
       var detachedApisBySpi = m_detachedApis
           .keySet().stream()
+          .filter(api -> api.unwrap() != null) // elements that no longer exist
           .collect(groupingBy(IJavaElement::unwrap));
 
       try {
@@ -136,11 +143,17 @@ public abstract class AbstractJavaEnvironment implements JavaEnvironmentSpi {
         for (var old : detachedSpiElements) {
           var oldSpiElement = (AbstractSpiElement<?>) old;
           var apiElement = (AbstractJavaElementImplementor<JavaElementSpi>) oldSpiElement.getExistingApi(); // do not call wrap() to never create a new one
-          if (apiElement == null) {
+          var detachedApisToUpdate = detachedApisBySpi.getOrDefault(old, emptyList());
+          if (apiElement == null && detachedApisToUpdate.isEmpty()) {
             continue; // there is no api element. no need to resolve it anymore
           }
 
           var newSpiElement = oldSpiElement.internalFindNewElement();
+          detachedApisToUpdate.forEach(api -> api.internalSetSpi(newSpiElement));
+          if (apiElement == null) {
+            continue;
+          }
+
           apiElement.internalSetSpi(newSpiElement);
           if (newSpiElement != null) {
             var newAbsSpiElement = (AbstractSpiElement<IJavaElement>) newSpiElement;
@@ -152,11 +165,6 @@ public abstract class AbstractJavaEnvironment implements JavaEnvironmentSpi {
               // Usually such collisions should not happen.
               m_detachedApis.put(previousApi, null);
             }
-          }
-
-          var detachedApisToUpdate = detachedApisBySpi.get(oldSpiElement);
-          if (detachedApisToUpdate != null && !detachedApisToUpdate.isEmpty()) {
-            detachedApisToUpdate.forEach(api -> api.internalSetSpi(newSpiElement));
           }
 
           oldSpiElement.internalSetApi(null); // detach old SPI from API

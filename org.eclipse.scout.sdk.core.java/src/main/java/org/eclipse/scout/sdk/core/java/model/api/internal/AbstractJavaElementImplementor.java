@@ -34,11 +34,15 @@ import org.eclipse.scout.sdk.core.util.visitor.TreeVisitResult;
  *
  * @since 5.1.0
  */
+@SuppressWarnings({"EqualsAndHashcode", "java:S1206"})
 public abstract class AbstractJavaElementImplementor<SPI extends JavaElementSpi> implements IJavaElement {
-  protected SPI m_spi;
+  @SuppressWarnings("java:S3077") // only the reference changes
+  protected volatile SPI m_spi;
+  private final int m_hashCode; // same hash in every run for a stable iteration order in hash based collections
 
   protected AbstractJavaElementImplementor(SPI spi) {
     m_spi = spi;
+    m_hashCode = spi == null ? super.hashCode() : spi.hashCode();
   }
 
   @Override
@@ -119,8 +123,7 @@ public abstract class AbstractJavaElementImplementor<SPI extends JavaElementSpi>
 
   @Override
   public int hashCode() {
-    //noinspection NonFinalFieldReferencedInHashCode
-    return m_spi.hashCode();
+    return m_hashCode;
   }
 
   @Override

@@ -247,15 +247,26 @@ public final class Api {
   public static <API extends IApiSpecification> API create(Class<API> api, ApiVersion version) {
     Entry<Class<? extends IApiSpecification>, ApiVersion> key = new SimpleImmutableEntry<>(api, version);
     synchronized (REGISTRY) {
-      var definition = API_CACHE.computeIfAbsent(key, Api::doCreateApi);
-      return api.cast(definition);
+      var cached = API_CACHE.get(key);
+      if (cached != null) {
+        return api.cast(cached);
+      }
+    }
+
+    // class initializers and providers are called without holding the lock
+    var provider = getProvider(api);
+    var definition = doCreateApi(api, version, provider);
+    synchronized (REGISTRY) {
+      if (REGISTRY.get(api) != provider) {
+        return api.cast(definition); // provider changed in the meantime: do not cache
+      }
+      var existing = API_CACHE.putIfAbsent(key, definition);
+      return api.cast(existing == null ? definition : existing);
     }
   }
 
-  static IApiSpecification doCreateApi(Entry<Class<? extends IApiSpecification>, ApiVersion> entry) {
-    var api = entry.getKey();
-    var version = entry.getValue();
-    var apiDefinitions = getProvider(api).knownApis();
+  static IApiSpecification doCreateApi(Class<? extends IApiSpecification> api, ApiVersion version, IApiProvider provider) {
+    var apiDefinitions = provider.knownApis();
     var definition = Ensure.notNull(ApiSpecification.create(apiDefinitions, version), "No known API supports version {}. Available APIs: {}", version, apiDefinitions);
     if (SdkLog.isDebugEnabled()) {
       SdkLog.debug("Creating API definition '{}' supporting up to level '{}' (including).", api.getSimpleName(), definition.maxLevel().asString());

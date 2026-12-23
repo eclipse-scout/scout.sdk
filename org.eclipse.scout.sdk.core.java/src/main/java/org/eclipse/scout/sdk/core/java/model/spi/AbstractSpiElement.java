@@ -10,6 +10,7 @@
 package org.eclipse.scout.sdk.core.java.model.spi;
 
 import java.lang.ref.WeakReference;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Function;
 
 /**
@@ -20,23 +21,32 @@ import java.util.function.Function;
 public abstract class AbstractSpiElement<API> {
 
   private final JavaEnvironmentSpi m_env;
-  private WeakReference<API> m_apiRef;
+  private final AtomicReference<WeakReference<API>> m_apiRef;
 
   protected AbstractSpiElement(JavaEnvironmentSpi env) {
     m_env = env;
+    m_apiRef = new AtomicReference<>();
   }
 
   public JavaEnvironmentSpi getJavaEnvironment() {
     return m_env;
   }
 
+  /**
+   * @return The api element for this SPI. It is created if it does not exist yet. All threads get the same instance.
+   */
   public final API wrap() {
-    var api = getExistingApi();
-    if (api == null) {
-      api = internalCreateApi();
-      internalSetApi(api);
+    while (true) {
+      var existingRef = m_apiRef.get();
+      var existing = resolve(existingRef);
+      if (existing != null) {
+        return existing;
+      }
+      var created = internalCreateApi();
+      if (m_apiRef.compareAndSet(existingRef, new WeakReference<>(created))) {
+        return created;
+      }
     }
-    return api;
   }
 
   /**
@@ -47,14 +57,7 @@ public abstract class AbstractSpiElement<API> {
    * @return The previous api element or {@code null}.
    */
   public final API internalSetApi(API api) {
-    var previous = getExistingApi();
-    if (api == null) {
-      m_apiRef = null;
-    }
-    else {
-      m_apiRef = new WeakReference<>(api);
-    }
-    return previous;
+    return resolve(m_apiRef.getAndSet(api == null ? null : new WeakReference<>(api)));
   }
 
   /**
@@ -79,13 +82,18 @@ public abstract class AbstractSpiElement<API> {
    * @return The existing api element for this SPI if existing. {@code null} otherwise.
    */
   public final API getExistingApi() {
-    var existing = m_apiRef;
-    if (existing == null) {
-      return null;
-    }
-    return existing.get();
+    return resolve(m_apiRef.get());
   }
 
+  private static <T> T resolve(WeakReference<T> ref) {
+    return ref == null ? null : ref.get();
+  }
+
+  /**
+   * Creates a new api element. May be called concurrently by several threads. Only one of the created elements is used.
+   *
+   * @return The new api element. Must not be {@code null}.
+   */
   protected abstract API internalCreateApi();
 
   public abstract JavaElementSpi internalFindNewElement();

@@ -95,7 +95,8 @@ public class JavaEnvironmentWithEcj extends AbstractJavaEnvironment implements A
   private final Map<CharBuffer /* file path */, char[] /* source contents */> m_sourceCache; // cache for file source
   private FinalValue<FileSystemWithOverride> m_fs;
   private FinalValue<EcjAstCompiler> m_compiler;
-  private FinalValue<List<ClasspathSpi>> m_classpath;
+  @SuppressWarnings("java:S3077") // thread-safe type, only the reference changes
+  private volatile FinalValue<List<ClasspathSpi>> m_classpath;
   private FileSystemWithOverride m_oldFsDuringReload;
 
   // state
@@ -239,9 +240,7 @@ public class JavaEnvironmentWithEcj extends AbstractJavaEnvironment implements A
   }
 
   private void doReloadStart() {
-    // backup old FS so that it can be closed after reload
-    m_oldFsDuringReload = m_fs.get();
-    clear(false); // old FS is still used during reload (to find new SPIs). Do not close it here already.
+    m_oldFsDuringReload = clear(); // old FS is still used during reload (to find new SPIs). It is closed after the reload.
     m_initialized = true;
   }
 
@@ -262,24 +261,30 @@ public class JavaEnvironmentWithEcj extends AbstractJavaEnvironment implements A
   }
 
   private void doClose() {
-    clear(true);
+    var oldFs = clear();
+    if (oldFs != null) {
+      oldFs.cleanup();
+    }
     m_initialized = false;
   }
 
-  private void clear(boolean closeFs) {
-    cleanup();
-    m_elements.clear();
-    m_evpCache.clear();
-    m_mvpCache.clear();
-    m_sourceCache.clear();
+  /**
+   * @return The file system used so far or {@code null} if none has been created. It is not closed yet.
+   */
+  private FileSystemWithOverride clear() {
+    synchronized (lock()) {
+      cleanup();
+      m_elements.clear();
+      m_evpCache.clear();
+      m_mvpCache.clear();
+      m_sourceCache.clear();
 
-    var oldFs = m_fs.get();
-    m_fs = new FinalValue<>(); // remove the current file system before closing it
-    if (closeFs && oldFs != null) {
-      oldFs.cleanup();
+      var oldFs = m_fs.get();
+      m_fs = new FinalValue<>();
+      m_compiler = new FinalValue<>();
+      m_classpath = new FinalValue<>();
+      return oldFs;
     }
-    m_compiler = new FinalValue<>();
-    m_classpath = new FinalValue<>();
   }
 
   @Override
@@ -436,7 +441,9 @@ public class JavaEnvironmentWithEcj extends AbstractJavaEnvironment implements A
   }
 
   protected FileSystemWithOverride getNameEnvironment() {
-    return m_fs.computeIfAbsentAndGet(this::buildNameEnvironment);
+    synchronized (lock()) {
+      return m_fs.computeIfAbsentAndGet(this::buildNameEnvironment);
+    }
   }
 
   private FileSystemWithOverride buildNameEnvironment() {
@@ -458,7 +465,9 @@ public class JavaEnvironmentWithEcj extends AbstractJavaEnvironment implements A
    * Only use the compiler under lock of {@link #lock()}!
    */
   private EcjAstCompiler getCompiler() {
-    return m_compiler.computeIfAbsentAndGet(() -> new EcjAstCompiler(getNameEnvironment(), m_options, lock()));
+    synchronized (lock()) {
+      return m_compiler.computeIfAbsentAndGet(() -> new EcjAstCompiler(getNameEnvironment(), m_options, lock()));
+    }
   }
 
   @Override
