@@ -85,7 +85,7 @@ public final class ExtensionContextUtils {
    */
   public static void ensureStoreClosesAutoCloseables(ExtensionContext context) {
     var enabled = context.getConfigurationParameter(STORE_CLOSE_AUTOCLOSEABLE_ENABLED, Boolean::parseBoolean).orElse(Boolean.TRUE);
-    if (!enabled) {
+    if (Boolean.FALSE.equals(enabled)) {
       throw new ExtensionConfigurationException("The extensions require JUnit to close the AutoCloseable values of an ExtensionContext.Store. Remove the configuration parameter '"
           + STORE_CLOSE_AUTOCLOSEABLE_ENABLED + "=false'.");
     }

@@ -301,7 +301,7 @@ public final class Ensure {
    * @see MessageFormatter
    */
   public static <T> T instanceOf(Object a, Class<T> type, CharSequence msg, Object... msgArgs) {
-    if (!notNull(type).isAssignableFrom(notNull(a).getClass())) {
+    if (!notNull(type).isInstance(notNull(a))) {
       fail(msg, msgArgs);
     }
     return type.cast(a);

@@ -81,7 +81,7 @@ public class PropertiesGenerator implements ISourceGenerator<ISourceBuilder<?>> 
   /**
    * Creates a new {@link PropertiesGenerator} pre-filled with the properties and header lines from the
    * {@link InputStream} given.
-   * 
+   *
    * @param in
    *          The {@link InputStream} in the .properties file format. Must not be {@code null}.
    * @param encoding
@@ -109,7 +109,7 @@ public class PropertiesGenerator implements ISourceGenerator<ISourceBuilder<?>> 
   /**
    * Loads this generator with the content of the given {@link InputStream} having the .properties file format.<br>
    * All existing content is replaced.
-   * 
+   *
    * @param input
    *          The {@link InputStream} in the .properties file format. Must not be {@code null}.
    * @return This generator.
@@ -145,7 +145,7 @@ public class PropertiesGenerator implements ISourceGenerator<ISourceBuilder<?>> 
   /**
    * Sets the new {@link Charset} to use when writing .properties files. By default, UTF-8 is used. If
    * {@link StandardCharsets#ISO_8859_1} is passed, characters are encoded as necessary.
-   * 
+   *
    * @param newEncoding
    *          The new {@link Charset} or {@code null} to use the default charset (UTF-8).
    * @return this instance
@@ -232,8 +232,8 @@ public class PropertiesGenerator implements ISourceGenerator<ISourceBuilder<?>> 
     for (var entry : props.entrySet()) {
       var key = entry.getKey();
       var value = entry.getValue();
-      if (key instanceof String && value instanceof String) {
-        m_properties.put((String) key, (String) value);
+      if (key instanceof String k && value instanceof String v) {
+        m_properties.put(k, v);
       }
     }
   }
