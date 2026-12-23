@@ -19,7 +19,9 @@ import java.util.Collection;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.function.Supplier;
 
+import org.eclipse.jdt.core.compiler.CharOperation;
 import org.eclipse.jdt.internal.compiler.ast.Annotation;
 import org.eclipse.jdt.internal.compiler.ast.MemberValuePair;
 import org.eclipse.jdt.internal.compiler.lookup.AnnotationBinding;
@@ -29,6 +31,7 @@ import org.eclipse.jdt.internal.compiler.lookup.TypeBinding;
 import org.eclipse.scout.sdk.core.java.model.api.IAnnotation;
 import org.eclipse.scout.sdk.core.java.model.api.internal.AnnotationImplementor;
 import org.eclipse.scout.sdk.core.java.model.spi.AbstractJavaEnvironment;
+import org.eclipse.scout.sdk.core.java.model.spi.AbstractSpiElement;
 import org.eclipse.scout.sdk.core.java.model.spi.AnnotatableSpi;
 import org.eclipse.scout.sdk.core.java.model.spi.AnnotationElementSpi;
 import org.eclipse.scout.sdk.core.java.model.spi.AnnotationSpi;
@@ -40,13 +43,15 @@ import org.eclipse.scout.sdk.core.util.SourceRange;
 public class BindingAnnotationWithEcj extends AbstractJavaElementWithEcj<IAnnotation> implements AnnotationSpi {
   private final AnnotatableSpi m_owner;
   private final AnnotationBinding m_binding;
+  private final Supplier<?> m_newElementLookupStrategy; // null if the annotation is directly on the owner
   private final FinalValue<Map<String, AnnotationElementSpi>> m_values; //sorted
   private final FinalValue<TypeSpi> m_type;
   private final FinalValue<SourceRange> m_source;
   private final FinalValue<Annotation> m_annotationDeclaration;
 
-  protected BindingAnnotationWithEcj(AbstractJavaEnvironment env, AnnotatableSpi owner, AnnotationBinding binding) {
+  protected BindingAnnotationWithEcj(AbstractJavaEnvironment env, AnnotatableSpi owner, AnnotationBinding binding, Supplier<?> newElementLookupStrategy) {
     super(env);
+    m_newElementLookupStrategy = newElementLookupStrategy;
     m_binding = Ensure.notNull(binding);
     m_owner = Ensure.notNull(owner);
     m_values = new FinalValue<>();
@@ -57,7 +62,17 @@ public class BindingAnnotationWithEcj extends AbstractJavaElementWithEcj<IAnnota
 
   @Override
   public AnnotationSpi internalFindNewElement() {
-    return findNewAnnotationIn(getOwner(), getElementName());
+    if (m_newElementLookupStrategy == null) {
+      return findNewAnnotationIn(getOwner(), getElementName());
+    }
+
+    var newOwner = (AnnotatableSpi) ((AbstractSpiElement<?>) getOwner()).internalFindNewElement();
+    if (newOwner == null
+        || !(m_newElementLookupStrategy.get() instanceof AnnotationBinding newBinding)
+        || !CharOperation.equals(newBinding.getAnnotationType().readableName(), m_binding.getAnnotationType().readableName())) {
+      return null;
+    }
+    return javaEnvWithEcj().createBindingAnnotation(newOwner, newBinding, m_newElementLookupStrategy);
   }
 
   @Override
@@ -129,11 +144,11 @@ public class BindingAnnotationWithEcj extends AbstractJavaElementWithEcj<IAnnota
   }
 
   private static AnnotationElementSpi createAnnotationElementSpi(Object nameValuePair, boolean syntheticDefaultValue, AnnotationSpi owner, JavaEnvironmentWithEcj env) {
-    if (nameValuePair instanceof MemberValuePair) {
-      return env.createDeclarationAnnotationValue(owner, (MemberValuePair) nameValuePair, syntheticDefaultValue);
+    if (nameValuePair instanceof MemberValuePair mvp) {
+      return env.createDeclarationAnnotationValue(owner, mvp, syntheticDefaultValue);
     }
-    if (nameValuePair instanceof ElementValuePair) {
-      return env.createBindingAnnotationValue(owner, (ElementValuePair) nameValuePair, syntheticDefaultValue);
+    if (nameValuePair instanceof ElementValuePair evp) {
+      return env.createBindingAnnotationValue(owner, evp, syntheticDefaultValue);
     }
     throw Ensure.newFail("Unsupported annotation element type: '{}'.", nameValuePair);
   }
@@ -142,21 +157,21 @@ public class BindingAnnotationWithEcj extends AbstractJavaElementWithEcj<IAnnota
     if (annotationType == null) {
       return emptyMap();
     }
-    if (annotationType instanceof ReferenceBinding) {
-      return env.getBindingAnnotationSyntheticDefaultValues((ReferenceBinding) annotationType);
+    if (annotationType instanceof ReferenceBinding at) {
+      return env.getBindingAnnotationSyntheticDefaultValues(at);
     }
     return env.getDeclarationAnnotationSyntheticDefaultValues(annotationType);
   }
 
   /**
    * @param annotationType
-   *          The resolved type of the annotation. May be {@code null} if it cannot be resolved.
+   *     The resolved type of the annotation. May be {@code null} if it cannot be resolved.
    * @param explicitValues
-   *          The element values declared on the annotation ({@link MemberValuePair} or {@link ElementValuePair}).
+   *     The element values declared on the annotation ({@link MemberValuePair} or {@link ElementValuePair}).
    * @param owner
-   *          The owner {@link AnnotationSpi} that holds the elements
+   *     The owner {@link AnnotationSpi} that holds the elements
    * @param env
-   *          The {@link JavaEnvironmentWithEcj} to use to create the element instances.
+   *     The {@link JavaEnvironmentWithEcj} to use to create the element instances.
    * @return The {@link Map} with all elements (explicit and inherited (synthetic) ones)
    */
   static Map<String, AnnotationElementSpi> buildAnnotationElementMap(TypeBinding annotationType, Object[] explicitValues, AnnotationSpi owner, JavaEnvironmentWithEcj env) {

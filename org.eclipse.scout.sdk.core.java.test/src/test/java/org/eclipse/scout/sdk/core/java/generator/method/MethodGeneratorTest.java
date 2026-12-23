@@ -80,6 +80,29 @@ public class MethodGeneratorTest {
   }
 
   @Test
+  public void testDefaultValue() {
+    var generator = MethodGenerator.create()
+        .withFlags(Flags.AccInterface)
+        .withReturnType(JavaTypes._int)
+        .withElementName("value")
+        .withDefaultValue(b -> b.append("4"));
+    assertEquals("int value() default 4;", toSource(generator));
+
+    var annotation = TypeGenerator.create()
+        .asAnnotationType()
+        .withElementName("A")
+        .setDeclaringFullyQualifiedName("p")
+        .withComment(null)
+        .withMethod(MethodGenerator.create()
+            .asPublic()
+            .withReturnType(JavaTypes._int)
+            .withElementName("value")
+            .withDefaultValue(b -> b.append("4"))
+            .withComment(null));
+    assertEquals("@interface A {\nint value() default 4;\n}", annotation.toJavaSource().toString());
+  }
+
+  @Test
   public void testOverrideNativeAndReservedParameterName(IJavaEnvironment env) {
     env.registerCompilationUnitOverride("package p; public class Base { public native int run(String record); }", "p", "Base.java");
     env.reload();

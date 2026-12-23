@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2025 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -150,8 +150,14 @@ public final class Flags {
   public static final int AccMandated = 0x8000;
 
   /**
-   * Not instantiable.
+   * {@code sealed} modifier of a class or interface.
    */
+  public static final int AccSealed = 0x10000000;
+  /**
+   * {@code non-sealed} modifier of a class or interface.
+   */
+  public static final int AccNonSealed = 0x4000000;
+
   private Flags() {
     // Not instantiable
   }
@@ -414,6 +420,20 @@ public final class Flags {
   }
 
   /**
+   * @return {@code true} if the given flags of a class or interface contain {@link #AccSealed}.
+   */
+  public static boolean isSealed(int flags) {
+    return (flags & AccSealed) != 0;
+  }
+
+  /**
+   * @return {@code true} if the given flags of a class or interface contain {@link #AccNonSealed}.
+   */
+  public static boolean isNonSealed(int flags) {
+    return (flags & AccNonSealed) != 0;
+  }
+
+  /**
    * @see #toString(int, boolean)
    */
   public static String toString(int flags) {
@@ -428,7 +448,7 @@ public final class Flags {
    *
    * <pre>
    * public protected private
-   * abstract default static final synchronized native strictfp transient volatile
+   * abstract default static final sealed non-sealed synchronized native strictfp transient volatile
    * </pre>
    *
    * This order is consistent with the recommendations in JLS8 ("*Modifier:" rules in chapters 8 and 9).
@@ -479,6 +499,12 @@ public final class Flags {
     }
     if (isFinal(flags)) {
       sb.append("final ");
+    }
+    if (isSealed(flags)) {
+      sb.append("sealed ");
+    }
+    if (isNonSealed(flags)) {
+      sb.append("non-sealed ");
     }
     if (isSynchronized(flags)) {
       sb.append("synchronized ");

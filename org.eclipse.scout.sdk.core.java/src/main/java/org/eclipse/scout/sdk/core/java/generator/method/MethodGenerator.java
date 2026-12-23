@@ -44,6 +44,8 @@ import org.eclipse.scout.sdk.core.java.builder.body.IMethodBodyBuilder;
 import org.eclipse.scout.sdk.core.java.builder.body.MethodBodyBuilder;
 import org.eclipse.scout.sdk.core.java.builder.comment.IJavaElementCommentBuilder;
 import org.eclipse.scout.sdk.core.java.builder.comment.JavaElementCommentBuilder;
+import org.eclipse.scout.sdk.core.java.builder.expression.ExpressionBuilder;
+import org.eclipse.scout.sdk.core.java.builder.expression.IExpressionBuilder;
 import org.eclipse.scout.sdk.core.java.builder.member.IMemberBuilder;
 import org.eclipse.scout.sdk.core.java.builder.member.MemberBuilder;
 import org.eclipse.scout.sdk.core.java.generator.IJavaElementGenerator;
@@ -79,6 +81,7 @@ public class MethodGenerator<TYPE extends IMethodGenerator<TYPE, BODY>, BODY ext
 
   private JavaBuilderContextFunction<String> m_returnType;
   private ISourceGenerator<BODY> m_body;
+  private ISourceGenerator<IExpressionBuilder<?>> m_defaultValue;
   private boolean m_withOverrideIfNecessary;
   private IType m_overrideIfNecessaryDeclaringType;
 
@@ -118,6 +121,9 @@ public class MethodGenerator<TYPE extends IMethodGenerator<TYPE, BODY>, BODY ext
           .<ISourceGenerator<BODY>> map(ISourceGenerator::raw)
           .orElse(null);
     }
+    m_defaultValue = method.defaultValue()
+        .map(value -> value.toWorkingCopy(transformer))
+        .orElse(null);
 
     // add interface flag on method if declaring type is an interface
     if (method.requireDeclaringType().isInterface()) {
@@ -472,6 +478,7 @@ public class MethodGenerator<TYPE extends IMethodGenerator<TYPE, BODY>, BODY ext
       buildBodySource(builder);
     }
     else {
+      defaultValue().ifPresent(value -> builder.append(" default ").append(value.generalize(ExpressionBuilder::create)));
       builder.semicolon();
     }
   }
@@ -647,6 +654,17 @@ public class MethodGenerator<TYPE extends IMethodGenerator<TYPE, BODY>, BODY ext
   @Override
   public TYPE withBody(ISourceGenerator<BODY> body) {
     m_body = body;
+    return thisInstance();
+  }
+
+  @Override
+  public Optional<ISourceGenerator<IExpressionBuilder<?>>> defaultValue() {
+    return Optional.ofNullable(m_defaultValue);
+  }
+
+  @Override
+  public TYPE withDefaultValue(ISourceGenerator<IExpressionBuilder<?>> defaultValue) {
+    m_defaultValue = defaultValue;
     return thisInstance();
   }
 

@@ -148,6 +148,11 @@ public class TypeImplementor extends AbstractMemberImplementor<TypeSpi> implemen
   }
 
   @Override
+  public Stream<IType> permittedTypes() {
+    return WrappingSpliterator.stream(m_spi.getPermittedTypes());
+  }
+
+  @Override
   public Optional<SourceRange> sourceOfStaticInitializer() {
     return Optional.ofNullable(m_spi.getSourceOfStaticInitializer());
   }

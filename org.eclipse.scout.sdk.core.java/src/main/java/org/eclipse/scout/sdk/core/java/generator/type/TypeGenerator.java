@@ -20,6 +20,7 @@ import static org.eclipse.scout.sdk.core.java.model.api.Flags.isDefaultMethod;
 import static org.eclipse.scout.sdk.core.java.model.api.Flags.isEnum;
 import static org.eclipse.scout.sdk.core.java.model.api.Flags.isInterface;
 import static org.eclipse.scout.sdk.core.java.model.api.Flags.isPrivate;
+import static org.eclipse.scout.sdk.core.java.model.api.Flags.isSealed;
 import static org.eclipse.scout.sdk.core.java.transformer.IWorkingCopyTransformer.transformField;
 import static org.eclipse.scout.sdk.core.java.transformer.IWorkingCopyTransformer.transformMethod;
 import static org.eclipse.scout.sdk.core.java.transformer.IWorkingCopyTransformer.transformType;
@@ -38,12 +39,14 @@ import java.util.stream.Stream;
 
 import org.eclipse.scout.sdk.core.builder.IBuilderContext;
 import org.eclipse.scout.sdk.core.builder.ISourceBuilder;
+import org.eclipse.scout.sdk.core.generator.ISourceGenerator;
 import org.eclipse.scout.sdk.core.java.JavaTypes;
 import org.eclipse.scout.sdk.core.java.apidef.ApiFunction;
 import org.eclipse.scout.sdk.core.java.apidef.IApiSpecification;
 import org.eclipse.scout.sdk.core.java.builder.IJavaBuilderContext;
 import org.eclipse.scout.sdk.core.java.builder.IJavaSourceBuilder;
 import org.eclipse.scout.sdk.core.java.builder.JavaBuilderContextFunction;
+import org.eclipse.scout.sdk.core.java.builder.JavaSourceBuilder;
 import org.eclipse.scout.sdk.core.java.builder.body.IMethodBodyBuilder;
 import org.eclipse.scout.sdk.core.java.builder.comment.IJavaElementCommentBuilder;
 import org.eclipse.scout.sdk.core.java.builder.comment.JavaElementCommentBuilder;
@@ -85,6 +88,7 @@ public class TypeGenerator<TYPE extends ITypeGenerator<TYPE>> extends AbstractMe
   private final List<ITypeParameterGenerator<?>> m_typeParameters;
   private final List<JavaBuilderContextFunction<String>> m_interfaces;
   private final List<SortedMemberEntry> m_members;
+  private final List<String> m_permittedTypes;
   private final String m_hierarchyTypeKey;
   private JavaBuilderContextFunction<String> m_superClass;
   private String m_declaringFullyQualifiedName;
@@ -96,6 +100,7 @@ public class TypeGenerator<TYPE extends ITypeGenerator<TYPE>> extends AbstractMe
     m_typeParameters = new ArrayList<>();
     m_interfaces = new ArrayList<>();
     m_members = new ArrayList<>();
+    m_permittedTypes = new ArrayList<>();
     m_hierarchyTypeKey = createHierarchyTypeKey();
   }
 
@@ -115,6 +120,10 @@ public class TypeGenerator<TYPE extends ITypeGenerator<TYPE>> extends AbstractMe
     m_interfaces = type.superInterfaces()
         .map(IType::reference)
         .map(JavaBuilderContextFunction::create)
+        .collect(toList());
+
+    m_permittedTypes = type.permittedTypes()
+        .map(IType::reference)
         .collect(toList());
 
     m_members = new ArrayList<>();
@@ -182,6 +191,7 @@ public class TypeGenerator<TYPE extends ITypeGenerator<TYPE>> extends AbstractMe
     super.build(builder);
     var currentValidator = builder.context().validator();
     try {
+      currentValidator.runWithImportCollector(() -> buildTypeDeclaration(MemberBuilder.create(builder)), inner -> new EnclosingTypeScopedImportCollector(inner, this, false));
       currentValidator.runWithImportCollector(() -> buildType(builder), inner -> new EnclosingTypeScopedImportCollector(inner, this));
     }
     finally {
@@ -190,7 +200,6 @@ public class TypeGenerator<TYPE extends ITypeGenerator<TYPE>> extends AbstractMe
   }
 
   protected void buildType(IJavaSourceBuilder<?> builder) {
-    buildTypeDeclaration(MemberBuilder.create(builder));
     builder
         .space()
         .blockStart().nl();
@@ -198,6 +207,43 @@ public class TypeGenerator<TYPE extends ITypeGenerator<TYPE>> extends AbstractMe
     builder
         .nl()
         .blockEnd();
+  }
+
+  /**
+   * Member types of this type are not in the scope of its {@code permits} clause and are qualified with its name.
+   */
+  private ISourceGenerator<ISourceBuilder<?>> createPermittedTypeGenerator(String reference) {
+    var name = reference.replace(JavaTypes.C_DOLLAR, JavaTypes.C_DOT);
+    var memberPrefix = fullyQualifiedName().replace(JavaTypes.C_DOLLAR, JavaTypes.C_DOT) + JavaTypes.C_DOT;
+    if (name.startsWith(memberPrefix)) {
+      return b -> JavaSourceBuilder.create(b).ref(fullyQualifiedName()).dot().append(name.substring(memberPrefix.length()));
+    }
+    return b -> JavaSourceBuilder.create(b).ref(reference);
+  }
+
+  /**
+   * @return {@code false} if the reference points to a nested type of the generated outermost type for which no generator
+   *         exists.
+   */
+  private boolean isPermittedTypeAvailable(String reference, IJavaBuilderContext context) {
+    ITypeGenerator<?> outermostType = this;
+    while (outermostType.declaringGenerator().orElse(null) instanceof ITypeGenerator<?> declaringType) {
+      outermostType = declaringType;
+    }
+
+    var name = reference.replace(JavaTypes.C_DOLLAR, JavaTypes.C_DOT);
+    var nestedTypePrefix = outermostType.fullyQualifiedName().replace(JavaTypes.C_DOLLAR, JavaTypes.C_DOT) + JavaTypes.C_DOT;
+    if (!name.startsWith(nestedTypePrefix)) {
+      return true;
+    }
+
+    var type = Optional.<ITypeGenerator<?>>of(outermostType);
+    for (var simpleName : name.substring(nestedTypePrefix.length()).split("\\.")) {
+      type = type.flatMap(t -> t.types()
+          .filter(member -> simpleName.equals(member.elementName(context).orElse(null)))
+          .findAny());
+    }
+    return type.isPresent();
   }
 
   protected void buildTypeDeclaration(IMemberBuilder<?> builder) {
@@ -220,6 +266,9 @@ public class TypeGenerator<TYPE extends ITypeGenerator<TYPE>> extends AbstractMe
       builder.append("class ");
     }
     builder.append(elementName(builder.context()).orElseThrow(() -> newFail("Type must have a name.")));
+    if (isAnnotation(flags)) {
+      return; // annotation types have no type parameters, super types or permitted types
+    }
 
     // type parameters
     builder.append(typeParameters(), "<", ", ", ">");
@@ -238,10 +287,17 @@ public class TypeGenerator<TYPE extends ITypeGenerator<TYPE>> extends AbstractMe
         .distinct();
     var prefix = " " + (isInterface ? JavaTypes.EXTENDS : JavaTypes.IMPLEMENTS) + " ";
     builder.references(ifcReferences, prefix, ", ", null);
+
+    // permitted types
+    if (isSealed(flags)) {
+      builder.append(permittedTypes()
+          .filter(reference -> isPermittedTypeAvailable(reference, builder.context()))
+          .map(this::createPermittedTypeGenerator), " permits ", ", ", null);
+    }
   }
 
   protected void buildTypeBody(IJavaSourceBuilder<?> builder) {
-    if (isInterface(flags())) {
+    if (isInterface(flags()) || isAnnotation(flags())) {
       methods().forEach(m -> m.withFlags(Flags.AccInterface).withoutFlags(Flags.AccPublic));
     }
 
@@ -427,6 +483,25 @@ public class TypeGenerator<TYPE extends ITypeGenerator<TYPE>> extends AbstractMe
         .append(delimiter)
         .append(elementName().orElseThrow(() -> newFail("Cannot calculate the fully qualified name if the class name (elementName) is not set.")))
         .toString();
+  }
+
+  @Override
+  public Stream<String> permittedTypes() {
+    return m_permittedTypes.stream();
+  }
+
+  @Override
+  public TYPE withPermittedType(String reference) {
+    if (Strings.hasText(reference)) {
+      m_permittedTypes.add(reference);
+    }
+    return thisInstance();
+  }
+
+  @Override
+  public TYPE withoutPermittedType(String reference) {
+    m_permittedTypes.removeIf(isEqual(reference));
+    return thisInstance();
   }
 
   @Override

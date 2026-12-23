@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2023 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -14,7 +14,7 @@ import static org.eclipse.scout.sdk.core.java.ecj.SpiWithEcjUtils.bindingToType;
 import static org.eclipse.scout.sdk.core.java.ecj.SpiWithEcjUtils.compileExpression;
 import static org.eclipse.scout.sdk.core.java.ecj.SpiWithEcjUtils.createBindingAnnotations;
 import static org.eclipse.scout.sdk.core.java.ecj.SpiWithEcjUtils.createSourceRange;
-import static org.eclipse.scout.sdk.core.java.ecj.SpiWithEcjUtils.getTypeFlags;
+import static org.eclipse.scout.sdk.core.java.ecj.SpiWithEcjUtils.getFieldFlags;
 import static org.eclipse.scout.sdk.core.java.ecj.SpiWithEcjUtils.hasDeprecatedAnnotation;
 import static org.eclipse.scout.sdk.core.java.ecj.SpiWithEcjUtils.resolveCompiledValue;
 
@@ -90,7 +90,7 @@ public class BindingFieldWithEcj extends AbstractMemberWithEcj<IField> implement
   @Override
   public int getFlags() {
     if (m_flags < 0) {
-      m_flags = getTypeFlags(m_binding.modifiers, null, hasDeprecatedAnnotation(getAnnotations()));
+      m_flags = getFieldFlags(m_binding.modifiers, hasDeprecatedAnnotation(getAnnotations()));
     }
     return m_flags;
   }

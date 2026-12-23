@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2023 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -20,6 +20,7 @@ import org.eclipse.scout.sdk.core.java.generator.method.IMethodGenerator;
 import org.eclipse.scout.sdk.core.java.generator.method.MethodGenerator;
 import org.eclipse.scout.sdk.core.java.model.api.IAnnotation;
 import org.eclipse.scout.sdk.core.java.model.api.IJavaElement;
+import org.eclipse.scout.sdk.core.java.model.api.IMetaValue;
 import org.eclipse.scout.sdk.core.java.model.api.IMethod;
 import org.eclipse.scout.sdk.core.java.model.api.IMethodParameter;
 import org.eclipse.scout.sdk.core.java.model.api.IType;
@@ -79,6 +80,11 @@ public class MethodImplementor extends AbstractMemberImplementor<MethodSpi> impl
   @Override
   public Optional<SourceRange> sourceOfDeclaration() {
     return Optional.ofNullable(m_spi.getSourceOfDeclaration());
+  }
+
+  @Override
+  public Optional<IMetaValue> defaultValue() {
+    return Optional.ofNullable(m_spi.getDefaultValue());
   }
 
   @Override

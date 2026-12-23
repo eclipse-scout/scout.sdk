@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2023 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -21,6 +21,7 @@ import org.eclipse.scout.sdk.core.java.apidef.ITypeNameSupplier;
 import org.eclipse.scout.sdk.core.java.builder.IJavaBuilderContext;
 import org.eclipse.scout.sdk.core.java.builder.JavaBuilderContextFunction;
 import org.eclipse.scout.sdk.core.java.builder.body.IMethodBodyBuilder;
+import org.eclipse.scout.sdk.core.java.builder.expression.IExpressionBuilder;
 import org.eclipse.scout.sdk.core.java.generator.IJavaElementGenerator;
 import org.eclipse.scout.sdk.core.java.generator.member.IMemberGenerator;
 import org.eclipse.scout.sdk.core.java.generator.methodparam.IMethodParameterGenerator;
@@ -215,6 +216,20 @@ public interface IMethodGenerator<TYPE extends IMethodGenerator<TYPE, BODY>, BOD
    * @return This generator.
    */
   TYPE withBody(ISourceGenerator<BODY> body);
+
+  /**
+   * @return The {@link ISourceGenerator} of the default value of an annotation method.
+   */
+  Optional<ISourceGenerator<IExpressionBuilder<?>>> defaultValue();
+
+  /**
+   * Sets the default value of this method. Only valid for methods of an annotation type.
+   *
+   * @param defaultValue
+   *     The generator for the default value or {@code null} if there is no default value.
+   * @return This generator.
+   */
+  TYPE withDefaultValue(ISourceGenerator<IExpressionBuilder<?>> defaultValue);
 
   /**
    * @return A {@link Stream} returning all {@link IMethodParameterGenerator}s of this {@link IMethodGenerator}.

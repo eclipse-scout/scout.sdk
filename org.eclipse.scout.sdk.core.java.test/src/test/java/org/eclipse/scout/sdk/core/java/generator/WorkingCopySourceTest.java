@@ -15,13 +15,17 @@ package org.eclipse.scout.sdk.core.java.generator;
 
 import static org.eclipse.scout.sdk.core.java.testing.SdkJavaAssertions.assertNoCompileErrors;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.lang.annotation.Annotation;
 import java.util.List;
 
 import org.eclipse.scout.sdk.core.java.ecj.JavaEnvironmentFactories.EmptyJavaEnvironmentFactory;
 import org.eclipse.scout.sdk.core.java.generator.field.FieldGenerator;
+import org.eclipse.scout.sdk.core.java.model.api.Flags;
 import org.eclipse.scout.sdk.core.java.model.api.IJavaEnvironment;
+import org.eclipse.scout.sdk.core.java.model.api.IType;
 import org.eclipse.scout.sdk.core.java.testing.context.ExtendWithJavaEnvironmentFactory;
 import org.junit.jupiter.api.Test;
 
@@ -53,6 +57,117 @@ public class WorkingCopySourceTest {
     assertTrue(src.contains("return 1;"));
     assertTrue(src.contains("return x();"));
     assertTrue(src.contains("return y();"));
+  }
+
+  @Test
+  public void testAnnotationDefaultValues(IJavaEnvironment env) {
+    var src = roundtrip(env, """
+        package p;
+        public @interface T { String value() default "x"; int[] n() default {1, 2}; Class<?> c() default String.class; int none(); }
+        """);
+    assertTrue(src.contains("String value() default \"x\";"));
+    assertTrue(src.contains("int none();"));
+
+    var type = env.requireType("p.T");
+    assertEquals("x", type.methods().withName("value").first().orElseThrow().defaultValue().orElseThrow().as(String.class));
+    assertTrue(type.methods().withName("none").first().orElseThrow().defaultValue().isEmpty());
+  }
+
+  @Test
+  public void testDefaultValueOfBinaryAnnotation(IJavaEnvironment env) {
+    var annotation = env.requireType(Deprecated.class.getName());
+    assertEquals(false, annotation.methods().withName("forRemoval").first().orElseThrow().defaultValue().orElseThrow().as(Boolean.class));
+    assertTrue(env.requireType(Object.class.getName()).methods().first().orElseThrow().defaultValue().isEmpty());
+  }
+
+  @Test
+  public void testImplicitSuperInterfaceOfAnnotation(IJavaEnvironment env) {
+    env.registerCompilationUnitOverride("package p; public class T { @interface X { char value() default 'a'; } @X int a; }", "p", "T.java");
+    env.reload();
+    var type = env.requireType("p.T");
+    var annotation = type.innerTypes().first().orElseThrow();
+    assertEquals(List.of(Annotation.class.getName()), annotation.superInterfaces().map(IType::name).toList());
+
+    var src = "package p;\n" + type.toWorkingCopy().toJavaSource(env);
+    assertTrue(src.contains("@interface X {"), src);
+    assertNoCompileErrors(env, src, "p", "T");
+
+    var binarySrc = env.requireType(Deprecated.class.getName()).toWorkingCopy().toJavaSource(env).toString();
+    assertTrue(binarySrc.contains("@interface Deprecated {"), binarySrc);
+  }
+
+  @Test
+  public void testSealedTypes(IJavaEnvironment env) {
+    var src = roundtrip(env, """
+        package p;
+        public sealed interface T permits T.A, T.B, Other {
+          sealed interface S permits C, S.D { non-sealed class D implements S { } }
+          final class C implements S { }
+          final class A implements T { final int blank; A() { blank = 1; } }
+          non-sealed class B implements T { }
+        }
+        final class Other implements T { }
+        """);
+    assertTrue(src.contains("sealed interface T permits T.A, T.B, Other"));
+    assertTrue(src.contains("sealed interface S permits C, S.D"));
+    assertTrue(src.contains("non-sealed class B"));
+    assertEquals(2, src.split("non-sealed", -1).length - 1); // not added to blank final fields
+
+    var type = env.requireType("p.T");
+    assertTrue(Flags.isSealed(type.flags()));
+    assertEquals(List.of("p.T$A", "p.T$B", "p.Other"), type.permittedTypes().map(IType::name).toList());
+    assertTrue(env.requireType("p.T$A").permittedTypes().findAny().isEmpty());
+  }
+
+  @Test
+  public void testSealedTypeWithRemovedMembers(IJavaEnvironment env) {
+    register(env, """
+        package p;
+        public sealed interface T {
+          final class A implements T, S { }
+          final class B implements T, S { }
+          sealed interface S permits A, B { }
+        }
+        """);
+    var generator = env.requireType("p.T").requireCompilationUnit().toWorkingCopy();
+    generator.mainType().orElseThrow().withoutType("A");
+    var src = generator.toJavaSource(env).toString();
+    assertTrue(src.contains("interface T permits T.B {"), src);
+    assertTrue(src.contains("interface S permits B {"), src);
+    assertNoCompileErrors(env, src, "p", "T");
+
+    register(env, "package p; public sealed interface T permits A, B { } final class A implements T { } final class B implements T { }");
+    generator = env.requireType("p.T").requireCompilationUnit().toWorkingCopy();
+    generator.mainType().orElseThrow().withoutPermittedType("p.A");
+    generator.withoutType(t -> "A".equals(t.elementName().orElseThrow()));
+    src = generator.toJavaSource(env).toString();
+    assertTrue(src.contains("interface T permits B {"), src);
+    assertNoCompileErrors(env, src, "p", "T");
+  }
+
+  @Test
+  public void testDeclarationWithMemberTypes(IJavaEnvironment env) {
+    env.registerCompilationUnitOverride("package p; public interface Base { non-sealed interface X extends T { } }", "p", "Base.java");
+    roundtrip(env, "package p; public sealed interface T extends Base permits Base.X { X x(); }");
+
+    env.registerCompilationUnitOverride("package p; public class Base<P> { public interface Y { } }", "p", "Base.java");
+    roundtrip(env, """
+        package p;
+        public class T extends Base<T.I> implements Base.Y {
+          Y y;
+          I i;
+          static class I { }
+          static class N extends Base<N.O> implements Base.Y { O o; static class O { } }
+        }
+        """);
+  }
+
+  @Test
+  public void testBinarySealedType(IJavaEnvironment env) {
+    var type = env.requireType("java.lang.constant.ConstantDesc");
+    assertTrue(Flags.isSealed(type.flags()));
+    assertTrue(type.permittedTypes().map(IType::name).toList().contains(String.class.getName()));
+    assertFalse(Flags.isSealed(env.requireType(String.class.getName()).flags()));
   }
 
   @Test
@@ -89,9 +204,13 @@ public class WorkingCopySourceTest {
     return FieldGenerator.create(field, null).toJavaSource(env).toString();
   }
 
-  private static String roundtrip(IJavaEnvironment env, String source) {
+  private static void register(IJavaEnvironment env, String source) {
     env.registerCompilationUnitOverride(source, "p", "T.java");
     env.reload();
+  }
+
+  private static String roundtrip(IJavaEnvironment env, String source) {
+    register(env, source);
     var generator = env.requireType("p.T").requireCompilationUnit().toWorkingCopy();
     var result = generator.toJavaSource(env).toString();
     assertNoCompileErrors(env, result, "p", "T");

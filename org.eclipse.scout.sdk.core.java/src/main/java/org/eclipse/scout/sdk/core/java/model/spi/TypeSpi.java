@@ -143,6 +143,14 @@ public interface TypeSpi extends MemberSpi {
   boolean isSuperWildcardType();
 
   /**
+   * Gets the types allowed to extend this {@link TypeSpi} if it is sealed. This includes the implicitly permitted types
+   * if there is no {@code permits} clause.
+   *
+   * @return A {@link List} with all permitted {@link TypeSpi}s. Is empty if this {@link TypeSpi} is not sealed.
+   */
+  List<TypeSpi> getPermittedTypes();
+
+  /**
    * Gets the {@link CompilationUnitSpi} of this {@link TypeSpi}.
    * <p>
    * For primitives, the void-type and wildcard-types this method returns {@code null}.

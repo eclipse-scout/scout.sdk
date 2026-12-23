@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2023 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -29,6 +29,7 @@ import org.eclipse.jdt.internal.compiler.ast.TypeDeclaration;
 import org.eclipse.jdt.internal.compiler.lookup.Binding;
 import org.eclipse.jdt.internal.compiler.lookup.TypeBinding;
 import org.eclipse.jdt.internal.compiler.lookup.TypeConstants;
+import org.eclipse.scout.sdk.core.java.model.api.Flags;
 import org.eclipse.scout.sdk.core.java.model.api.IType;
 import org.eclipse.scout.sdk.core.java.model.api.internal.TypeImplementor;
 import org.eclipse.scout.sdk.core.java.model.spi.AbstractJavaEnvironment;
@@ -54,6 +55,7 @@ public class DeclarationTypeWithEcj extends AbstractTypeWithEcj {
   private final FinalValue<TypeSpi> m_superType;
   private final FinalValue<List<TypeSpi>> m_memberTypes;
   private final FinalValue<List<TypeSpi>> m_superInterfaces;
+  private final FinalValue<List<TypeSpi>> m_permittedTypes;
   private final FinalValue<List<TypeParameterSpi>> m_typeParameters;
   private final FinalValue<List<DeclarationAnnotationWithEcj>> m_annotations;
   private final FinalValue<List<MethodSpi>> m_methods;
@@ -76,6 +78,7 @@ public class DeclarationTypeWithEcj extends AbstractTypeWithEcj {
     m_superType = new FinalValue<>();
     m_memberTypes = new FinalValue<>();
     m_superInterfaces = new FinalValue<>();
+    m_permittedTypes = new FinalValue<>();
     m_typeParameters = new FinalValue<>();
     m_annotations = new FinalValue<>();
     m_methods = new FinalValue<>();
@@ -225,6 +228,22 @@ public class DeclarationTypeWithEcj extends AbstractTypeWithEcj {
   @Override
   public List<TypeSpi> getSuperInterfaces() {
     return m_superInterfaces.computeIfAbsentAndGet(() -> bindingsToTypes(javaEnvWithEcj(), getSuperInterfaceBindings(this), () -> withNewElement(DeclarationTypeWithEcj::getSuperInterfaceBindings)));
+  }
+
+  protected static TypeBinding[] getPermittedTypeBindings(DeclarationTypeWithEcj d) {
+    synchronized (d.javaEnvWithEcj().lock()) {
+      return d.m_astNode.binding.permittedTypes();
+    }
+  }
+
+  @Override
+  public List<TypeSpi> getPermittedTypes() {
+    return m_permittedTypes.computeIfAbsentAndGet(() -> {
+      if (!Flags.isSealed(getFlags())) {
+        return emptyList();
+      }
+      return bindingsToTypes(javaEnvWithEcj(), getPermittedTypeBindings(this), () -> withNewElement(DeclarationTypeWithEcj::getPermittedTypeBindings));
+    });
   }
 
   @Override

@@ -100,6 +100,12 @@ public interface IMethod extends IMember {
    */
   Optional<SourceRange> sourceOfDeclaration();
 
+  /**
+   * @return The default value if this is a method of an annotation type having such a value. An empty {@link Optional}
+   * otherwise.
+   */
+  Optional<IMetaValue> defaultValue();
+
   @Override
   MethodSpi unwrap();
 

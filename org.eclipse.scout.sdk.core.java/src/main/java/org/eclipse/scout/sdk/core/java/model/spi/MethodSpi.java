@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2023 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -15,6 +15,7 @@ import java.util.List;
 import org.eclipse.scout.sdk.core.java.JavaTypes;
 import org.eclipse.scout.sdk.core.java.model.api.IBreadthFirstJavaElementVisitor;
 import org.eclipse.scout.sdk.core.java.model.api.IDepthFirstJavaElementVisitor;
+import org.eclipse.scout.sdk.core.java.model.api.IMetaValue;
 import org.eclipse.scout.sdk.core.java.model.api.IMethod;
 import org.eclipse.scout.sdk.core.util.SourceRange;
 import org.eclipse.scout.sdk.core.util.visitor.TreeVisitResult;
@@ -63,6 +64,11 @@ public interface MethodSpi extends MemberSpi {
   SourceRange getSourceOfBody();
 
   SourceRange getSourceOfDeclaration();
+
+  /**
+   * @return The default value if this is a method of an annotation type having such a value. {@code null} otherwise.
+   */
+  IMetaValue getDefaultValue();
 
   @Override
   default TreeVisitResult acceptPreOrder(IDepthFirstJavaElementVisitor visitor, int level, int index) {

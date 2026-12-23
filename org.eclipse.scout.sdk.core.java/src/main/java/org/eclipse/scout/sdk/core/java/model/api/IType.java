@@ -175,6 +175,14 @@ public interface IType extends IMember, ISuperHierarchyElement<IType> {
   boolean isSuperWildcardType();
 
   /**
+   * Gets the types allowed to extend this {@link IType} if it is sealed. This includes the implicitly permitted types if
+   * there is no {@code permits} clause.
+   *
+   * @return A {@link Stream} with all permitted {@link IType}s. Is empty if this {@link IType} is not sealed.
+   */
+  Stream<IType> permittedTypes();
+
+  /**
    * Gets the {@link ICompilationUnit} of this {@link IType}.
    * <p>
    * For primitive-types, array-types, wildcard-types and the void-type this method returns an empty {@link Optional}.

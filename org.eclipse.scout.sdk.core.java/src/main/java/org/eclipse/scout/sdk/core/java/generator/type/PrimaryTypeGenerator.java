@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2023 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -403,6 +403,23 @@ public class PrimaryTypeGenerator<TYPE extends PrimaryTypeGenerator<TYPE>> imple
   @Override
   public String qualifier() {
     return primaryType().qualifier();
+  }
+
+  @Override
+  public Stream<String> permittedTypes() {
+    return primaryType().permittedTypes();
+  }
+
+  @Override
+  public TYPE withPermittedType(String reference) {
+    primaryType().withPermittedType(reference);
+    return thisInstance();
+  }
+
+  @Override
+  public TYPE withoutPermittedType(String reference) {
+    primaryType().withoutPermittedType(reference);
+    return thisInstance();
   }
 
   @Override

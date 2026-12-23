@@ -32,6 +32,15 @@ public class EnclosingTypeScopedImportCollector extends WrappedImportCollector {
   private final Set<String> m_innerTypeSimpleNames; // simple names as far as these types exist already!
 
   public EnclosingTypeScopedImportCollector(IImportCollector inner, ITypeGenerator<?> enclosingTypeGenerator) {
+    this(inner, enclosingTypeGenerator, true);
+  }
+
+  /**
+   * @param inheritedTypesVisible
+   *     {@code true} if the inner types of the super types can be referenced by simple name. This is the case in the body
+   *     of the enclosing type but not in its declaration.
+   */
+  public EnclosingTypeScopedImportCollector(IImportCollector inner, ITypeGenerator<?> enclosingTypeGenerator, boolean inheritedTypesVisible) {
     super(inner);
     m_qualifier = enclosingTypeGenerator.fullyQualifiedName();
 
@@ -42,7 +51,7 @@ public class EnclosingTypeScopedImportCollector extends WrappedImportCollector {
         .collect(toSet());
 
     var context = getContext().orElse(null);
-    if (context == null) {
+    if (context == null || !inheritedTypesVisible) {
       m_visibleInnerTypeInSuperHierarchyNames = emptySet();
       return;
     }

@@ -9,6 +9,10 @@
  */
 package org.eclipse.scout.sdk.core.java.ecj;
 
+import static java.util.Collections.emptyList;
+
+import java.util.List;
+
 import org.eclipse.jdt.internal.compiler.lookup.TypeBinding;
 import org.eclipse.scout.sdk.core.java.model.api.IType;
 import org.eclipse.scout.sdk.core.java.model.spi.AbstractJavaEnvironment;
@@ -25,5 +29,10 @@ public abstract class AbstractTypeWithEcj extends AbstractMemberWithEcj<IType> i
   @Override
   public boolean isSuperWildcardType() {
     return false;
+  }
+
+  @Override
+  public List<TypeSpi> getPermittedTypes() {
+    return emptyList();
   }
 }

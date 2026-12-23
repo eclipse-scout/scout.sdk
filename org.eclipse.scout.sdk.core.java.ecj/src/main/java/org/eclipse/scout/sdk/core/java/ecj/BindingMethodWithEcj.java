@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2023 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -19,6 +19,7 @@ import static org.eclipse.scout.sdk.core.java.ecj.SpiWithEcjUtils.findNewMethodI
 import static org.eclipse.scout.sdk.core.java.ecj.SpiWithEcjUtils.getMethodFlags;
 import static org.eclipse.scout.sdk.core.java.ecj.SpiWithEcjUtils.hasDeprecatedAnnotation;
 import static org.eclipse.scout.sdk.core.java.ecj.SpiWithEcjUtils.nvl;
+import static org.eclipse.scout.sdk.core.java.ecj.SpiWithEcjUtils.resolveCompiledValue;
 import static org.eclipse.scout.sdk.core.java.ecj.SpiWithEcjUtils.sourceMethodOf;
 
 import java.util.ArrayList;
@@ -31,6 +32,7 @@ import org.eclipse.jdt.internal.compiler.lookup.TypeBinding;
 import org.eclipse.jdt.internal.compiler.lookup.TypeVariableBinding;
 import org.eclipse.scout.sdk.core.java.JavaTypes;
 import org.eclipse.scout.sdk.core.java.model.api.Flags;
+import org.eclipse.scout.sdk.core.java.model.api.IMetaValue;
 import org.eclipse.scout.sdk.core.java.model.api.IMethod;
 import org.eclipse.scout.sdk.core.java.model.api.internal.MethodImplementor;
 import org.eclipse.scout.sdk.core.java.model.spi.AbstractJavaEnvironment;
@@ -55,6 +57,7 @@ public class BindingMethodWithEcj extends AbstractMemberWithEcj<IMethod> impleme
   private final FinalValue<SourceRange> m_bodySource;
   private final FinalValue<SourceRange> m_javaDocSource;
   private final FinalValue<String> m_methodId;
+  private final FinalValue<IMetaValue> m_defaultValue;
   private int m_flags;
 
   protected BindingMethodWithEcj(AbstractJavaEnvironment env, BindingTypeWithEcj declaringType, MethodBinding binding) {
@@ -72,6 +75,7 @@ public class BindingMethodWithEcj extends AbstractMemberWithEcj<IMethod> impleme
     m_bodySource = new FinalValue<>();
     m_javaDocSource = new FinalValue<>();
     m_methodId = new FinalValue<>();
+    m_defaultValue = new FinalValue<>();
   }
 
   @Override
@@ -251,5 +255,22 @@ public class BindingMethodWithEcj extends AbstractMemberWithEcj<IMethod> impleme
   @Override
   public SourceRange getSourceOfDeclaration() {
     return createSourceRange(sourceMethodOf(m_binding), m_declaringType.getCompilationUnit(), javaEnvWithEcj());
+  }
+
+  @Override
+  public IMetaValue getDefaultValue() {
+    return m_defaultValue.computeIfAbsentAndGet(() -> {
+      var value = resolveDefaultValue(this);
+      if (value == null) {
+        return null;
+      }
+      return resolveCompiledValue(javaEnvWithEcj(), this, value, () -> withNewElement(BindingMethodWithEcj::resolveDefaultValue));
+    });
+  }
+
+  protected static Object resolveDefaultValue(BindingMethodWithEcj method) {
+    synchronized (method.javaEnvWithEcj().lock()) {
+      return method.m_binding.getDefaultValue();
+    }
   }
 }

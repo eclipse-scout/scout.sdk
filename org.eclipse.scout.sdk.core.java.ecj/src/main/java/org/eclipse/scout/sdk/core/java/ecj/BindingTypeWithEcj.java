@@ -40,6 +40,7 @@ import org.eclipse.jdt.internal.compiler.lookup.TypeVariableBinding;
 import org.eclipse.scout.sdk.core.java.ecj.SourcePositionComparators.FieldBindingComparator;
 import org.eclipse.scout.sdk.core.java.ecj.SourcePositionComparators.MethodBindingComparator;
 import org.eclipse.scout.sdk.core.java.ecj.SourcePositionComparators.TypeBindingComparator;
+import org.eclipse.scout.sdk.core.java.model.api.Flags;
 import org.eclipse.scout.sdk.core.java.model.api.IType;
 import org.eclipse.scout.sdk.core.java.model.api.MissingTypeException;
 import org.eclipse.scout.sdk.core.java.model.api.internal.TypeImplementor;
@@ -64,6 +65,7 @@ public class BindingTypeWithEcj extends AbstractTypeWithEcj {
   private final FinalValue<String> m_name;
   private final FinalValue<List<TypeSpi>> m_memberTypes;
   private final FinalValue<List<TypeSpi>> m_superInterfaces;
+  private final FinalValue<List<TypeSpi>> m_permittedTypes;
   private final FinalValue<List<TypeParameterSpi>> m_typeParameters;
   private final FinalValue<List<TypeSpi>> m_typeArguments;
   private final FinalValue<List<BindingAnnotationWithEcj>> m_annotations;
@@ -97,6 +99,7 @@ public class BindingTypeWithEcj extends AbstractTypeWithEcj {
     m_name = new FinalValue<>();
     m_memberTypes = new FinalValue<>();
     m_superInterfaces = new FinalValue<>();
+    m_permittedTypes = new FinalValue<>();
     m_typeParameters = new FinalValue<>();
     m_typeArguments = new FinalValue<>();
     m_annotations = new FinalValue<>();
@@ -315,6 +318,23 @@ public class BindingTypeWithEcj extends AbstractTypeWithEcj {
   @Override
   public List<TypeSpi> getSuperInterfaces() {
     return m_superInterfaces.computeIfAbsentAndGet(() -> bindingsToTypes(javaEnvWithEcj(), getSuperInterfaceBindings(this), () -> withNewElement(BindingTypeWithEcj::getSuperInterfaceBindings)));
+  }
+
+  protected static ReferenceBinding[] getPermittedTypeBindings(BindingTypeWithEcj ref) {
+    synchronized (ref.javaEnvWithEcj().lock()) {
+      ref.getSourceTypeBinding();
+      return ref.m_binding.permittedTypes();
+    }
+  }
+
+  @Override
+  public List<TypeSpi> getPermittedTypes() {
+    return m_permittedTypes.computeIfAbsentAndGet(() -> {
+      if (!Flags.isSealed(getFlags())) {
+        return emptyList();
+      }
+      return bindingsToTypes(javaEnvWithEcj(), getPermittedTypeBindings(this), () -> withNewElement(BindingTypeWithEcj::getPermittedTypeBindings));
+    });
   }
 
   @Override

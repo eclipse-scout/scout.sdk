@@ -58,6 +58,7 @@ import org.eclipse.jdt.internal.compiler.impl.StringConstant;
 import org.eclipse.jdt.internal.compiler.lookup.AnnotationBinding;
 import org.eclipse.jdt.internal.compiler.lookup.ArrayBinding;
 import org.eclipse.jdt.internal.compiler.lookup.BaseTypeBinding;
+import org.eclipse.jdt.internal.compiler.lookup.BinaryTypeBinding;
 import org.eclipse.jdt.internal.compiler.lookup.Binding;
 import org.eclipse.jdt.internal.compiler.lookup.BlockScope;
 import org.eclipse.jdt.internal.compiler.lookup.ClassScope;
@@ -66,12 +67,14 @@ import org.eclipse.jdt.internal.compiler.lookup.ExtraCompilerModifiers;
 import org.eclipse.jdt.internal.compiler.lookup.FieldBinding;
 import org.eclipse.jdt.internal.compiler.lookup.MethodBinding;
 import org.eclipse.jdt.internal.compiler.lookup.MethodScope;
+import org.eclipse.jdt.internal.compiler.lookup.MissingTypeBinding;
 import org.eclipse.jdt.internal.compiler.lookup.ReferenceBinding;
 import org.eclipse.jdt.internal.compiler.lookup.Scope;
 import org.eclipse.jdt.internal.compiler.lookup.SourceTypeBinding;
 import org.eclipse.jdt.internal.compiler.lookup.TypeBinding;
 import org.eclipse.jdt.internal.compiler.lookup.TypeIds;
 import org.eclipse.jdt.internal.compiler.lookup.TypeVariableBinding;
+import org.eclipse.jdt.internal.compiler.lookup.UnresolvedReferenceBinding;
 import org.eclipse.jdt.internal.compiler.lookup.VoidTypeBinding;
 import org.eclipse.jdt.internal.compiler.lookup.WildcardBinding;
 import org.eclipse.jdt.internal.compiler.problem.DefaultProblem;
@@ -175,7 +178,6 @@ public final class SpiWithEcjUtils {
     if (newOwner == null) {
       return null;
     }
-    // currently only annotations directly on the owner are supported. nested annotations cannot be resolved at the moment
     return newOwner.getAnnotations().stream()
         .filter(a -> typeName.equals(a.getElementName()))
         .findAny()
@@ -249,6 +251,7 @@ public final class SpiWithEcjUtils {
     if (b == null) {
       return null;
     }
+    b = resolveBinding(env, b);
     if (b instanceof VoidTypeBinding) {
       return env.createVoidType();
     }
@@ -281,13 +284,20 @@ public final class SpiWithEcjUtils {
       currentModifiers |= ClassFileConstants.AccEnum;
     }
 
+    var sealedFlags = (currentModifiers & ClassFileConstants.AccEnum) != 0 ? 0 : currentModifiers & (Flags.AccSealed | Flags.AccNonSealed);
     var deprecated = hasDeprecatedAnnotation || (currentModifiers & ClassFileConstants.AccDeprecated) != 0;
     currentModifiers &= ExtraCompilerModifiers.AccJustFlag;
+    currentModifiers |= sealedFlags;
 
     if (deprecated) {
       currentModifiers |= ClassFileConstants.AccDeprecated;
     }
     return currentModifiers & ~Flags.AccSuper;
+  }
+
+  static int getFieldFlags(int modifiers, boolean hasDeprecatedAnnotation) {
+    // the bits of the sealed modifiers have a different meaning for fields
+    return getTypeFlags(modifiers & ~(Flags.AccSealed | Flags.AccNonSealed), null, hasDeprecatedAnnotation);
   }
 
   static int getMethodFlags(int modifiers, boolean isVarargs, boolean isDeprecated) {
@@ -625,7 +635,7 @@ public final class SpiWithEcjUtils {
     }
     if (compiledValue instanceof AnnotationBinding a) {
       // annotation binding
-      return MetaValueFactory.createFromAnnotation(env.createBindingAnnotation(owner, a));
+      return MetaValueFactory.createFromAnnotation(env.createBindingAnnotation(owner, a, compiledValueSupplier));
     }
     if (compiledValue.getClass().isArray()) {
       // arrays
@@ -639,6 +649,28 @@ public final class SpiWithEcjUtils {
       return MetaValueFactory.createArray(metaArray);
     }
     return MetaValueFactory.createUnknown(compiledValue);
+  }
+
+  /**
+   * Resolves types of binary classes which have not been loaded by the compiler yet. This is the case for class literals
+   * within arrays and the component type of array class literals in annotation values.
+   */
+  static TypeBinding resolveBinding(JavaEnvironmentWithEcj env, TypeBinding binding) {
+    if (!(binding.leafComponentType() instanceof UnresolvedReferenceBinding unresolved)) {
+      return binding;
+    }
+    synchronized (env.lock()) {
+      var lookupEnvironment = unresolved.getPackage().environment;
+      var mayTolerateMissingType = lookupEnvironment.mayTolerateMissingType;
+      lookupEnvironment.mayTolerateMissingType = true;
+      try {
+        var resolved = BinaryTypeBinding.resolveType(binding, lookupEnvironment, false);
+        return resolved instanceof MissingTypeBinding ? binding : resolved;
+      }
+      finally {
+        lookupEnvironment.mayTolerateMissingType = mayTolerateMissingType;
+      }
+    }
   }
 
   @SuppressWarnings("unchecked")

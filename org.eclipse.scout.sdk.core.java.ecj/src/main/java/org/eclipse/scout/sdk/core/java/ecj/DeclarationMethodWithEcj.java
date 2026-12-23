@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2023 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -13,11 +13,14 @@ import static java.util.Collections.emptyList;
 import static java.util.stream.Collectors.toList;
 import static org.eclipse.scout.sdk.core.java.ecj.SpiWithEcjUtils.bindingToType;
 import static org.eclipse.scout.sdk.core.java.ecj.SpiWithEcjUtils.bindingsToTypes;
+import static org.eclipse.scout.sdk.core.java.ecj.SpiWithEcjUtils.classScopeOf;
+import static org.eclipse.scout.sdk.core.java.ecj.SpiWithEcjUtils.compileExpression;
 import static org.eclipse.scout.sdk.core.java.ecj.SpiWithEcjUtils.createDeclarationAnnotations;
 import static org.eclipse.scout.sdk.core.java.ecj.SpiWithEcjUtils.createSourceRange;
 import static org.eclipse.scout.sdk.core.java.ecj.SpiWithEcjUtils.findNewMethodIn;
 import static org.eclipse.scout.sdk.core.java.ecj.SpiWithEcjUtils.getMethodFlags;
 import static org.eclipse.scout.sdk.core.java.ecj.SpiWithEcjUtils.hasDeprecatedAnnotation;
+import static org.eclipse.scout.sdk.core.java.ecj.SpiWithEcjUtils.resolveCompiledValue;
 import static org.eclipse.scout.sdk.core.java.ecj.SpiWithEcjUtils.toTypeParameterSpi;
 
 import java.util.ArrayList;
@@ -25,10 +28,12 @@ import java.util.List;
 import java.util.stream.IntStream;
 
 import org.eclipse.jdt.internal.compiler.ast.AbstractMethodDeclaration;
+import org.eclipse.jdt.internal.compiler.ast.AnnotationMethodDeclaration;
 import org.eclipse.jdt.internal.compiler.ast.MethodDeclaration;
 import org.eclipse.jdt.internal.compiler.lookup.Binding;
 import org.eclipse.jdt.internal.compiler.lookup.TypeBinding;
 import org.eclipse.scout.sdk.core.java.JavaTypes;
+import org.eclipse.scout.sdk.core.java.model.api.IMetaValue;
 import org.eclipse.scout.sdk.core.java.model.api.IMethod;
 import org.eclipse.scout.sdk.core.java.model.api.internal.MethodImplementor;
 import org.eclipse.scout.sdk.core.java.model.spi.AbstractJavaEnvironment;
@@ -53,6 +58,7 @@ public class DeclarationMethodWithEcj extends AbstractMemberWithEcj<IMethod> imp
   private final FinalValue<SourceRange> m_bodySource;
   private final FinalValue<SourceRange> m_javaDocSource;
   private final FinalValue<String> m_methodId;
+  private final FinalValue<IMetaValue> m_defaultValue;
   private int m_flags;
 
   protected DeclarationMethodWithEcj(AbstractJavaEnvironment env, DeclarationTypeWithEcj declaringType, AbstractMethodDeclaration astNode) {
@@ -70,6 +76,7 @@ public class DeclarationMethodWithEcj extends AbstractMemberWithEcj<IMethod> imp
     m_bodySource = new FinalValue<>();
     m_javaDocSource = new FinalValue<>();
     m_methodId = new FinalValue<>();
+    m_defaultValue = new FinalValue<>();
   }
 
   @Override
@@ -221,5 +228,32 @@ public class DeclarationMethodWithEcj extends AbstractMemberWithEcj<IMethod> imp
   @Override
   public SourceRange getSourceOfDeclaration() {
     return createSourceRange(m_astNode, m_declaringType.getCompilationUnit(), javaEnvWithEcj());
+  }
+
+  @Override
+  public IMetaValue getDefaultValue() {
+    return m_defaultValue.computeIfAbsentAndGet(() -> {
+      var value = resolveDefaultValue(this);
+      if (value == null) {
+        return null;
+      }
+      return resolveCompiledValue(javaEnvWithEcj(), this, value, () -> withNewElement(DeclarationMethodWithEcj::resolveDefaultValue));
+    });
+  }
+
+  protected static Object resolveDefaultValue(DeclarationMethodWithEcj method) {
+    if (!(method.m_astNode instanceof AnnotationMethodDeclaration declaration) || declaration.defaultValue == null) {
+      return null;
+    }
+    if (declaration.binding != null) {
+      synchronized (method.javaEnvWithEcj().lock()) {
+        var value = declaration.binding.getDefaultValue();
+        if (value != null) {
+          return value;
+        }
+      }
+    }
+    // not resolvable by the compiler, e.g. because of compile errors
+    return compileExpression(declaration.defaultValue, classScopeOf(method), method.javaEnvWithEcj());
   }
 }

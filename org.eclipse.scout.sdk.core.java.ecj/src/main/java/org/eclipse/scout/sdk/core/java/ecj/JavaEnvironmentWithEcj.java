@@ -507,10 +507,19 @@ public class JavaEnvironmentWithEcj extends AbstractJavaEnvironment implements A
   }
 
   public BindingAnnotationWithEcj createBindingAnnotation(AnnotatableSpi owner, AnnotationBinding binding) {
+    return createBindingAnnotation(owner, binding, null);
+  }
+
+  /**
+   * @param newElementLookupStrategy
+   *     Provides the new {@link AnnotationBinding} after a reload if the annotation is part of a value. {@code null} if
+   *     the annotation is directly on the owner.
+   */
+  public BindingAnnotationWithEcj createBindingAnnotation(AnnotatableSpi owner, AnnotationBinding binding, Supplier<?> newElementLookupStrategy) {
     assertInitialized();
     synchronized (lock()) {
-      var key = new SameCompositeObject(binding, owner); // binding may be shared amongst different owners if it is a marker annotation. Therefore, include the owner in the key.
-      return (BindingAnnotationWithEcj) m_elements.computeIfAbsent(key, k -> new BindingAnnotationWithEcj(this, owner, binding));
+      var key = new SameCompositeObject(binding, owner, newElementLookupStrategy != null); // binding may be shared amongst different owners and values if it is a marker annotation. Therefore, include both in the key.
+      return (BindingAnnotationWithEcj) m_elements.computeIfAbsent(key, k -> new BindingAnnotationWithEcj(this, owner, binding, newElementLookupStrategy));
     }
   }
 

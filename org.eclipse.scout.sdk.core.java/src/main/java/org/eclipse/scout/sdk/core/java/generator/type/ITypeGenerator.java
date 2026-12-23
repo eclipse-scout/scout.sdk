@@ -29,6 +29,7 @@ import org.eclipse.scout.sdk.core.java.generator.method.MethodOverrideGenerator;
 import org.eclipse.scout.sdk.core.java.generator.methodparam.MethodParameterGenerator;
 import org.eclipse.scout.sdk.core.java.generator.typeparam.ITypeParameterGenerator;
 import org.eclipse.scout.sdk.core.java.generator.typeparam.TypeParameterGenerator;
+import org.eclipse.scout.sdk.core.java.model.api.Flags;
 import org.eclipse.scout.sdk.core.java.model.api.IJavaElement;
 import org.eclipse.scout.sdk.core.java.model.api.IJavaEnvironment;
 import org.eclipse.scout.sdk.core.java.model.api.IMethod;
@@ -244,6 +245,31 @@ public interface ITypeGenerator<TYPE extends ITypeGenerator<TYPE>> extends IMemb
    *           If it cannot be computed because no declaring context is available.
    */
   String qualifier();
+
+  /**
+   * @return A {@link Stream} with the references of all permitted types of this sealed type. References to nested types
+   *         of the generated outermost type are not part of the source if there is no {@link ITypeGenerator} for them.
+   */
+  Stream<String> permittedTypes();
+
+  /**
+   * Adds a reference to the {@code permits} clause of this {@link ITypeGenerator}. Only valid if it has the flag
+   * {@link Flags#AccSealed}.
+   *
+   * @param reference
+   *     The reference to add. Nothing is added if it is blank or {@code null}.
+   * @return This generator.
+   */
+  TYPE withPermittedType(String reference);
+
+  /**
+   * Removes a reference from the {@code permits} clause of this {@link ITypeGenerator}.
+   *
+   * @param reference
+   *     The reference to remove as returned by {@link #permittedTypes()}.
+   * @return This generator.
+   */
+  TYPE withoutPermittedType(String reference);
 
   /**
    * @return A {@link Stream} returning all {@link IFieldGenerator}s of this {@link ITypeGenerator}.
