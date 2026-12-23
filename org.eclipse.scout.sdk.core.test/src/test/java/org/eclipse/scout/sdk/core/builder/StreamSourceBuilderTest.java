@@ -39,4 +39,12 @@ public class StreamSourceBuilderTest {
     var generated = out.toString(StandardCharsets.UTF_8); // here the output is flushed and available
     Assertions.assertEquals("Myteststring//commenttest", CoreTestingUtils.removeWhitespace(generated));
   }
+
+  @Test
+  public void testAppendNull() {
+    try (var builder = new StreamSourceBuilder(new ByteArrayOutputStream())) {
+      Assertions.assertThrows(IllegalArgumentException.class, () -> builder.append((String) null));
+      Assertions.assertThrows(IllegalArgumentException.class, () -> builder.append((CharSequence) null));
+    }
+  }
 }

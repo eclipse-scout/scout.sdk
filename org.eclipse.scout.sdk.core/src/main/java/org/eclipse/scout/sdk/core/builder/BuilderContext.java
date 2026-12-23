@@ -10,9 +10,7 @@
 package org.eclipse.scout.sdk.core.builder;
 
 import java.util.Objects;
-import java.util.Optional;
 
-import org.eclipse.scout.sdk.core.util.FinalValue;
 import org.eclipse.scout.sdk.core.util.PropertySupport;
 import org.eclipse.scout.sdk.core.util.Strings;
 
@@ -24,7 +22,7 @@ import org.eclipse.scout.sdk.core.util.Strings;
 public class BuilderContext implements IBuilderContext {
 
   private final String m_nl;
-  private final FinalValue<PropertySupport> m_properties; // lazy initialized
+  private final PropertySupport m_properties;
 
   public BuilderContext() {
     this(null);
@@ -37,8 +35,7 @@ public class BuilderContext implements IBuilderContext {
   public BuilderContext(String nl, PropertySupport properties) {
     //noinspection HardcodedLineSeparator
     m_nl = Strings.notEmpty(nl).orElse("\n"); // do not use System.lineSeparator() here so that the created source is not platform dependent.
-    m_properties = new FinalValue<>();
-    Optional.ofNullable(properties).ifPresent(m_properties::set);
+    m_properties = Objects.requireNonNullElseGet(properties, PropertySupport::new);
   }
 
   @Override
@@ -48,7 +45,7 @@ public class BuilderContext implements IBuilderContext {
 
   @Override
   public PropertySupport properties() {
-    return m_properties.computeIfAbsentAndGet(PropertySupport::new);
+    return m_properties;
   }
 
   @Override

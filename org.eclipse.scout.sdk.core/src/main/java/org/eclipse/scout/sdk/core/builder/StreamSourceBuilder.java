@@ -63,7 +63,7 @@ public class StreamSourceBuilder extends AbstractSourceBuilder<StreamSourceBuild
   @Override
   public StreamSourceBuilder append(CharSequence seq) {
     try {
-      source().append(seq);
+      source().append(Ensure.notNull(seq));
       return thisInstance();
     }
     catch (IOException e) {
