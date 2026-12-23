@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2023 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -33,7 +33,7 @@ public class TestingEnvironmentTest {
     var je = env.primaryEnvironment();
     var sourceFolder = je.primarySourceFolder().orElseThrow();
     var writtenCu = env
-        .writeCompilationUnit(PrimaryTypeGenerator.create().withPackageName("").asPublic().withElementName("TestClass"), sourceFolder)
+        .writeCompilationUnit(PrimaryTypeGenerator.create().withPackageName(JavaTypes.DEFAULT_PACKAGE).asPublic().withElementName("TestClass"), sourceFolder)
         .requireCompilationUnit();
     assertSame(sourceFolder, writtenCu.containingClasspathFolder().orElseThrow());
   }

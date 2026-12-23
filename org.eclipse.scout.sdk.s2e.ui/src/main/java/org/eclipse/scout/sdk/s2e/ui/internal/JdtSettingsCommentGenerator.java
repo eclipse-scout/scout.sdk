@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2025 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -84,7 +84,7 @@ public class JdtSettingsCommentGenerator implements IDefaultElementCommentGenera
         TemplateContext context = new CodeTemplateContext(template.getContextTypeId(), ownerProject, b.context().lineDelimiter());
         context.setVariable(CodeTemplateContextType.FILENAME, target.fileName().orElse(null));
 
-        var packageName = target.packageName().orElse("");
+        var packageName = target.packageName().orElse(JavaTypes.DEFAULT_PACKAGE);
         context.setVariable(CodeTemplateContextType.PACKAGENAME, packageName);
 
         if (JdtUtils.exists(ownerProject)) {

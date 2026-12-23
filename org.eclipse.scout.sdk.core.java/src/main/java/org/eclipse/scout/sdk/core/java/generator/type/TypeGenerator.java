@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2023 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -144,7 +144,7 @@ public class TypeGenerator<TYPE extends ITypeGenerator<TYPE>> extends AbstractMe
         .orElseGet(() -> type.compilationUnit()
             .map(ICompilationUnit::containingPackage)
             .flatMap(pck -> Strings.notBlank(pck.elementName()))
-            .orElse(""));
+            .orElse(JavaTypes.DEFAULT_PACKAGE));
 
     setDeclaringFullyQualifiedName(declaringFqn);
   }
@@ -398,7 +398,7 @@ public class TypeGenerator<TYPE extends ITypeGenerator<TYPE>> extends AbstractMe
       var packageName = ((ICompilationUnitGenerator<?>) parent).packageName();
       return packageName
           .map(s -> new String[]{s, "."})
-          .orElseGet(() -> new String[]{"", ""});
+          .orElseGet(() -> new String[]{JavaTypes.DEFAULT_PACKAGE, ""});
     }
 
     var declaringFqn = getDeclaringFullyQualifiedName()

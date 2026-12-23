@@ -24,6 +24,7 @@ import com.maddyhome.idea.copyright.pattern.VelocityHelper
 import com.maddyhome.idea.copyright.util.FileTypeUtil
 import org.eclipse.scout.sdk.core.builder.IBuilderContext
 import org.eclipse.scout.sdk.core.generator.ISourceGenerator
+import org.eclipse.scout.sdk.core.java.JavaTypes
 import org.eclipse.scout.sdk.core.java.builder.body.IMethodBodyBuilder
 import org.eclipse.scout.sdk.core.java.builder.comment.ICommentBuilder
 import org.eclipse.scout.sdk.core.java.builder.comment.IDefaultElementCommentGeneratorSpi
@@ -81,7 +82,7 @@ open class IdeaSettingsCommentGenerator : IDefaultElementCommentGeneratorSpi, Pr
 
     protected fun computeFileHeaderTemplateFor(target: ICompilationUnitGenerator<*>, fileTemplateManager: FileTemplateManager): String? {
         val pat = fileTemplateManager.getPattern(FileTemplateManager.FILE_HEADER_TEMPLATE_NAME) ?: return null
-        val pckName = target.packageName().getOrNull() ?: ""
+        val pckName = target.packageName().getOrNull() ?: JavaTypes.DEFAULT_PACKAGE
         val props = defaultProperties(fileTemplateManager)
         props[FileTemplate.ATTRIBUTE_DIR_PATH] = pckName.replace('.', '/')
         props[FileTemplate.ATTRIBUTE_PACKAGE_NAME] = pckName

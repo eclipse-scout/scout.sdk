@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2023 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -51,7 +51,7 @@ public class CompilationUnitWriteOperation implements IResourceWriteOperation {
     m_root = Ensure.notNull(srcFolder);
     m_project = srcFolder.getJavaProject();
     if (Strings.isBlank(packageName)) {
-      m_packageName = ""; // default package
+      m_packageName = JavaTypes.DEFAULT_PACKAGE;
     }
     else {
       m_packageName = packageName;

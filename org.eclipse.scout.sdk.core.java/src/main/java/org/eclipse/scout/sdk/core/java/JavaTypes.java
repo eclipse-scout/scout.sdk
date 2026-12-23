@@ -174,6 +174,10 @@ public final class JavaTypes {
    */
   public static final String CLASS_FILE_SUFFIX = C_DOT + CLASS_FILE_EXTENSION;
   /**
+   * The name of the default (unnamed) package as used in qualifiers: an empty {@link String}.
+   */
+  public static final String DEFAULT_PACKAGE = "";
+  /**
    * package info base name: {@code package-info}.
    */
   public static final String PackageInfo = "package-info";

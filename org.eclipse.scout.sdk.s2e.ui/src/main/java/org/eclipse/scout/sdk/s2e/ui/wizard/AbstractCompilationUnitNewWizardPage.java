@@ -389,7 +389,7 @@ public abstract class AbstractCompilationUnitNewWizardPage extends AbstractWizar
       return Status.OK_STATUS;
     }
     if (pck == null) {
-      pck = "";
+      pck = JavaTypes.DEFAULT_PACKAGE;
     }
 
     var packageFragment = srcFolder.getPackageFragment(pck);

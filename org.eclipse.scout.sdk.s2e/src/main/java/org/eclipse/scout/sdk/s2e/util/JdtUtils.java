@@ -104,7 +104,7 @@ public final class JdtUtils {
     try {
       var packageDeclarations = icu.getPackageDeclarations();
       if (packageDeclarations.length < 1) {
-        return "";
+        return JavaTypes.DEFAULT_PACKAGE;
       }
 
       return packageDeclarations[0].getElementName();
