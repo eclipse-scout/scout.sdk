@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2023 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -15,7 +15,6 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import java.nio.CharBuffer;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
@@ -72,9 +71,9 @@ public class JavaEnvironmentWithEcjTest {
     assertNotNull(candidate);
     assertEquals(0, JavaEnvironmentWithEcjTest.<Map<Object, JavaElementSpi>> fieldValue(candidate, "m_elements").size());
     assertEquals(0, JavaEnvironmentWithEcjTest.<Map<ReferenceBinding, Map<String, ElementValuePair>>> fieldValue(candidate, "m_evpCache").size());
-    assertEquals(0, JavaEnvironmentWithEcjTest.<Map<CharBuffer, char[]>> fieldValue(candidate, "m_sourceCache").size());
     assertFalse(JavaEnvironmentWithEcjTest.<Collection<? extends ClasspathEntry>> fieldValue(candidate, "m_rawClassPath").isEmpty()); // classpath is preserved so that the environment can be reinitialized
     assertFalse(JavaEnvironmentWithEcjTest.<FinalValue<EcjAstCompiler>> fieldValue(candidate, "m_compiler").isSet());
+    assertFalse(JavaEnvironmentWithEcjTest.<FinalValue<FileSystemWithOverride>> fieldValue(candidate, "m_fs").isSet());
     assertFalse(JavaEnvironmentWithEcjTest.<FinalValue<List<ClasspathSpi>>> fieldValue(candidate, "m_classpath").isSet());
   }
 

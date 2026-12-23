@@ -14,7 +14,7 @@ import static java.util.Collections.singletonList;
 import static org.eclipse.scout.sdk.core.java.JavaTypes.arrayMarker;
 import static org.eclipse.scout.sdk.core.java.ecj.SpiWithEcjUtils.bindingToType;
 import static org.eclipse.scout.sdk.core.java.ecj.SpiWithEcjUtils.createBindingAnnotations;
-import static org.eclipse.scout.sdk.core.java.ecj.SpiWithEcjUtils.findNewTypeBinding;
+import static org.eclipse.scout.sdk.core.java.ecj.SpiWithEcjUtils.findNewType;
 import static org.eclipse.scout.sdk.core.java.ecj.SpiWithEcjUtils.nvl;
 
 import java.util.List;
@@ -54,9 +54,9 @@ public class BindingArrayTypeWithEcj extends AbstractTypeWithEcj {
   private final FinalValue<String> m_elementName;
   private final FinalValue<List<BindingAnnotationWithEcj>> m_annotations;
   private final FinalValue<List<FieldSpi>> m_fields;
-  private final Supplier<? extends TypeBinding> m_newElementLookupStrategy;
+  private final Supplier<TypeSpi> m_newElementLookupStrategy;
 
-  protected BindingArrayTypeWithEcj(AbstractJavaEnvironment env, ArrayBinding binding, WildcardKind wildcardKind, Supplier<? extends TypeBinding> newElementLookupStrategy) {
+  protected BindingArrayTypeWithEcj(AbstractJavaEnvironment env, ArrayBinding binding, WildcardKind wildcardKind, Supplier<TypeSpi> newElementLookupStrategy) {
     super(env);
     m_binding = Ensure.notNull(binding);
     m_newElementLookupStrategy = Ensure.notNull(newElementLookupStrategy);
@@ -72,7 +72,7 @@ public class BindingArrayTypeWithEcj extends AbstractTypeWithEcj {
 
   @Override
   public TypeSpi internalFindNewElement() {
-    return bindingToType(javaEnvWithEcj(), findNewTypeBinding(javaEnvWithEcj(), m_binding, m_newElementLookupStrategy), null, m_wildcardKind, m_newElementLookupStrategy);
+    return findNewType(this, m_wildcardKind, m_newElementLookupStrategy);
   }
 
   @Override
@@ -91,7 +91,7 @@ public class BindingArrayTypeWithEcj extends AbstractTypeWithEcj {
 
   @Override
   public TypeSpi getLeafComponentType() {
-    return m_leafComponentType.computeIfAbsentAndGet(() -> bindingToType(javaEnvWithEcj(), getLeafComponentTypeBinding(this), () -> this.withNewElement(BindingArrayTypeWithEcj::getLeafComponentTypeBinding)));
+    return m_leafComponentType.computeIfAbsentAndGet(() -> bindingToType(javaEnvWithEcj(), getLeafComponentTypeBinding(this), () -> withNewElement(BindingArrayTypeWithEcj::getLeafComponentType)));
   }
 
   @Override

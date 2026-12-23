@@ -15,7 +15,7 @@ import static org.eclipse.scout.sdk.core.java.ecj.SpiWithEcjUtils.bindingsToType
 import static org.eclipse.scout.sdk.core.java.ecj.SpiWithEcjUtils.createBindingAnnotations;
 import static org.eclipse.scout.sdk.core.java.ecj.SpiWithEcjUtils.createSourceRange;
 import static org.eclipse.scout.sdk.core.java.ecj.SpiWithEcjUtils.createTypeParameters;
-import static org.eclipse.scout.sdk.core.java.ecj.SpiWithEcjUtils.findNewMethodIn;
+import static org.eclipse.scout.sdk.core.java.ecj.SpiWithEcjUtils.findNewMethod;
 import static org.eclipse.scout.sdk.core.java.ecj.SpiWithEcjUtils.getMethodFlags;
 import static org.eclipse.scout.sdk.core.java.ecj.SpiWithEcjUtils.hasDeprecatedAnnotation;
 import static org.eclipse.scout.sdk.core.java.ecj.SpiWithEcjUtils.nvl;
@@ -80,7 +80,7 @@ public class BindingMethodWithEcj extends AbstractMemberWithEcj<IMethod> impleme
 
   @Override
   public MethodSpi internalFindNewElement() {
-    return findNewMethodIn(getDeclaringType(), getMethodId());
+    return findNewMethod(this);
   }
 
   @Override
@@ -126,7 +126,7 @@ public class BindingMethodWithEcj extends AbstractMemberWithEcj<IMethod> impleme
 
   @Override
   public List<TypeSpi> getExceptionTypes() {
-    return m_exceptions.computeIfAbsentAndGet(() -> bindingsToTypes(javaEnvWithEcj(), getExceptionBindings(this), () -> withNewElement(BindingMethodWithEcj::getExceptionBindings)));
+    return m_exceptions.computeIfAbsentAndGet(() -> bindingsToTypes(javaEnvWithEcj(), getExceptionBindings(this), () -> withNewElement(BindingMethodWithEcj::getExceptionTypes)));
   }
 
   protected static TypeBinding getReturnTypeBinding(BindingMethodWithEcj m) {
@@ -139,7 +139,7 @@ public class BindingMethodWithEcj extends AbstractMemberWithEcj<IMethod> impleme
       if (isConstructor()) {
         return null;
       }
-      return bindingToType(javaEnvWithEcj(), getReturnTypeBinding(this), () -> withNewElement(BindingMethodWithEcj::getReturnTypeBinding));
+      return bindingToType(javaEnvWithEcj(), getReturnTypeBinding(this), () -> withNewElement(BindingMethodWithEcj::getReturnType));
     });
   }
 
@@ -256,7 +256,7 @@ public class BindingMethodWithEcj extends AbstractMemberWithEcj<IMethod> impleme
       if (value == null) {
         return null;
       }
-      return resolveCompiledValue(javaEnvWithEcj(), this, value, () -> withNewElement(BindingMethodWithEcj::resolveDefaultValue));
+      return resolveCompiledValue(javaEnvWithEcj(), this, value, () -> withNewElement(BindingMethodWithEcj::getDefaultValue));
     });
   }
 

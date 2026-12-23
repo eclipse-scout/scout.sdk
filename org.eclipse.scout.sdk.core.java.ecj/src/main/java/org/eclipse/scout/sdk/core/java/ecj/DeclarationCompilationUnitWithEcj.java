@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2023 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -65,14 +65,6 @@ public class DeclarationCompilationUnitWithEcj extends AbstractJavaElementWithEc
     m_containingClasspathFolder = new FinalValue<>();
   }
 
-  protected static TypeBinding findBindingBySimpleName(String simpleName, DeclarationCompilationUnitWithEcj cu) {
-    var t = ((AbstractTypeWithEcj) cu.findTypeBySimpleName(simpleName));
-    if (t == null) {
-      return null;
-    }
-    return t.getInternalBinding();
-  }
-
   protected TypeSpi findTypeBySimpleNameInternal(String simpleName, Scope scopeForTypeLookup) {
     TypeBinding type;
     synchronized (javaEnvWithEcj().lock()) {
@@ -81,7 +73,7 @@ public class DeclarationCompilationUnitWithEcj extends AbstractJavaElementWithEc
     if (type instanceof MissingTypeBinding || type instanceof ProblemReferenceBinding) {
       return null;
     }
-    return bindingToType(javaEnvWithEcj(), type, () -> withNewElement((DeclarationCompilationUnitWithEcj x) -> findBindingBySimpleName(simpleName, x)));
+    return bindingToType(javaEnvWithEcj(), type, () -> withNewElement((CompilationUnitSpi unit) -> unit.findTypeBySimpleName(simpleName)));
   }
 
   @Override

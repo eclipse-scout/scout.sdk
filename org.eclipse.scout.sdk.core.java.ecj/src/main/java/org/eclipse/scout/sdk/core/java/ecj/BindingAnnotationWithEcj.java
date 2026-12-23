@@ -10,6 +10,7 @@
 package org.eclipse.scout.sdk.core.java.ecj;
 
 import static java.util.Collections.emptyMap;
+import static org.eclipse.scout.sdk.core.java.ecj.SpiWithEcjUtils.annotationTypeNameOf;
 import static org.eclipse.scout.sdk.core.java.ecj.SpiWithEcjUtils.bindingToType;
 import static org.eclipse.scout.sdk.core.java.ecj.SpiWithEcjUtils.declaringTypeOf;
 import static org.eclipse.scout.sdk.core.java.ecj.SpiWithEcjUtils.findAnnotationDeclaration;
@@ -21,7 +22,6 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.function.Supplier;
 
-import org.eclipse.jdt.core.compiler.CharOperation;
 import org.eclipse.jdt.internal.compiler.ast.Annotation;
 import org.eclipse.jdt.internal.compiler.ast.MemberValuePair;
 import org.eclipse.jdt.internal.compiler.lookup.AnnotationBinding;
@@ -31,7 +31,6 @@ import org.eclipse.jdt.internal.compiler.lookup.TypeBinding;
 import org.eclipse.scout.sdk.core.java.model.api.IAnnotation;
 import org.eclipse.scout.sdk.core.java.model.api.internal.AnnotationImplementor;
 import org.eclipse.scout.sdk.core.java.model.spi.AbstractJavaEnvironment;
-import org.eclipse.scout.sdk.core.java.model.spi.AbstractSpiElement;
 import org.eclipse.scout.sdk.core.java.model.spi.AnnotatableSpi;
 import org.eclipse.scout.sdk.core.java.model.spi.AnnotationElementSpi;
 import org.eclipse.scout.sdk.core.java.model.spi.AnnotationSpi;
@@ -43,13 +42,13 @@ import org.eclipse.scout.sdk.core.util.SourceRange;
 public class BindingAnnotationWithEcj extends AbstractJavaElementWithEcj<IAnnotation> implements AnnotationSpi {
   private final AnnotatableSpi m_owner;
   private final AnnotationBinding m_binding;
-  private final Supplier<?> m_newElementLookupStrategy; // null if the annotation is directly on the owner
+  private final Supplier<AnnotationSpi> m_newElementLookupStrategy; // null if the annotation is directly on the owner
   private final FinalValue<Map<String, AnnotationElementSpi>> m_values; //sorted
   private final FinalValue<TypeSpi> m_type;
   private final FinalValue<SourceRange> m_source;
   private final FinalValue<Annotation> m_annotationDeclaration;
 
-  protected BindingAnnotationWithEcj(AbstractJavaEnvironment env, AnnotatableSpi owner, AnnotationBinding binding, Supplier<?> newElementLookupStrategy) {
+  protected BindingAnnotationWithEcj(AbstractJavaEnvironment env, AnnotatableSpi owner, AnnotationBinding binding, Supplier<AnnotationSpi> newElementLookupStrategy) {
     super(env);
     m_newElementLookupStrategy = newElementLookupStrategy;
     m_binding = Ensure.notNull(binding);
@@ -66,13 +65,8 @@ public class BindingAnnotationWithEcj extends AbstractJavaElementWithEcj<IAnnota
       return findNewAnnotation(this);
     }
 
-    var newOwner = (AnnotatableSpi) ((AbstractSpiElement<?>) getOwner()).internalFindNewElement();
-    if (newOwner == null
-        || !(m_newElementLookupStrategy.get() instanceof AnnotationBinding newBinding)
-        || !CharOperation.equals(newBinding.getAnnotationType().readableName(), m_binding.getAnnotationType().readableName())) {
-      return null;
-    }
-    return javaEnvWithEcj().createBindingAnnotation(newOwner, newBinding, m_newElementLookupStrategy);
+    var newAnnotation = m_newElementLookupStrategy.get();
+    return newAnnotation != null && annotationTypeNameOf(newAnnotation).equals(annotationTypeNameOf(this)) ? newAnnotation : null;
   }
 
   @Override
@@ -92,7 +86,7 @@ public class BindingAnnotationWithEcj extends AbstractJavaElementWithEcj<IAnnota
 
   @Override
   public TypeSpi getType() {
-    return m_type.computeIfAbsentAndGet(() -> bindingToType(javaEnvWithEcj(), getBindingAnnotationType(this), () -> withNewElement(BindingAnnotationWithEcj::getBindingAnnotationType)));
+    return m_type.computeIfAbsentAndGet(() -> bindingToType(javaEnvWithEcj(), getBindingAnnotationType(this), () -> withNewElement(BindingAnnotationWithEcj::getType)));
   }
 
   private static <T> Map<T, Integer> buildPositionsMap(Collection<T> collection) {

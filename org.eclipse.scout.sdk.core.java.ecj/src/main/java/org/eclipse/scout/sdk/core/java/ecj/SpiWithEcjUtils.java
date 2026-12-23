@@ -11,15 +11,14 @@ package org.eclipse.scout.sdk.core.java.ecj;
 
 import static java.util.Collections.emptyList;
 import static java.util.stream.Collectors.toList;
-
 import static org.eclipse.scout.sdk.core.log.SdkLog.onTrace;
+
 import java.lang.reflect.Array;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
 import java.util.List;
 import java.util.Objects;
-import java.util.function.Function;
 import java.util.function.Supplier;
 import java.util.stream.IntStream;
 
@@ -38,6 +37,7 @@ import org.eclipse.jdt.internal.compiler.ast.Expression;
 import org.eclipse.jdt.internal.compiler.ast.FalseLiteral;
 import org.eclipse.jdt.internal.compiler.ast.FieldDeclaration;
 import org.eclipse.jdt.internal.compiler.ast.FloatLiteral;
+import org.eclipse.jdt.internal.compiler.ast.FunctionalExpression;
 import org.eclipse.jdt.internal.compiler.ast.Initializer;
 import org.eclipse.jdt.internal.compiler.ast.IntLiteral;
 import org.eclipse.jdt.internal.compiler.ast.Literal;
@@ -45,6 +45,7 @@ import org.eclipse.jdt.internal.compiler.ast.Location;
 import org.eclipse.jdt.internal.compiler.ast.LongLiteral;
 import org.eclipse.jdt.internal.compiler.ast.MarkerAnnotation;
 import org.eclipse.jdt.internal.compiler.ast.MemberValuePair;
+import org.eclipse.jdt.internal.compiler.ast.MessageSend;
 import org.eclipse.jdt.internal.compiler.ast.NameReference;
 import org.eclipse.jdt.internal.compiler.ast.NormalAnnotation;
 import org.eclipse.jdt.internal.compiler.ast.NullLiteral;
@@ -72,8 +73,6 @@ import org.eclipse.jdt.internal.compiler.lookup.FieldBinding;
 import org.eclipse.jdt.internal.compiler.lookup.MethodBinding;
 import org.eclipse.jdt.internal.compiler.lookup.MethodScope;
 import org.eclipse.jdt.internal.compiler.lookup.MissingTypeBinding;
-import org.eclipse.jdt.internal.compiler.lookup.ParameterizedTypeBinding;
-import org.eclipse.jdt.internal.compiler.lookup.ProblemReferenceBinding;
 import org.eclipse.jdt.internal.compiler.lookup.ReferenceBinding;
 import org.eclipse.jdt.internal.compiler.lookup.Scope;
 import org.eclipse.jdt.internal.compiler.lookup.TypeBinding;
@@ -86,7 +85,9 @@ import org.eclipse.jdt.internal.compiler.problem.DefaultProblem;
 import org.eclipse.scout.sdk.core.java.JavaTypes;
 import org.eclipse.scout.sdk.core.java.ecj.metavalue.MetaValueFactory;
 import org.eclipse.scout.sdk.core.java.model.api.Flags;
+import org.eclipse.scout.sdk.core.java.model.api.IArrayMetaValue;
 import org.eclipse.scout.sdk.core.java.model.api.IMetaValue;
+import org.eclipse.scout.sdk.core.java.model.api.MetaValueType;
 import org.eclipse.scout.sdk.core.java.model.api.MissingTypeException;
 import org.eclipse.scout.sdk.core.java.model.spi.AbstractJavaEnvironment;
 import org.eclipse.scout.sdk.core.java.model.spi.AbstractSpiElement;
@@ -94,6 +95,7 @@ import org.eclipse.scout.sdk.core.java.model.spi.AnnotatableSpi;
 import org.eclipse.scout.sdk.core.java.model.spi.AnnotationElementSpi;
 import org.eclipse.scout.sdk.core.java.model.spi.AnnotationSpi;
 import org.eclipse.scout.sdk.core.java.model.spi.CompilationUnitSpi;
+import org.eclipse.scout.sdk.core.java.model.spi.FieldSpi;
 import org.eclipse.scout.sdk.core.java.model.spi.JavaElementSpi;
 import org.eclipse.scout.sdk.core.java.model.spi.MemberSpi;
 import org.eclipse.scout.sdk.core.java.model.spi.MethodParameterSpi;
@@ -127,62 +129,79 @@ public final class SpiWithEcjUtils {
     return result;
   }
 
-  static List<TypeSpi> bindingsToTypes(JavaEnvironmentWithEcj env, TypeBinding[] bindings, Supplier<TypeBinding[]> newElementLookupStrategy) {
-    return bindingsToTypes(env, bindings, null, newElementLookupStrategy);
+  static List<TypeSpi> bindingsToTypes(JavaEnvironmentWithEcj env, TypeBinding[] bindings, Supplier<List<TypeSpi>> newElementsLookupStrategy) {
+    return bindingsToTypes(env, bindings, null, newElementsLookupStrategy);
   }
 
-  static List<TypeSpi> bindingsToTypes(JavaEnvironmentWithEcj env, TypeBinding[] bindings, TypeSpi declaringType, Supplier<TypeBinding[]> newElementLookupStrategy) {
+  /**
+   * @param newElementsLookupStrategy
+   *     Provides the types that correspond to the given bindings after a reload.
+   */
+  static List<TypeSpi> bindingsToTypes(JavaEnvironmentWithEcj env, TypeBinding[] bindings, TypeSpi declaringType, Supplier<List<TypeSpi>> newElementsLookupStrategy) {
     if (bindings == null || bindings.length < 1) {
       return emptyList();
     }
 
     return Arrays.stream(bindings)
-        .map(binding -> bindingToType(env, binding, declaringType, () -> findBindingWithKey(newElementLookupStrategy.get(), binding.signableName())))
+        .map(binding -> {
+          var key = TypeKey.of(binding);
+          return bindingToType(env, binding, declaringType, () -> findTypeWithKey(newElementsLookupStrategy.get(), key));
+        })
         .filter(Objects::nonNull)
         .toList();
   }
 
-  /**
-   * Finds the binding for the same type in the current compiler. If it no longer exists, the binding returned by the
-   * lookup strategy is used, even if it is another type.
-   *
-   * @return The new binding or {@code null} if there is none, if it cannot be resolved or if only one of the types is an
-   *         array.
-   */
-  static TypeBinding findNewTypeBinding(JavaEnvironmentWithEcj env, TypeBinding old, Supplier<? extends TypeBinding> newElementLookupStrategy) {
-    var candidate = newElementLookupStrategy.get();
-    if (candidate == null || !Strings.equals(candidate.signableName(), old.signableName())) {
-      candidate = nvl(env.findNewBinding(old), candidate);
-    }
-    var type = candidate instanceof WildcardBinding wildcard ? wildcard.allBounds() : candidate;
-    var isSameKind = old instanceof ArrayBinding ? type instanceof ArrayBinding : type instanceof ReferenceBinding;
-    return isSameKind && !isMissing(type) ? candidate : null;
-  }
-
-  private static boolean isMissing(TypeBinding binding) {
-    var type = binding.leafComponentType();
-    if (type instanceof ParameterizedTypeBinding parameterized) {
-      type = parameterized.genericType();
-    }
-    return type instanceof MissingTypeBinding || type instanceof ProblemReferenceBinding;
-  }
-
-  static TypeBinding findBindingWithKey(TypeBinding[] newBindings, char[] key) {
-    if (newBindings == null) {
+  private static TypeSpi findTypeWithKey(Collection<TypeSpi> types, TypeKey key) {
+    if (types == null) {
       return null;
     }
-    return Arrays.stream(newBindings)
-        .filter(b -> Strings.equals(b.signableName(), key))
-        .findAny()
+    return types.stream()
+        .filter(type -> key.equals(TypeKey.of(type)))
+        .findFirst()
         .orElse(null);
   }
 
-  //public only for JUnit testing purposes
-  static TypeSpi bindingToType(JavaEnvironmentWithEcj env, TypeBinding b, Supplier<? extends TypeBinding> newElementLookupStrategy) {
+  /**
+   * Finds the same type in the current compiler. If it no longer exists, the type returned by the lookup strategy is
+   * used, even if it is another type.
+   *
+   * @param newElementLookupStrategy
+   *     Provides the type that is used by the new owner.
+   * @return The new type or {@code null} if there is none, if it cannot be resolved or if only one of the types is an
+   * array.
+   */
+  static TypeSpi findNewType(AbstractTypeWithEcj old, WildcardKind wildcardKind, Supplier<TypeSpi> newElementLookupStrategy) {
+    var newType = lookupNewType(newElementLookupStrategy);
+    var candidate = old.getClass().isInstance(newType) ? (AbstractTypeWithEcj) newType : null;
+    var oldBinding = old.getInternalBinding();
+    if (candidate != null && Strings.equals(candidate.getInternalBinding().signableName(), oldBinding.signableName())) {
+      return candidate;
+    }
+    var env = old.javaEnvWithEcj();
+    var typeWithSameName = bindingToType(env, env.findNewBinding(oldBinding), null, wildcardKind, () -> null);
+    return typeWithSameName == null ? candidate : typeWithSameName;
+  }
+
+  private static TypeSpi lookupNewType(Supplier<TypeSpi> newElementLookupStrategy) {
+    try {
+      return newElementLookupStrategy.get();
+    }
+    catch (MissingTypeException e) {
+      SdkLog.debug("New type cannot be resolved.", onTrace(e));
+      return null;
+    }
+  }
+
+  /**
+   * @param newElementLookupStrategy
+   *     Provides the type at the same place after a reload. It must obtain the type from the new owner so that the new
+   *     type does not refer to elements of the previous compiler.
+   */
+  static TypeSpi bindingToType(JavaEnvironmentWithEcj env, TypeBinding b, Supplier<TypeSpi> newElementLookupStrategy) {
     return bindingToType(env, b, null, newElementLookupStrategy);
   }
 
-  static TypeSpi bindingToType(JavaEnvironmentWithEcj env, TypeBinding b, TypeSpi declaringType, Supplier<? extends TypeBinding> newElementLookupStrategy) {
+  static TypeSpi bindingToType(JavaEnvironmentWithEcj env, TypeBinding b, TypeSpi declaringType, Supplier<TypeSpi> newElementLookupStrategy) {
     return bindingToType(env, b, declaringType, WildcardKind.NONE, newElementLookupStrategy);
   }
 
@@ -230,9 +249,9 @@ public final class SpiWithEcjUtils {
   }
 
   /**
-   * @return The fully qualified name of the annotation type. Also available if the type cannot be resolved.
+   * @return The fully qualified name of the annotation type. Also, available if the type cannot be resolved.
    */
-  private static String annotationTypeNameOf(AnnotationSpi annotation) {
+  static String annotationTypeNameOf(AnnotationSpi annotation) {
     var type = switch (annotation) {
       case BindingAnnotationWithEcj binding -> BindingAnnotationWithEcj.getBindingAnnotationType(binding);
       case DeclarationAnnotationWithEcj declaration -> DeclarationAnnotationWithEcj.getAnnotationTypeBinding(declaration);
@@ -277,12 +296,19 @@ public final class SpiWithEcjUtils {
     return expression instanceof Annotation annotation ? annotation.declarationSourceEnd : expression.sourceEnd;
   }
 
+  private static boolean isNeverConstant(Expression initialization) {
+    return initialization instanceof MessageSend || initialization instanceof AllocationExpression || initialization instanceof FunctionalExpression;
+  }
+
   /**
    * Computes the value of a field.
    *
    * @return The compiled value as returned by {@link #compileExpression(Expression, ClassScope, JavaEnvironmentWithEcj)}.
    */
   static Object compileInitializer(FieldDeclaration field, ClassScope scope, JavaEnvironmentWithEcj env) {
+    if (isNeverConstant(field.initialization)) {
+      return null;
+    }
     synchronized (env.lock()) {
       if (field.initialization != null && field.binding != null) {
         var declaringType = scope.referenceContext;
@@ -324,6 +350,10 @@ public final class SpiWithEcjUtils {
    * @return The constant value of the field or {@code null} if it is not a constant.
    */
   static Constant constantOf(FieldBinding field, JavaEnvironmentWithEcj env) {
+    var declaration = nvl(field.original(), field).sourceField();
+    if (declaration != null && isNeverConstant(declaration.initialization)) {
+      return null;
+    }
     synchronized (env.lock()) {
       var constant = field.constant();
       return Constant.NotAConstant.equals(constant) ? null : constant;
@@ -338,26 +368,45 @@ public final class SpiWithEcjUtils {
     return newDeclaringAnnotation.getValues().get(name);
   }
 
-  static MethodSpi findNewMethodIn(TypeSpi declaringType, String methodId) {
-    var newType = (TypeSpi) ((AbstractSpiElement<?>) declaringType).internalFindNewElement();
+  static MethodSpi findNewMethod(MethodSpi old) {
+    var newType = (TypeSpi) ((AbstractSpiElement<?>) old.getDeclaringType()).internalFindNewElement();
     if (newType == null) {
       return null;
     }
 
     return newType.getMethods().stream()
-        .filter(newM -> hasMethodId(newM, methodId))
+        .filter(method -> isSameMethod(old, method))
         .findFirst()
         .orElse(null);
   }
 
-  private static boolean hasMethodId(MethodSpi method, String methodId) {
-    try {
-      return methodId.equals(method.getMethodId());
-    }
-    catch (MissingTypeException e) {
-      SdkLog.debug("Parameter types of method '{}' cannot be resolved.", method.getElementName(), onTrace(e));
+  private static boolean isSameMethod(MethodSpi a, MethodSpi b) {
+    if (!a.getElementName().equals(b.getElementName()) || a.getParameters().size() != b.getParameters().size()) {
       return false;
     }
+    try {
+      return a.getMethodId().equals(b.getMethodId());
+    }
+    catch (MissingTypeException e) {
+      SdkLog.debug("Parameter types of method '{}' cannot be resolved. Comparing their simple names.", a.getElementName(), onTrace(e));
+      return simpleParameterTypeNamesOf(a).equals(simpleParameterTypeNamesOf(b));
+    }
+  }
+
+  /**
+   * @return The simple names of the parameter types. Also, available for types that cannot be resolved.
+   */
+  private static List<String> simpleParameterTypeNamesOf(MethodSpi method) {
+    return method.getParameters().stream()
+        .map(parameter -> switch (parameter) {
+          case BindingMethodParameterWithEcj binding -> new String(binding.getInternalBinding().erasure().sourceName());
+          case DeclarationMethodParameterWithEcj declaration -> {
+            var type = declaration.getInternalArgument().type;
+            yield new String(type.getLastToken()) + JavaTypes.arrayMarker(type.dimensions());
+          }
+          default -> throw new SdkException("Unknown parameter type: {}", parameter.getClass().getName());
+        })
+        .toList();
   }
 
   static String qualifiedNameOf(char[] pck, char[] sourceName) {
@@ -402,7 +451,7 @@ public final class SpiWithEcjUtils {
     return type.resolvedType;
   }
 
-  static TypeSpi bindingToType(JavaEnvironmentWithEcj env, TypeBinding b, TypeSpi declaringType, WildcardKind wildcardKind, Supplier<? extends TypeBinding> newElementLookupStrategy) {
+  static TypeSpi bindingToType(JavaEnvironmentWithEcj env, TypeBinding b, TypeSpi declaringType, WildcardKind wildcardKind, Supplier<TypeSpi> newElementLookupStrategy) {
     //noinspection IfCanBeSwitch
     if (b == null) {
       return null;
@@ -554,6 +603,10 @@ public final class SpiWithEcjUtils {
 
   static AbstractMethodDeclaration sourceMethodOf(MethodBinding b) {
     return nvl(b.original(), b).sourceMethod();
+  }
+
+  static <T> T firstOf(List<T> list) {
+    return list.isEmpty() ? null : list.getFirst();
   }
 
   static <T> T nvl(T a, T b) {
@@ -773,14 +826,17 @@ public final class SpiWithEcjUtils {
    * transform a raw annotation value from {@link ElementValuePair#getValue(Expression)} or compiled expression value
    * from {@link #compileExpression(Expression, ClassScope, JavaEnvironmentWithEcj)} to a {@link IMetaValue} that can be
    * wrapped inside a {@link AnnotationElementSpi}
+   *
+   * @param newValueLookupStrategy
+   *          Provides the value at the same place after a reload.
    */
   @SuppressWarnings("pmd:NPathComplexity")
-  static IMetaValue resolveCompiledValue(JavaEnvironmentWithEcj env, AnnotatableSpi owner, Object compiledValue, Supplier<Object> compiledValueSupplier) {
+  static IMetaValue resolveCompiledValue(JavaEnvironmentWithEcj env, AnnotatableSpi owner, Object compiledValue, Supplier<IMetaValue> newValueLookupStrategy) {
     if (compiledValue == null || Constant.NotAConstant.equals(compiledValue)) {
       return null;
     }
     // an array may be replaced by a single value and vice versa
-    Supplier<Object> singleValueSupplier = () -> withNewElement(Object.class, v -> getElementFromArray(v, 0), compiledValueSupplier);
+    Supplier<IMetaValue> newSingleValue = () -> elementOf(newValueLookupStrategy.get(), 0);
     //noinspection IfCanBeSwitch
     if (compiledValue instanceof NullLiteral) {
       return MetaValueFactory.createNull();
@@ -791,11 +847,14 @@ public final class SpiWithEcjUtils {
     }
     if (compiledValue instanceof TypeBinding tb) {
       // type
-      return MetaValueFactory.createFromType(bindingToType(env, tb, () -> withNewElement(TypeBinding.class, Function.identity(), singleValueSupplier)));
+      return MetaValueFactory.createFromType(bindingToType(env, tb, () -> valueAs(newSingleValue.get(), MetaValueType.Type, TypeSpi.class)));
     }
     if (compiledValue instanceof FieldBinding fb) {
       // enum constants
-      var type = bindingToType(env, fb.declaringClass, () -> withNewElement(FieldBinding.class, f -> f.declaringClass, singleValueSupplier));
+      var type = bindingToType(env, fb.declaringClass, () -> {
+        var newConstant = valueAs(newSingleValue.get(), MetaValueType.Enum, FieldSpi.class);
+        return newConstant == null ? null : newConstant.getDeclaringType();
+      });
       var name = new String(fb.name);
       if (type != null) {
         for (var f : type.getFields()) {
@@ -808,7 +867,7 @@ public final class SpiWithEcjUtils {
     }
     if (compiledValue instanceof AnnotationBinding a) {
       // annotation binding
-      return MetaValueFactory.createFromAnnotation(env.createBindingAnnotation(owner, a, singleValueSupplier));
+      return MetaValueFactory.createFromAnnotation(env.createBindingAnnotation(owner, a, () -> valueAs(newSingleValue.get(), MetaValueType.Annotation, AnnotationSpi.class)));
     }
     if (compiledValue.getClass().isArray()) {
       // arrays
@@ -816,7 +875,7 @@ public final class SpiWithEcjUtils {
       var metaArray = new IMetaValue[n];
       if (n > 0) {
         metaArray = IntStream.range(0, n)
-            .mapToObj(i -> resolveCompiledValue(env, owner, getElementFromArray(compiledValue, i), () -> withNewElement(Object.class, t -> getElementFromArray(t, i), compiledValueSupplier)))
+            .mapToObj(i -> resolveCompiledValue(env, owner, Array.get(compiledValue, i), () -> elementOf(newValueLookupStrategy.get(), i)))
             .toArray(IMetaValue[]::new);
       }
       return MetaValueFactory.createArray(metaArray);
@@ -846,30 +905,20 @@ public final class SpiWithEcjUtils {
     }
   }
 
-  @SuppressWarnings("unchecked")
-  static <T, R> R withNewElement(Class<T> type, Function<T, R> function, Supplier<Object> valueSupplier) {
-    var val = valueSupplier.get();
-    if (val == null) {
-      return null;
-    }
-    if (!type.isInstance(val)) {
-      return null;
-    }
-    return function.apply((T) val);
+  private static <T> T valueAs(IMetaValue value, MetaValueType valueType, Class<T> spiType) {
+    return value == null || value.type() != valueType ? null : value.as(spiType);
   }
 
   /**
    * @return The element at the given index or {@code null} if there is no such element. A value that is not an array is
    *         handled like an array with one element.
    */
-  static Object getElementFromArray(Object arr, int i) {
-    if (!arr.getClass().isArray()) {
-      return i == 0 ? arr : null;
+  private static IMetaValue elementOf(IMetaValue value, int index) {
+    if (value instanceof IArrayMetaValue array) {
+      var elements = array.metaValueArray();
+      return index < elements.length ? elements[index] : null;
     }
-    if (i >= Array.getLength(arr)) {
-      return null;
-    }
-    return Array.get(arr, i);
+    return index == 0 ? value : null;
   }
 
   static int getTypeIdForLiteral(Literal l) {
@@ -907,6 +956,30 @@ public final class SpiWithEcjUtils {
     return annotations.stream()
         .filter(Objects::nonNull)
         .anyMatch(annotation -> DEPRECATED_ANNOTATION_FQN.equals(annotationTypeNameOf(annotation)));
+  }
+
+  /**
+   * Identifies a type within the types of an owner.
+   */
+  private record TypeKey(String name, WildcardKind wildcardKind) {
+
+    static TypeKey of(TypeBinding binding) {
+      if (binding instanceof WildcardBinding wildcard && wildcard.allBounds() != null) {
+        return new TypeKey(new String(wildcard.allBounds().signableName()), WildcardKind.of(wildcard));
+      }
+      return new TypeKey(new String(binding.signableName()), WildcardKind.NONE);
+    }
+
+    static TypeKey of(TypeSpi type) {
+      if (!(type instanceof AbstractTypeWithEcj typeWithEcj) || typeWithEcj.getInternalBinding() == null) {
+        return null;
+      }
+      var wildcardKind = WildcardKind.NONE;
+      if (type.isWildcardType()) {
+        wildcardKind = type.isSuperWildcardType() ? WildcardKind.SUPER : WildcardKind.EXTENDS;
+      }
+      return new TypeKey(new String(typeWithEcj.getInternalBinding().signableName()), wildcardKind);
+    }
   }
 
   private static final class FindAnnotationVisitor extends ASTVisitor {

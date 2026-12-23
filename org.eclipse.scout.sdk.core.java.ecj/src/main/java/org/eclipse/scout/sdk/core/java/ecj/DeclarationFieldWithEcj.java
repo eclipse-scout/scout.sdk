@@ -96,7 +96,7 @@ public class DeclarationFieldWithEcj extends AbstractMemberWithEcj<IField> imple
 
   @Override
   public IMetaValue getConstantValue() {
-    return m_constRef.computeIfAbsentAndGet(() -> resolveCompiledValue(javaEnvWithEcj(), this, computeConstantValue(this), () -> withNewElement(DeclarationFieldWithEcj::computeConstantValue)));
+    return m_constRef.computeIfAbsentAndGet(() -> resolveCompiledValue(javaEnvWithEcj(), this, computeConstantValue(this), () -> withNewElement(DeclarationFieldWithEcj::getConstantValue)));
   }
 
   protected static TypeBinding getDataTypeBinding(DeclarationFieldWithEcj fd) {
@@ -120,7 +120,7 @@ public class DeclarationFieldWithEcj extends AbstractMemberWithEcj<IField> imple
         // static { } section
         return javaEnvWithEcj().createVoidType();
       }
-      return bindingToType(javaEnvWithEcj(), getDataTypeBinding(this), () -> withNewElement(DeclarationFieldWithEcj::getDataTypeBinding));
+      return bindingToType(javaEnvWithEcj(), getDataTypeBinding(this), () -> withNewElement(DeclarationFieldWithEcj::getDataType));
     });
   }
 

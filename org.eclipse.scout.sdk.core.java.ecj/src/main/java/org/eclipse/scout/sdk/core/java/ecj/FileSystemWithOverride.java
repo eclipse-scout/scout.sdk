@@ -29,11 +29,11 @@ public class FileSystemWithOverride extends FileSystem {
   private final CompilationUnitOverrideSupport m_overrideSupport;
   private final Set<ClasspathEntry> m_cpEntries;
 
-  protected FileSystemWithOverride(ClasspathBuilder cp) {
+  protected FileSystemWithOverride(ClasspathBuilder cp, CompilationUnitOverrideSupport overrideSupport) {
     super(cp.fullClasspath().toArray(new Classpath[0]), null, false, new PrintWriter(new SdkLogWriter()));
     m_jreInfo = cp.jreInfo();
     m_cpEntries = cp.userClasspathEntries();
-    m_overrideSupport = new CompilationUnitOverrideSupport();
+    m_overrideSupport = overrideSupport;
   }
 
   private NameEnvironmentAnswer searchInOverrideSupport(char[] typeName, char[][] packageName) {
@@ -158,7 +158,6 @@ public class FileSystemWithOverride extends FileSystem {
 
   @Override
   public void cleanup() {
-    m_overrideSupport.clear();
     m_cpEntries.clear();
     super.cleanup();
   }

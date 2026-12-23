@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2023 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -12,6 +12,7 @@ package org.eclipse.scout.sdk.core.java.ecj;
 import static org.eclipse.scout.sdk.core.java.ecj.SpiWithEcjUtils.bindingToType;
 import static org.eclipse.scout.sdk.core.java.ecj.SpiWithEcjUtils.bindingsToTypes;
 import static org.eclipse.scout.sdk.core.java.ecj.SpiWithEcjUtils.declaringTypeOf;
+import static org.eclipse.scout.sdk.core.java.ecj.SpiWithEcjUtils.firstOf;
 import static org.eclipse.scout.sdk.core.java.ecj.SpiWithEcjUtils.memberScopeOf;
 
 import java.util.ArrayList;
@@ -109,13 +110,13 @@ public class DeclarationTypeParameterWithEcj extends AbstractJavaElementWithEcj<
     }
     List<TypeSpi> bounds = new ArrayList<>(size);
     if (hasType) {
-      var t = bindingToType(javaEnvWithEcj(), resolveType(this), () -> withNewElement(this::resolveType));
+      var t = bindingToType(javaEnvWithEcj(), resolveType(this), () -> withNewElement((TypeParameterSpi parameter) -> firstOf(parameter.getBounds())));
       if (t != null) {
         bounds.add(t);
       }
     }
     if (hasBounds) {
-      bounds.addAll(bindingsToTypes(javaEnvWithEcj(), resolveBounds(this), () -> withNewElement(this::resolveBounds)));
+      bounds.addAll(bindingsToTypes(javaEnvWithEcj(), resolveBounds(this), () -> withNewElement(DeclarationTypeParameterWithEcj::getBounds)));
     }
     return bounds;
   }

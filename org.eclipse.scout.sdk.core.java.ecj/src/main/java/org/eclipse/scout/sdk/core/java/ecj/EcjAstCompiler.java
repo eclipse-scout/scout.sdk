@@ -10,8 +10,8 @@
 package org.eclipse.scout.sdk.core.java.ecj;
 
 import static java.util.Collections.emptyList;
-import static java.util.stream.Collectors.toList;
 import static org.eclipse.jdt.internal.compiler.DefaultErrorHandlingPolicies.proceedWithAllProblems;
+import static org.eclipse.scout.sdk.core.log.SdkLog.onTrace;
 
 import java.io.PrintWriter;
 import java.io.Writer;
@@ -23,9 +23,12 @@ import java.util.Map;
 import java.util.logging.Level;
 
 import org.eclipse.jdt.core.compiler.CategorizedProblem;
+import org.eclipse.jdt.core.compiler.IProblem;
 import org.eclipse.jdt.internal.compiler.CompilationResult;
 import org.eclipse.jdt.internal.compiler.ICompilerRequestor;
 import org.eclipse.jdt.internal.compiler.ast.CompilationUnitDeclaration;
+import org.eclipse.jdt.internal.compiler.ast.Location;
+import org.eclipse.jdt.internal.compiler.batch.CompilationUnit;
 import org.eclipse.jdt.internal.compiler.classfmt.ClassFileConstants;
 import org.eclipse.jdt.internal.compiler.env.AccessRestriction;
 import org.eclipse.jdt.internal.compiler.env.IBinaryType;
@@ -35,9 +38,13 @@ import org.eclipse.jdt.internal.compiler.env.INameEnvironment;
 import org.eclipse.jdt.internal.compiler.env.ISourceType;
 import org.eclipse.jdt.internal.compiler.impl.CompilerOptions;
 import org.eclipse.jdt.internal.compiler.lookup.LookupEnvironment;
+import org.eclipse.jdt.internal.compiler.lookup.MissingTypeBinding;
 import org.eclipse.jdt.internal.compiler.lookup.PackageBinding;
+import org.eclipse.jdt.internal.compiler.lookup.ReferenceBinding;
+import org.eclipse.jdt.internal.compiler.problem.AbortCompilationUnit;
 import org.eclipse.jdt.internal.compiler.problem.DefaultProblem;
 import org.eclipse.jdt.internal.compiler.problem.DefaultProblemFactory;
+import org.eclipse.jdt.internal.compiler.problem.ProblemReporter;
 import org.eclipse.jdt.internal.compiler.problem.ProblemSeverities;
 import org.eclipse.scout.sdk.core.log.SdkLog;
 
@@ -50,6 +57,10 @@ public class EcjAstCompiler extends org.eclipse.jdt.internal.compiler.Compiler {
   protected EcjAstCompiler(INameEnvironment nameEnv, CompilerOptions opts, Object lock) {
     super(nameEnv, proceedWithAllProblems(), opts == null ? createDefaultOptions() : opts, new EmptyCompilerRequestor(), new CollectingProblemFactory(), new PrintWriter(new SdkLogWriter()), null);
     m_lock = lock;
+    //noinspection AssignmentToSuperclassField
+    problemReporter = new MissingTypeTolerantProblemReporter(options);
+    lookupEnvironment.problemReporter = problemReporter;
+    initializeParser(); // so that it uses the same problem reporter
     lookupEnvironment.completeTypeBindings(); // must be called once so that the initial state is ready
   }
 
@@ -103,7 +114,7 @@ public class EcjAstCompiler extends org.eclipse.jdt.internal.compiler.Compiler {
 
     return Arrays.stream(errors)
         .map(CategorizedProblem::getMessage)
-        .collect(toList());
+        .toList();
   }
 
   @Override
@@ -130,7 +141,45 @@ public class EcjAstCompiler extends org.eclipse.jdt.internal.compiler.Compiler {
   @Override
   public void accept(ICompilationUnit sourceUnit, AccessRestriction accessRestriction) {
     synchronized (m_lock) {
+      if (sourceUnit instanceof CompilationUnit file && file.contents == null) {
+        readContents(file); // the source must always match the positions of the syntax tree
+      }
       super.accept(sourceUnit, accessRestriction);
+    }
+  }
+
+  private static void readContents(CompilationUnit file) {
+    try {
+      file.contents = file.getContents();
+    }
+    catch (AbortCompilationUnit e) {
+      SdkLog.debug("Cannot read source file '{}'.", new String(file.getFileName()), onTrace(e)); // reported by the parser
+    }
+  }
+
+  /**
+   * Does not abort the compilation if a class file refers to a type that is not on the classpath. Such types are
+   * represented by a {@link MissingTypeBinding}.
+   */
+  static final class MissingTypeTolerantProblemReporter extends ProblemReporter {
+
+    MissingTypeTolerantProblemReporter(CompilerOptions options) {
+      super(proceedWithAllProblems(), options, new CollectingProblemFactory());
+    }
+
+    @Override
+    public void isClassPathCorrect(char[][] wellKnownTypeName, CompilationUnitDeclaration compUnitDecl, Location location, boolean implicitAnnotationUse, ReferenceBinding referencingType) {
+      if (compUnitDecl != null) {
+        super.isClassPathCorrect(wellKnownTypeName, compUnitDecl, location, implicitAnnotationUse, referencingType);
+      }
+    }
+
+    @Override
+    public int computeSeverity(int problemId) {
+      return switch (problemId) {
+        case IProblem.IsClassPathCorrect, IProblem.IsClassPathCorrectWithReferencingType -> ProblemSeverities.Error; // without abort
+        default -> super.computeSeverity(problemId);
+      };
     }
   }
 

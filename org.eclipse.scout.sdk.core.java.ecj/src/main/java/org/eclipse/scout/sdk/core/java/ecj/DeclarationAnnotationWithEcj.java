@@ -67,7 +67,7 @@ public class DeclarationAnnotationWithEcj extends AbstractJavaElementWithEcj<IAn
 
   @Override
   public TypeSpi getType() {
-    return m_type.computeIfAbsentAndGet(() -> bindingToType(javaEnvWithEcj(), getAnnotationTypeBinding(this), () -> withNewElement(DeclarationAnnotationWithEcj::getAnnotationTypeBinding)));
+    return m_type.computeIfAbsentAndGet(() -> bindingToType(javaEnvWithEcj(), getAnnotationTypeBinding(this), () -> withNewElement(DeclarationAnnotationWithEcj::getType)));
   }
 
   @Override

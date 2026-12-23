@@ -236,7 +236,7 @@ public class DeclarationTypeWithEcj extends AbstractTypeWithEcj {
 
   @Override
   public TypeSpi getSuperClass() {
-    return m_superType.computeIfAbsentAndGet(() -> bindingToType(javaEnvWithEcj(), getSuperClassBinding(this), () -> withNewElement(DeclarationTypeWithEcj::getSuperClassBinding)));
+    return m_superType.computeIfAbsentAndGet(() -> bindingToType(javaEnvWithEcj(), getSuperClassBinding(this), () -> withNewElement(DeclarationTypeWithEcj::getSuperClass)));
   }
 
   protected static TypeBinding[] getSuperInterfaceBindings(DeclarationTypeWithEcj d) {
@@ -252,7 +252,7 @@ public class DeclarationTypeWithEcj extends AbstractTypeWithEcj {
 
   @Override
   public List<TypeSpi> getSuperInterfaces() {
-    return m_superInterfaces.computeIfAbsentAndGet(() -> bindingsToTypes(javaEnvWithEcj(), getSuperInterfaceBindings(this), () -> withNewElement(DeclarationTypeWithEcj::getSuperInterfaceBindings)));
+    return m_superInterfaces.computeIfAbsentAndGet(() -> bindingsToTypes(javaEnvWithEcj(), getSuperInterfaceBindings(this), () -> withNewElement(DeclarationTypeWithEcj::getSuperInterfaces)));
   }
 
   protected static TypeBinding[] getPermittedTypeBindings(DeclarationTypeWithEcj d) {
@@ -267,7 +267,7 @@ public class DeclarationTypeWithEcj extends AbstractTypeWithEcj {
       if (!Flags.isSealed(getFlags())) {
         return emptyList();
       }
-      return bindingsToTypes(javaEnvWithEcj(), getPermittedTypeBindings(this), () -> withNewElement(DeclarationTypeWithEcj::getPermittedTypeBindings));
+      return bindingsToTypes(javaEnvWithEcj(), getPermittedTypeBindings(this), () -> withNewElement(DeclarationTypeWithEcj::getPermittedTypes));
     });
   }
 

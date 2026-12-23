@@ -25,6 +25,7 @@ import org.eclipse.scout.sdk.core.java.model.api.IJavaEnvironment;
 import org.eclipse.scout.sdk.core.java.model.api.IType;
 import org.eclipse.scout.sdk.core.java.model.api.internal.AbstractJavaElementImplementor;
 import org.eclipse.scout.sdk.core.java.model.api.internal.JavaEnvironmentImplementor;
+import org.eclipse.scout.sdk.core.log.SdkLog;
 import org.eclipse.scout.sdk.core.util.Ensure;
 
 /**
@@ -154,7 +155,7 @@ public abstract class AbstractJavaEnvironment implements JavaEnvironmentSpi {
             continue; // there is no api element. no need to resolve it anymore
           }
 
-          var newSpiElement = oldSpiElement.internalFindNewElement();
+          var newSpiElement = findNewElement(oldSpiElement);
           detachedApisToUpdate.forEach(api -> api.internalSetSpi(newSpiElement));
           if (apiElement == null) {
             continue;
@@ -179,6 +180,19 @@ public abstract class AbstractJavaEnvironment implements JavaEnvironmentSpi {
       finally {
         onReloadEnd();
       }
+    }
+  }
+
+  /**
+   * @return The new element or {@code null} if it does not exist anymore or cannot be resolved.
+   */
+  private static JavaElementSpi findNewElement(AbstractSpiElement<?> old) {
+    try {
+      return old.internalFindNewElement();
+    }
+    catch (RuntimeException e) {
+      SdkLog.info("Element of type '{}' cannot be resolved after a reload.", old.getClass().getSimpleName(), e);
+      return null;
     }
   }
 }

@@ -17,7 +17,7 @@ import static org.eclipse.scout.sdk.core.java.ecj.SpiWithEcjUtils.classScopeOf;
 import static org.eclipse.scout.sdk.core.java.ecj.SpiWithEcjUtils.compileExpression;
 import static org.eclipse.scout.sdk.core.java.ecj.SpiWithEcjUtils.createDeclarationAnnotations;
 import static org.eclipse.scout.sdk.core.java.ecj.SpiWithEcjUtils.createSourceRange;
-import static org.eclipse.scout.sdk.core.java.ecj.SpiWithEcjUtils.findNewMethodIn;
+import static org.eclipse.scout.sdk.core.java.ecj.SpiWithEcjUtils.findNewMethod;
 import static org.eclipse.scout.sdk.core.java.ecj.SpiWithEcjUtils.getMethodFlags;
 import static org.eclipse.scout.sdk.core.java.ecj.SpiWithEcjUtils.hasDeprecatedAnnotation;
 import static org.eclipse.scout.sdk.core.java.ecj.SpiWithEcjUtils.resolveCompiledValue;
@@ -81,7 +81,7 @@ public class DeclarationMethodWithEcj extends AbstractMemberWithEcj<IMethod> imp
 
   @Override
   public MethodSpi internalFindNewElement() {
-    return findNewMethodIn(getDeclaringType(), getMethodId());
+    return findNewMethod(this);
   }
 
   @Override
@@ -105,7 +105,7 @@ public class DeclarationMethodWithEcj extends AbstractMemberWithEcj<IMethod> imp
 
   @Override
   public TypeSpi getReturnType() {
-    return m_returnType.computeIfAbsentAndGet(() -> bindingToType(javaEnvWithEcj(), resolveReturnType(this), () -> withNewElement(this::resolveReturnType)));
+    return m_returnType.computeIfAbsentAndGet(() -> bindingToType(javaEnvWithEcj(), resolveReturnType(this), () -> withNewElement(DeclarationMethodWithEcj::getReturnType)));
   }
 
   protected TypeBinding resolveReturnType(DeclarationMethodWithEcj declaration) {
@@ -175,7 +175,7 @@ public class DeclarationMethodWithEcj extends AbstractMemberWithEcj<IMethod> imp
 
   @Override
   public List<TypeSpi> getExceptionTypes() {
-    return m_exceptions.computeIfAbsentAndGet(() -> bindingsToTypes(javaEnvWithEcj(), resolveExceptionTypes(this), () -> withNewElement(this::resolveExceptionTypes)));
+    return m_exceptions.computeIfAbsentAndGet(() -> bindingsToTypes(javaEnvWithEcj(), resolveExceptionTypes(this), () -> withNewElement(DeclarationMethodWithEcj::getExceptionTypes)));
   }
 
   protected TypeBinding[] resolveExceptionTypes(DeclarationMethodWithEcj method) {
@@ -237,7 +237,7 @@ public class DeclarationMethodWithEcj extends AbstractMemberWithEcj<IMethod> imp
       if (value == null) {
         return null;
       }
-      return resolveCompiledValue(javaEnvWithEcj(), this, value, () -> withNewElement(DeclarationMethodWithEcj::resolveDefaultValue));
+      return resolveCompiledValue(javaEnvWithEcj(), this, value, () -> withNewElement(DeclarationMethodWithEcj::getDefaultValue));
     });
   }
 

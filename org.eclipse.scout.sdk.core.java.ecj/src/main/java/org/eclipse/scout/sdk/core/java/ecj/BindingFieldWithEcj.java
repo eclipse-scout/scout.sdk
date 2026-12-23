@@ -104,7 +104,7 @@ public class BindingFieldWithEcj extends AbstractMemberWithEcj<IField> implement
 
   @Override
   public TypeSpi getDataType() {
-    return m_type.computeIfAbsentAndGet(() -> bindingToType(javaEnvWithEcj(), getFieldType(this), () -> withNewElement(BindingFieldWithEcj::getFieldType)));
+    return m_type.computeIfAbsentAndGet(() -> bindingToType(javaEnvWithEcj(), getFieldType(this), () -> withNewElement(BindingFieldWithEcj::getDataType)));
   }
 
   @Override
@@ -124,11 +124,11 @@ public class BindingFieldWithEcj extends AbstractMemberWithEcj<IField> implement
   @Override
   public IMetaValue getConstantValue() {
     return m_constRef.computeIfAbsentAndGet(() -> {
-      var resolvedValue = resolveCompiledValue(javaEnvWithEcj(), this, getFieldValue(this), () -> withNewElement(BindingFieldWithEcj::getFieldValue));
+      var resolvedValue = resolveCompiledValue(javaEnvWithEcj(), this, getFieldValue(this), () -> withNewElement(BindingFieldWithEcj::getConstantValue));
       if (resolvedValue != null) {
         return resolvedValue;
       }
-      return resolveCompiledValue(javaEnvWithEcj(), this, resolveExpressionOf(this), () -> withNewElement(this::resolveExpressionOf));
+      return resolveCompiledValue(javaEnvWithEcj(), this, resolveExpressionOf(this), () -> withNewElement(BindingFieldWithEcj::getConstantValue));
     });
   }
 

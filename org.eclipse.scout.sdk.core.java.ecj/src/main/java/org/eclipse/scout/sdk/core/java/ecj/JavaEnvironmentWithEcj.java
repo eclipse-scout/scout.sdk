@@ -20,11 +20,8 @@ import static org.eclipse.scout.sdk.core.util.Ensure.fail;
 import java.nio.CharBuffer;
 import java.nio.file.FileSystemAlreadyExistsException;
 import java.nio.file.Path;
-import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
-import java.util.Collections;
-import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -88,11 +85,11 @@ public class JavaEnvironmentWithEcj extends AbstractJavaEnvironment implements A
   private final Path m_javaHome;
   private final CompilerOptions m_options; // may be null
   private final Collection<? extends ClasspathEntry> m_rawClassPath;
+  private final CompilationUnitOverrideSupport m_overrideSupport;
 
   // caches
   private final Map<Object, JavaElementSpi> m_elements; // all except TypeSpi. Types are stored in super class
   private final Map<ReferenceBinding, Map<String, ElementValuePair>> m_evpCache; // cache for annotation elements
-  private final Map<CharBuffer /* file path */, char[] /* source contents */> m_sourceCache; // cache for file source
   private FinalValue<FileSystemWithOverride> m_fs;
   private FinalValue<EcjAstCompiler> m_compiler;
   @SuppressWarnings("java:S3077") // thread-safe type, only the reference changes
@@ -106,10 +103,10 @@ public class JavaEnvironmentWithEcj extends AbstractJavaEnvironment implements A
     m_javaHome = javaHome;
     m_options = options;
     m_rawClassPath = withoutNullElements(classpath);
+    m_overrideSupport = new CompilationUnitOverrideSupport();
 
     m_elements = new ConcurrentHashMap<>();
     m_evpCache = new ConcurrentHashMap<>();
-    m_sourceCache = new HashMap<>(); // normal map is ok: all access is synchronized
     m_fs = new FinalValue<>();
     m_compiler = new FinalValue<>();
     m_classpath = new FinalValue<>();
@@ -140,13 +137,7 @@ public class JavaEnvironmentWithEcj extends AbstractJavaEnvironment implements A
     if (binding == null) {
       return null;
     }
-    var result = bindingToType(this, binding, () -> {
-      var type = (AbstractTypeWithEcj) findType(desc.getFullyQualifiedName());
-      if (type == null) {
-        return null;
-      }
-      return type.getInternalBinding();
-    });
+    var result = bindingToType(this, binding, () -> findType(desc.getPrimaryTypeName()));
     if (!desc.hasInnerType()) {
       return result;
     }
@@ -180,7 +171,7 @@ public class JavaEnvironmentWithEcj extends AbstractJavaEnvironment implements A
   }
 
   protected TypeSpi resolveAsArray(TypeNameDescriptor desc) {
-    return bindingToType(this, getArrayTypeBinding(desc), () -> getArrayTypeBinding(desc));
+    return bindingToType(this, getArrayTypeBinding(desc), () -> findType(desc.getFullyQualifiedName() + JavaTypes.arrayMarker(desc.getArrayDimension())));
   }
 
   protected TypeBinding lookupTypeBinding(String fqn) {
@@ -235,10 +226,6 @@ public class JavaEnvironmentWithEcj extends AbstractJavaEnvironment implements A
 
   @Override
   protected void onReloadStart() {
-    runPreservingOverrides(this, this, this::doReloadStart);
-  }
-
-  private void doReloadStart() {
     m_oldFsDuringReload = clear(); // old FS is still used during reload (to find new SPIs). It is closed after the reload.
     m_initialized = true;
   }
@@ -256,15 +243,13 @@ public class JavaEnvironmentWithEcj extends AbstractJavaEnvironment implements A
 
   @Override
   public void close() {
-    runPreservingOverrides(this, this, this::doClose);
-  }
-
-  private void doClose() {
-    var oldFs = clear();
-    if (oldFs != null) {
-      oldFs.cleanup();
+    synchronized (lock()) {
+      var oldFs = clear();
+      if (oldFs != null) {
+        oldFs.cleanup();
+      }
+      m_initialized = false;
     }
-    m_initialized = false;
   }
 
   /**
@@ -275,7 +260,6 @@ public class JavaEnvironmentWithEcj extends AbstractJavaEnvironment implements A
       cleanup();
       m_elements.clear();
       m_evpCache.clear();
-      m_sourceCache.clear();
 
       var oldFs = m_fs.get();
       m_fs = new FinalValue<>();
@@ -292,38 +276,6 @@ public class JavaEnvironmentWithEcj extends AbstractJavaEnvironment implements A
     if (oldFs != null) {
       oldFs.cleanup();
       m_oldFsDuringReload = null;
-    }
-  }
-
-  /**
-   * Executes the specified {@link Runnable} ensuring that the overridden compilation units of the source environment
-   * are also available in the destination environment after the runnable has been executed.
-   *
-   * @param src
-   *     The source environment
-   * @param dest
-   *     The destination environment
-   * @param task
-   *     The task. May be {@code null} if nothing should be executed but only the overrides should be copied from
-   *     src to dest.
-   */
-  protected void runPreservingOverrides(JavaEnvironmentWithEcj src, JavaEnvironmentWithEcj dest, Runnable task) {
-    synchronized (lock()) {
-      var units = new ArrayList<>(src.m_fs.opt() // only obtain overridden compilation units if filesystem has already been created
-          .map(FileSystemWithOverride::overrideSupport)
-          .map(CompilationUnitOverrideSupport::getCompilationUnits)
-          .orElse(Collections.emptyList()));
-      if (task != null) {
-        task.run();
-      }
-      if (units.isEmpty()) {
-        return;
-      }
-
-      var overrideSupport = dest.getNameEnvironment().overrideSupport();
-      for (var cu : units) {
-        overrideSupport.addCompilationUnit(cu);
-      }
     }
   }
 
@@ -349,7 +301,7 @@ public class JavaEnvironmentWithEcj extends AbstractJavaEnvironment implements A
 
     var cu = new StringBasedCompilationUnitWithEcj(cuInfo, src, null /* ModuleBinding.UNNAMED */);
     synchronized (lock()) {
-      var reloadRequired = getNameEnvironment().overrideSupport().addCompilationUnit(cu);
+      var reloadRequired = m_overrideSupport.addCompilationUnit(cu);
 
       var fqn = cu.getFullyQualifiedName();
       removeTypeFromCache(fqn);// clear cache info for this element
@@ -363,10 +315,6 @@ public class JavaEnvironmentWithEcj extends AbstractJavaEnvironment implements A
         getCompiler().lookupEnvironment.createPackage(cu.getPackageName());
       }
 
-      if (reloadRequired) {
-        m_sourceCache.keySet().removeIf(cuFileName -> CharOperation.endsWith(cuFileName.array(), cu.getFileName()));
-      }
-
       return reloadRequired;
     }
   }
@@ -375,10 +323,7 @@ public class JavaEnvironmentWithEcj extends AbstractJavaEnvironment implements A
   public boolean removeCompilationUnitOverride(CompilationUnitInfo cuInfo) {
     var cu = new StringBasedCompilationUnitWithEcj(Ensure.notNull(cuInfo), new char[0], null /* ModuleBinding.UNNAMED */);
     synchronized (lock()) {
-      var removed = m_fs.opt()
-          .map(FileSystemWithOverride::overrideSupport)
-          .filter(overrideSupport -> overrideSupport.removeCompilationUnit(cu))
-          .isPresent();
+      var removed = m_overrideSupport.removeCompilationUnit(cu);
       if (removed) {
         removeTypeFromCache(cu.getFullyQualifiedName());
       }
@@ -445,11 +390,7 @@ public class JavaEnvironmentWithEcj extends AbstractJavaEnvironment implements A
   protected char[] getSource(CompilationUnitDeclaration decl) {
     synchronized (lock()) {
       var sourceUnit = getCompiler().getSource(decl);
-      if (sourceUnit == null) {
-        return null;
-      }
-
-      return m_sourceCache.computeIfAbsent(CharBuffer.wrap(sourceUnit.getFileName()), k -> sourceUnit.getContents());
+      return sourceUnit == null ? null : sourceUnit.getContents();
     }
   }
 
@@ -466,7 +407,7 @@ public class JavaEnvironmentWithEcj extends AbstractJavaEnvironment implements A
     while (true) {
       try {
         // optimistic creation without locking
-        return new FileSystemWithOverride(cp);
+        return new FileSystemWithOverride(cp, m_overrideSupport);
       }
       catch (FileSystemAlreadyExistsException e) {
         SdkLog.debug("Concurrent registration of process wide filesystem.", onTrace(e));
@@ -510,12 +451,11 @@ public class JavaEnvironmentWithEcj extends AbstractJavaEnvironment implements A
    * @param old
    *     The binding of a previous compiler.
    * @return The new binding or {@code null} if a part of the type no longer exists or cannot be found by name. The latter
-   *         is the case for type variables.
+   * is the case for type variables.
    */
   TypeBinding findNewBinding(TypeBinding old) {
     synchronized (lock()) {
       return switch (old) {
-        case null -> null;
         case BaseTypeBinding base -> base;
         case ArrayBinding array -> {
           var leafComponentType = findNewBinding(array.leafComponentType());
@@ -523,9 +463,9 @@ public class JavaEnvironmentWithEcj extends AbstractJavaEnvironment implements A
         }
         case WildcardBinding wildcard -> findNewWildcard(wildcard);
         case ParameterizedTypeBinding parameterized -> findNewParameterizedType(parameterized);
-        case TypeVariableBinding ignored -> null;
+        case TypeVariableBinding _ -> null;
         case ReferenceBinding reference -> findType(qualifiedNameOf(reference.qualifiedPackageName(), reference.qualifiedSourceName())) instanceof AbstractTypeWithEcj type ? type.getInternalBinding() : null;
-        default -> null;
+        case null, default -> null;
       };
     }
   }
@@ -566,10 +506,10 @@ public class JavaEnvironmentWithEcj extends AbstractJavaEnvironment implements A
 
   /**
    * @param newElementLookupStrategy
-   *     Provides the new {@link AnnotationBinding} after a reload if the annotation is part of a value. {@code null} if
+   *     Provides the new {@link AnnotationSpi} after a reload if the annotation is part of a value. {@code null} if
    *     the annotation is directly on the owner.
    */
-  public BindingAnnotationWithEcj createBindingAnnotation(AnnotatableSpi owner, AnnotationBinding binding, Supplier<?> newElementLookupStrategy) {
+  public BindingAnnotationWithEcj createBindingAnnotation(AnnotatableSpi owner, AnnotationBinding binding, Supplier<AnnotationSpi> newElementLookupStrategy) {
     assertInitialized();
     synchronized (lock()) {
       var key = new SameCompositeObject(binding, owner, newElementLookupStrategy != null); // binding may be shared amongst different owners and values if it is a marker annotation. Therefore, include both in the key.
@@ -593,7 +533,7 @@ public class JavaEnvironmentWithEcj extends AbstractJavaEnvironment implements A
     }
   }
 
-  public BindingArrayTypeWithEcj createBindingArrayType(ArrayBinding binding, WildcardKind wildcardKind, Supplier<? extends TypeBinding> newElementLookupStrategy) {
+  public BindingArrayTypeWithEcj createBindingArrayType(ArrayBinding binding, WildcardKind wildcardKind, Supplier<TypeSpi> newElementLookupStrategy) {
     assertInitialized();
     synchronized (lock()) {
       var key = new SameCompositeObject(binding, wildcardKind);
@@ -633,7 +573,7 @@ public class JavaEnvironmentWithEcj extends AbstractJavaEnvironment implements A
     }
   }
 
-  public BindingTypeWithEcj createBindingType(ReferenceBinding binding, TypeSpi declaringType, WildcardKind wildcardKind, Supplier<? extends TypeBinding> newElementLookupStrategy) {
+  public BindingTypeWithEcj createBindingType(ReferenceBinding binding, TypeSpi declaringType, WildcardKind wildcardKind, Supplier<TypeSpi> newElementLookupStrategy) {
     assertInitialized();
     synchronized (lock()) {
       var key = new SameCompositeObject(binding, wildcardKind);

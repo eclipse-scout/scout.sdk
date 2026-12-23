@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2023 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -65,7 +65,7 @@ public class DeclarationAnnotationElementWithEcj extends AbstractJavaElementWith
   public IMetaValue getMetaValue() {
     return m_value.computeIfAbsentAndGet(() -> {
       var compiledValue = resolveExpressionOf(this);
-      var value = resolveCompiledValue(javaEnvWithEcj(), m_declaringAnnotation.getOwner(), compiledValue, () -> withNewElement(DeclarationAnnotationElementWithEcj::resolveExpressionOf));
+      var value = resolveCompiledValue(javaEnvWithEcj(), m_declaringAnnotation.getOwner(), compiledValue, () -> withNewElement(DeclarationAnnotationElementWithEcj::getMetaValue));
       if (value != null) {
         return value;
       }

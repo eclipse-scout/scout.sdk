@@ -15,7 +15,7 @@ import static org.eclipse.scout.sdk.core.java.ecj.SpiWithEcjUtils.bindingsToType
 import static org.eclipse.scout.sdk.core.java.ecj.SpiWithEcjUtils.createBindingAnnotations;
 import static org.eclipse.scout.sdk.core.java.ecj.SpiWithEcjUtils.createSourceRange;
 import static org.eclipse.scout.sdk.core.java.ecj.SpiWithEcjUtils.createTypeParameters;
-import static org.eclipse.scout.sdk.core.java.ecj.SpiWithEcjUtils.findNewTypeBinding;
+import static org.eclipse.scout.sdk.core.java.ecj.SpiWithEcjUtils.findNewType;
 import static org.eclipse.scout.sdk.core.java.ecj.SpiWithEcjUtils.getTypeFlags;
 import static org.eclipse.scout.sdk.core.java.ecj.SpiWithEcjUtils.hasDeprecatedAnnotation;
 import static org.eclipse.scout.sdk.core.java.ecj.SpiWithEcjUtils.nvl;
@@ -79,10 +79,10 @@ public class BindingTypeWithEcj extends AbstractTypeWithEcj {
   private final FinalValue<SourceRange> m_source;
   private final FinalValue<SourceRange> m_javaDocSource;
   private final FinalValue<SourceRange> m_staticInitSource;
-  private final Supplier<? extends TypeBinding> m_newElementLookupStrategy;
+  private final Supplier<TypeSpi> m_newElementLookupStrategy;
   private int m_flags;
 
-  protected BindingTypeWithEcj(AbstractJavaEnvironment env, ReferenceBinding binding, TypeSpi declaringType, WildcardKind wildcardKind, Supplier<? extends TypeBinding> newElementLookupStrategy) {
+  protected BindingTypeWithEcj(AbstractJavaEnvironment env, ReferenceBinding binding, TypeSpi declaringType, WildcardKind wildcardKind, Supplier<TypeSpi> newElementLookupStrategy) {
     super(env);
     if (binding == null || binding instanceof MissingTypeBinding || binding instanceof ProblemReferenceBinding) {
       // type not found -> parsing error. do not silently continue
@@ -125,7 +125,7 @@ public class BindingTypeWithEcj extends AbstractTypeWithEcj {
 
   @Override
   public TypeSpi internalFindNewElement() {
-    return bindingToType(javaEnvWithEcj(), findNewTypeBinding(javaEnvWithEcj(), m_binding, m_newElementLookupStrategy), null, m_wildcardKind, m_newElementLookupStrategy);
+    return findNewType(this, m_wildcardKind, m_newElementLookupStrategy);
   }
 
   @Override
@@ -264,7 +264,7 @@ public class BindingTypeWithEcj extends AbstractTypeWithEcj {
 
   @Override
   public List<TypeSpi> getTypes() {
-    return m_memberTypes.computeIfAbsentAndGet(() -> bindingsToTypes(javaEnvWithEcj(), computeMemberTypes(this), isWildcardType() ? null : this, () -> withNewElement(BindingTypeWithEcj::computeMemberTypes)));
+    return m_memberTypes.computeIfAbsentAndGet(() -> bindingsToTypes(javaEnvWithEcj(), computeMemberTypes(this), isWildcardType() ? null : this, () -> withNewElement(BindingTypeWithEcj::getTypes)));
   }
 
   protected static ReferenceBinding[] computeMemberTypes(BindingTypeWithEcj owner) {
@@ -290,7 +290,7 @@ public class BindingTypeWithEcj extends AbstractTypeWithEcj {
 
   @Override
   public TypeSpi getDeclaringType() {
-    return m_declaringType.computeIfAbsentAndGet(() -> bindingToType(javaEnvWithEcj(), getEnclosingTypeBinding(this), null, () -> withNewElement(BindingTypeWithEcj::getEnclosingTypeBinding)));
+    return m_declaringType.computeIfAbsentAndGet(() -> bindingToType(javaEnvWithEcj(), getEnclosingTypeBinding(this), null, () -> withNewElement(BindingTypeWithEcj::getDeclaringType)));
   }
 
   protected static ReferenceBinding getSuperClassBinding(BindingTypeWithEcj ref) {
@@ -302,7 +302,7 @@ public class BindingTypeWithEcj extends AbstractTypeWithEcj {
 
   @Override
   public TypeSpi getSuperClass() {
-    return m_superClass.computeIfAbsentAndGet(() -> bindingToType(javaEnvWithEcj(), getSuperClassBinding(this), () -> withNewElement(BindingTypeWithEcj::getSuperClassBinding)));
+    return m_superClass.computeIfAbsentAndGet(() -> bindingToType(javaEnvWithEcj(), getSuperClassBinding(this), () -> withNewElement(BindingTypeWithEcj::getSuperClass)));
   }
 
   protected static ReferenceBinding[] getSuperInterfaceBindings(BindingTypeWithEcj ref) {
@@ -314,7 +314,7 @@ public class BindingTypeWithEcj extends AbstractTypeWithEcj {
 
   @Override
   public List<TypeSpi> getSuperInterfaces() {
-    return m_superInterfaces.computeIfAbsentAndGet(() -> bindingsToTypes(javaEnvWithEcj(), getSuperInterfaceBindings(this), () -> withNewElement(BindingTypeWithEcj::getSuperInterfaceBindings)));
+    return m_superInterfaces.computeIfAbsentAndGet(() -> bindingsToTypes(javaEnvWithEcj(), getSuperInterfaceBindings(this), () -> withNewElement(BindingTypeWithEcj::getSuperInterfaces)));
   }
 
   protected static ReferenceBinding[] getPermittedTypeBindings(BindingTypeWithEcj ref) {
@@ -330,7 +330,7 @@ public class BindingTypeWithEcj extends AbstractTypeWithEcj {
       if (!Flags.isSealed(getFlags())) {
         return emptyList();
       }
-      return bindingsToTypes(javaEnvWithEcj(), getPermittedTypeBindings(this), () -> withNewElement(BindingTypeWithEcj::getPermittedTypeBindings));
+      return bindingsToTypes(javaEnvWithEcj(), getPermittedTypeBindings(this), () -> withNewElement(BindingTypeWithEcj::getPermittedTypes));
     });
   }
 
@@ -346,13 +346,12 @@ public class BindingTypeWithEcj extends AbstractTypeWithEcj {
 
   @Override
   public List<TypeSpi> getTypeArguments() {
-    return m_typeArguments.computeIfAbsentAndGet(() -> bindingsToTypes(javaEnvWithEcj(), computeTypeArguments(this), () -> withNewElement(BindingTypeWithEcj::computeTypeArguments)));
+    return m_typeArguments.computeIfAbsentAndGet(() -> bindingsToTypes(javaEnvWithEcj(), computeTypeArguments(this), () -> withNewElement(BindingTypeWithEcj::getTypeArguments)));
   }
 
   protected static TypeBinding[] computeTypeArguments(BindingTypeWithEcj type) {
     type.getSourceTypeBinding();
-    var owner = type.m_binding;
-    if (owner instanceof ParameterizedTypeBinding parameterized) {
+    if (type.m_binding instanceof ParameterizedTypeBinding parameterized) {
       return parameterized.arguments;
     }
     return Binding.NO_TYPES;
