@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2023 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -48,10 +48,14 @@ public interface IES6ImportCollector {
   ES6ImportDescriptor descriptorFor(IDataType element);
 
   /**
-   * Consumes the given name without linking it to an {@link IDataType}.
+   * Consumes the given name without linking it to an {@link IDataType}. An already registered data type with that name
+   * which is not contained in a file is considered to be the element using the name. It therefore requires no import
+   * anymore.
    * 
    * @param name
    *          The name to reserve. Must not be {@code null}.
+   * @throws IllegalArgumentException
+   *           if the name is already used by a data type that must be imported from a file.
    */
   void registerReservedName(String name);
 
@@ -69,19 +73,19 @@ public interface IES6ImportCollector {
   record ES6ImportDescriptor(IDataType element, String alias) {
 
     /**
-     * @return The name to use in the source for this element. This is the alias (if present) or the data type name
-     *         otherwise.
+     * @return The name to use in the source for this element. This is the alias (if present) or the import name of
+     *         the data type otherwise.
      */
     public String nameForSource() {
-      return alias == null ? element.name() : alias;
+      return alias == null ? element.importName() : alias;
     }
 
     /**
-     * @return The import specifier. This is the data type name (if no alias is present) or 'dataTypeName as alias'
-     *         otherwise.
+     * @return The import specifier. This is the import name of the data type (if no alias is present) or 'importName as
+     *         alias' otherwise.
      */
     public String importSpecifier() {
-      var name = element.name();
+      var name = element.importName();
       if (alias == null) {
         return name;
       }

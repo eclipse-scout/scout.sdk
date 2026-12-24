@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2023 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -10,6 +10,7 @@
 package org.eclipse.scout.sdk.core.typescript.builder.imports;
 
 import static java.util.Collections.unmodifiableSet;
+import static org.eclipse.scout.sdk.core.util.Ensure.newFail;
 
 import java.nio.file.Path;
 import java.util.Collection;
@@ -36,8 +37,9 @@ public class ES6ImportCollector implements IES6ImportCollector {
   @Override
   public ES6ImportDescriptor add(IDataType element, String alias) {
     var d = new ES6ImportDescriptor(Ensure.notNull(element), alias);
-    var previous = m_imports.put(d.nameForSource(), d);
-    Ensure.isTrue(previous == null);
+    var name = d.nameForSource();
+    Ensure.isTrue(m_imports.get(name) == null, "Name '{}' is already used for an import.", name);
+    m_imports.put(name, d);
     m_descriptors.put(element, d);
     return d;
   }
@@ -61,12 +63,16 @@ public class ES6ImportCollector implements IES6ImportCollector {
 
   @Override
   public void registerReservedName(String name) {
-    m_imports.put(Ensure.notNull(name), null);
+    var previous = m_imports.get(Ensure.notNull(name));
+    if (previous != null && previous.element().containingFile().isPresent()) {
+      throw newFail("Name '{}' cannot be reserved because it is already used for an import.", name);
+    }
+    m_imports.put(name, null);
   }
 
   public static String buildRelativeImportPath(Path importer, Path imported) {
     var from = importer.getParent().relativize(imported).toString().replace('\\', '/');
-    if (!Strings.startsWith(from, '.')) {
+    if (!from.startsWith("./") && !from.startsWith("../")) {
       from = "./" + from;
     }
     return Strings.removeSuffix(Strings.removeSuffix(from, IWebConstants.TS_FILE_SUFFIX), IWebConstants.JS_FILE_SUFFIX);

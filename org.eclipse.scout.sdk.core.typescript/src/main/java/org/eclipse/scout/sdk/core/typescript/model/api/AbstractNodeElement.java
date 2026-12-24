@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2023 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -13,6 +13,7 @@ import static java.util.Collections.emptySet;
 import static java.util.Collections.unmodifiableSet;
 
 import java.nio.file.Path;
+import java.util.Comparator;
 import java.util.Optional;
 import java.util.Set;
 
@@ -81,6 +82,9 @@ public abstract class AbstractNodeElement<SPI extends NodeElementSpi> implements
     if (fromFile == null) {
       return Optional.empty();
     }
+    if (containingFile().filter(fromFile::equals).isPresent()) {
+      return Optional.empty(); // no import required within the same file
+    }
 
     Path importTarget;
     if (this.isExportedFromModule()) {
@@ -105,6 +109,21 @@ public abstract class AbstractNodeElement<SPI extends NodeElementSpi> implements
       return emptySet();
     }
     return unmodifiableSet(exportNames);
+  }
+
+  @Override
+  public String importName() {
+    var name = name();
+    if (containingFile().isEmpty()) {
+      return name; // cannot be exported
+    }
+    var exportNames = moduleExportNames();
+    if (name != null && exportNames.contains(name)) {
+      return name;
+    }
+    return exportNames.stream()
+        .min(Comparator.naturalOrder())
+        .orElse(name);
   }
 
   @Override

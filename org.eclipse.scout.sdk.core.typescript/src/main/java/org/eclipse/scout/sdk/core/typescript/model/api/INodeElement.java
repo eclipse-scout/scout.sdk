@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2023 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -67,8 +67,8 @@ public interface INodeElement {
    * @param fromFile
    *          The file (within the given module) from where the import should be computed. This file may then use the
    *          resulting path.
-   * @return The import path or an empty optional if the fromFile is null or this element is not contained in a file
-   *         ({@link #containingFile()}).
+   * @return The import path or an empty optional if the fromFile is null, this element is not contained in a file
+   *         ({@link #containingFile()}) or is contained in the fromFile itself (no import required).
    */
   @SuppressWarnings("ClassReferencesSubclass")
   Optional<String> computeImportPathFrom(INodeModule fromModule, Path fromFile);
@@ -82,7 +82,7 @@ public interface INodeElement {
    * @param queryLocation
    *          The source location from where the path to this element should be computed.
    * @return The import path or an empty optional if the given queryLocation or this element is not contained in a file
-   *         ({@link #containingFile()}).
+   *         ({@link #containingFile()}) or if both are contained in the same file (no import required).
    */
   Optional<String> computeImportPathFrom(INodeElement queryLocation);
 
@@ -91,6 +91,14 @@ public interface INodeElement {
    *         {@link #containingModule()}.
    */
   Set<String> moduleExportNames();
+
+  /**
+   * @return The name to use when this element is imported in another file. If it is exported from the
+   * {@link #containingModule()} with aliases only, this is the first of these aliases in alphabetical order.
+   * Otherwise, it is the {@link #name()} of this element.
+   * @see #moduleExportNames()
+   */
+  String importName();
 
   /**
    * @return {@code true} if this element is exported from the {@link #containingModule()}. {@code false} otherwise.
