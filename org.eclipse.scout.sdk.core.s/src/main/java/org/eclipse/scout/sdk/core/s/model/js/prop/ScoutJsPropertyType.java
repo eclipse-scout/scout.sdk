@@ -14,6 +14,7 @@ import static java.util.Collections.unmodifiableSet;
 import static java.util.stream.Collectors.toCollection;
 
 import java.util.Collection;
+import java.util.Collections;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -21,6 +22,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -182,14 +184,33 @@ public class ScoutJsPropertyType {
     if (type == null) {
       return emptyMap();
     }
+    return collectPossibleProperties(type, model, new HashSet<>()).orElseGet(Collections::emptyMap);
+  }
 
+  /**
+   * @param activeIntersections
+   *          The intersections currently evaluated.
+   * @return The properties of the given type or an empty {@link Optional} if it only consists of references to active
+   *         intersections. Such a type does not restrict the properties of the intersection it is part of.
+   */
+  private static Optional<Map<String, ScoutJsProperty>> collectPossibleProperties(IDataType type, ScoutJsModel model, Set<IDataType> activeIntersections) {
     var collector = new LinkedHashMap<String, ScoutJsProperty>();
+    var hasRecursion = new AtomicBoolean();
     type.visit(new ScoutJsCoreDataTypesUnwrapVisitor((childType, l, i) -> {
       if (childType.flavor() == DataTypeFlavor.Intersection) {
-        childType.childTypes()
-            .map(c -> collectPossibleProperties(c, model))
-            .reduce(ScoutJsPropertyType::intersection)
-            .ifPresent(collector::putAll);
+        if (!activeIntersections.add(childType)) {
+          hasRecursion.set(true);
+          return TreeVisitResult.SKIP_SUBTREE;
+        }
+        try {
+          childType.childTypes()
+              .flatMap(c -> collectPossibleProperties(c, model, activeIntersections).stream())
+              .reduce(ScoutJsPropertyType::intersection)
+              .ifPresentOrElse(collector::putAll, () -> hasRecursion.set(true));
+        }
+        finally {
+          activeIntersections.remove(childType);
+        }
         return TreeVisitResult.SKIP_SUBTREE;
       }
       if (childType instanceof IES6Class clazz && !clazz.isEnum() && !clazz.isTypeAlias() && !clazz.isInterface()) {
@@ -202,7 +223,7 @@ public class ScoutJsPropertyType {
       }
       return TreeVisitResult.CONTINUE;
     }));
-    return collector;
+    return collector.isEmpty() && hasRecursion.get() ? Optional.empty() : Optional.of(collector);
   }
 
   protected static Map<String, ScoutJsProperty> intersection(Map<String, ScoutJsProperty> a, Map<String, ScoutJsProperty> b) {

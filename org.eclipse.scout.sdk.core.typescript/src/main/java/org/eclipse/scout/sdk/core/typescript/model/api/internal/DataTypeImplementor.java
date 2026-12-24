@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2023 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -8,6 +8,9 @@
  * SPDX-License-Identifier: EPL-2.0
  */
 package org.eclipse.scout.sdk.core.typescript.model.api.internal;
+
+import java.util.HashSet;
+import java.util.stream.Stream;
 
 import org.eclipse.scout.sdk.core.typescript.model.api.AbstractNodeElement;
 import org.eclipse.scout.sdk.core.typescript.model.api.DataTypeAssignableEvaluator;
@@ -38,7 +41,8 @@ public class DataTypeImplementor<SPI extends DataTypeSpi> extends AbstractNodeEl
   @Override
   public TreeVisitResult visit(IDataTypeVisitor visitor) {
     IBreadthFirstVisitor<DataTypeSpi> spiVisitor = (element, level, index) -> visitor.visit(element.api(), level, index);
-    return TreeTraversals.create(spiVisitor, d -> visitor.childTypes(d.api()).map(IDataType::spi)).traverse(spi());
+    var expanded = new HashSet<DataTypeSpi>(); // recursive types: step into each type only once
+    return TreeTraversals.create(spiVisitor, d -> expanded.add(d) ? visitor.childTypes(d.api()).map(IDataType::spi) : Stream.empty()).traverse(spi());
   }
 
   @Override

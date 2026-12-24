@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2023 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -16,7 +16,8 @@ import org.eclipse.scout.sdk.core.util.visitor.IBreadthFirstVisitor;
 /**
  * Breadth-first visitor for {@link IDataType}.<br>
  * Steps into {@link IDataType#childTypes()} by default. But the visitor may adjust/extend/modify the child types before
- * visiting.
+ * visiting.<br>
+ * The child types of a type are only visited once, even if the type occurs several times (e.g. for recursive types).
  */
 public interface IDataTypeVisitor extends IBreadthFirstVisitor<IDataType> {
 

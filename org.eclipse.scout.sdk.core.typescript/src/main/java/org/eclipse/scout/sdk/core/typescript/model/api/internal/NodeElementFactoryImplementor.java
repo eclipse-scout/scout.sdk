@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2023 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -9,13 +9,11 @@
  */
 package org.eclipse.scout.sdk.core.typescript.model.api.internal;
 
-import static java.util.stream.Collectors.toCollection;
-
 import java.util.Collection;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.function.Function;
 
 import org.eclipse.scout.sdk.core.typescript.model.api.IConstantValue;
 import org.eclipse.scout.sdk.core.typescript.model.api.IDataType;
@@ -47,36 +45,38 @@ public class NodeElementFactoryImplementor implements INodeElementFactory {
 
   @Override
   public IDataType createArrayDataType(IDataType componentDataType, int arrayDimension) {
-    return m_spi.createArrayDataType(Optional.ofNullable(componentDataType).map(IDataType::spi).orElse(null), arrayDimension).api();
-  }
-
-  @Override
-  public IDataType createUnionDataType(Collection<IDataType> componentDataTypes) {
-    return Optional.ofNullable(componentDataTypes)
-        .map(types -> types.stream()
-            .filter(Objects::nonNull)
-            .map(IDataType::spi)
-            .collect(toCollection(LinkedHashSet::new)))
-        .map(m_spi::createUnionDataType)
+    var componentSpi = Optional.ofNullable(componentDataType).map(IDataType::spi).orElse(null);
+    return Optional.ofNullable(m_spi.createArrayDataType(componentSpi, arrayDimension))
         .map(DataTypeSpi::api)
         .orElse(null);
   }
 
   @Override
+  public IDataType createUnionDataType(Collection<IDataType> componentDataTypes) {
+    return createCompositeDataType(componentDataTypes, m_spi::createUnionDataType);
+  }
+
+  @Override
   public IDataType createIntersectionDataType(Collection<IDataType> componentDataTypes) {
+    return createCompositeDataType(componentDataTypes, m_spi::createIntersectionDataType);
+  }
+
+  private static IDataType createCompositeDataType(Collection<IDataType> componentDataTypes, Function<Collection<DataTypeSpi>, DataTypeSpi> factory) {
     return Optional.ofNullable(componentDataTypes)
         .map(types -> types.stream()
             .filter(Objects::nonNull)
             .map(IDataType::spi)
-            .collect(toCollection(LinkedHashSet::new)))
-        .map(m_spi::createIntersectionDataType)
+            .toList())
+        .map(factory)
         .map(DataTypeSpi::api)
         .orElse(null);
   }
 
   @Override
   public IDataType createConstantValueDataType(IConstantValue constantValue) {
-    return m_spi.createConstantValueDataType(constantValue).api();
+    return Optional.ofNullable(m_spi.createConstantValueDataType(constantValue))
+        .map(DataTypeSpi::api)
+        .orElse(null);
   }
 
   @Override

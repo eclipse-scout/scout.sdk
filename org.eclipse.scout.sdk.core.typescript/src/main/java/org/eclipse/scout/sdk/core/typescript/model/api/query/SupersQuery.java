@@ -16,6 +16,7 @@ import org.eclipse.scout.sdk.core.model.query.AbstractQuery;
 import org.eclipse.scout.sdk.core.typescript.model.api.IES6Class;
 import org.eclipse.scout.sdk.core.typescript.model.api.spliterator.SupersSpliterator;
 import org.eclipse.scout.sdk.core.typescript.model.spi.ES6ClassSpi;
+import org.eclipse.scout.sdk.core.util.Ensure;
 
 /**
  * By default, returns all super classes and super interfaces recursively without the start {@link IES6Class} itself.
@@ -31,7 +32,7 @@ public class SupersQuery extends AbstractQuery<IES6Class> {
   private String m_name;
 
   public SupersQuery(ES6ClassSpi es6Class) {
-    m_es6ClassSpi = es6Class;
+    m_es6ClassSpi = Ensure.notNull(es6Class);
   }
 
   protected ES6ClassSpi es6Class() {

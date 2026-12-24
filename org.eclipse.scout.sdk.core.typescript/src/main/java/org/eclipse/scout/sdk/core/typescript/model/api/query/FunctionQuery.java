@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2023 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -16,6 +16,7 @@ import org.eclipse.scout.sdk.core.typescript.model.api.IES6Class;
 import org.eclipse.scout.sdk.core.typescript.model.api.IFunction;
 import org.eclipse.scout.sdk.core.typescript.model.spi.ES6ClassSpi;
 import org.eclipse.scout.sdk.core.typescript.model.spi.FunctionSpi;
+import org.eclipse.scout.sdk.core.util.Ensure;
 
 /**
  * By default, the query returns all {@link IFunction functions} directly declared in an {@link IES6Class}.
@@ -26,7 +27,7 @@ public class FunctionQuery extends AbstractQuery<IFunction> {
   private String m_name;
 
   public FunctionQuery(ES6ClassSpi es6Class) {
-    m_es6ClassSpi = es6Class;
+    m_es6ClassSpi = Ensure.notNull(es6Class);
   }
 
   /**

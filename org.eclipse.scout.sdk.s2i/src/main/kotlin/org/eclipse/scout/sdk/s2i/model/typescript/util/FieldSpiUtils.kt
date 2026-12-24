@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2023 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -60,7 +60,7 @@ object FieldSpiUtils {
             if (dataType1.arrayDimension() != dataType2.arrayDimension()) return field1
 
             val componentDataType1 = dataType1.childTypes().stream().findFirst().orElse(null) ?: return field2
-            val componentDataType2 = dataType1.childTypes().stream().findFirst().orElse(null) ?: return field1
+            val componentDataType2 = dataType2.childTypes().stream().findFirst().orElse(null) ?: return field1
 
             chooseField(field1 to componentDataType1, field2 to componentDataType2)?.let { return it }
         }

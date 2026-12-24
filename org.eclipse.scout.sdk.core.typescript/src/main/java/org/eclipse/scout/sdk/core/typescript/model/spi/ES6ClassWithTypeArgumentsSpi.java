@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2023 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -32,7 +32,7 @@ public class ES6ClassWithTypeArgumentsSpi extends AbstractNodeElementSpi<IES6Cla
 
   protected ES6ClassWithTypeArgumentsSpi(NodeModuleSpi module, ES6ClassSpi classSpi, List<DataTypeSpi> typeArguments) {
     super(module);
-    m_class = classSpi;
+    m_class = classSpi.withoutTypeArguments();
     m_arguments = unmodifiableList(new ArrayList<>(typeArguments));
   }
 

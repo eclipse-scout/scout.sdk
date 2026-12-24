@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2023 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -15,6 +15,7 @@ import java.util.Objects;
 import java.util.function.Function;
 import java.util.stream.Stream;
 
+import org.eclipse.scout.sdk.core.typescript.TypeScriptTypes;
 import org.eclipse.scout.sdk.core.typescript.model.api.IDataType.DataTypeFlavor;
 import org.eclipse.scout.sdk.core.util.Strings;
 
@@ -50,16 +51,17 @@ public class DataTypeNameEvaluator {
       case Array -> m_childrenSupplier.apply(type)
           .findFirst()
           .map(c -> boxComponentDataType(DataTypeFlavor.Array, c)).orElse("") + "[]".repeat(type.arrayDimension());
-      case Union -> m_childrenSupplier.apply(type)
-          .map(c -> boxComponentDataType(DataTypeFlavor.Union, c))
-          .filter(Objects::nonNull)
-          .collect(joining(" | "));
-      case Intersection -> m_childrenSupplier.apply(type)
-          .map(c -> boxComponentDataType(DataTypeFlavor.Intersection, c))
-          .filter(Objects::nonNull)
-          .collect(joining(" & "));
+      case Union -> joinComponentDataTypes(type, " | ");
+      case Intersection -> joinComponentDataTypes(type, " & ");
       case Single -> nameForSimpleDataType(type);
     };
+  }
+
+  private String joinComponentDataTypes(IDataType type, CharSequence delimiter) {
+    return m_childrenSupplier.apply(type)
+        .map(c -> boxComponentDataType(type.flavor(), c))
+        .filter(Objects::nonNull)
+        .collect(joining(delimiter));
   }
 
   protected String nameForSimpleDataType(IDataType type) {
@@ -84,13 +86,7 @@ public class DataTypeNameEvaluator {
     if (Strings.isBlank(componentDataTypeName)) {
       return null;
     }
-    var requiresParentheses = switch (parentFlavor) {
-      case Array -> componentDataType.flavor() == DataTypeFlavor.Union || componentDataType.flavor() == DataTypeFlavor.Intersection;
-      case Union -> componentDataType.flavor() == DataTypeFlavor.Intersection;
-      case Intersection -> componentDataType.flavor() == DataTypeFlavor.Union;
-      case Single -> false;
-    };
-    if (requiresParentheses) {
+    if (TypeScriptTypes.requiresParentheses(parentFlavor, componentDataType.flavor())) {
       return '(' + componentDataTypeName + ')';
     }
     return componentDataTypeName;

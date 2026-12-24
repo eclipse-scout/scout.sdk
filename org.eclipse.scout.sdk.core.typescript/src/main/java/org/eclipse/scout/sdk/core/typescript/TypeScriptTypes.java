@@ -16,6 +16,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
+import org.eclipse.scout.sdk.core.typescript.model.api.IDataType.DataTypeFlavor;
 import org.eclipse.scout.sdk.core.util.Strings;
 
 public final class TypeScriptTypes {
@@ -29,6 +30,7 @@ public final class TypeScriptTypes {
   public static final String _null = "null";
   public static final String _object = "object";
   public static final String _any = "any";
+  public static final String _unknown = "unknown";
 
   private static final Pattern STRING_ESCAPE_PATTERN = Pattern.compile("\\\\(?:u\\{([0-9a-fA-F]{1,6})}|u([0-9a-fA-F]{4})|x([0-9a-fA-F]{2})|(\\r\\n|[\\s\\S]))");
 
@@ -50,6 +52,19 @@ public final class TypeScriptTypes {
     return switch (type.toString()) {
       case _string, _number, _bigint, _boolean, _undefined, _symbol, _null -> true;
       default -> false;
+    };
+  }
+
+  /**
+   * @return {@code true} if a component with given flavor must be surrounded with parentheses when it is part of a type
+   * with the given parent flavor.
+   */
+  public static boolean requiresParentheses(DataTypeFlavor parentFlavor, DataTypeFlavor componentFlavor) {
+    return switch (parentFlavor) {
+      case Array -> componentFlavor == DataTypeFlavor.Union || componentFlavor == DataTypeFlavor.Intersection;
+      case Union -> componentFlavor == DataTypeFlavor.Intersection;
+      case Intersection -> componentFlavor == DataTypeFlavor.Union;
+      case Single -> false;
     };
   }
 

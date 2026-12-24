@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2023 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -56,6 +56,7 @@ public class TestingNodeElementFactorySpi extends AbstractNodeElementFactorySpi 
       var clazz = mock(ES6ClassSpi.class);
       when(clazz.api()).thenReturn(new ES6ClassImplementor(clazz));
       when(clazz.flavor()).thenReturn(DataTypeFlavor.Single);
+      when(clazz.withoutTypeArguments()).thenReturn(clazz);
       when(clazz.isPrimitive()).thenReturn(false);
       when(clazz.name()).thenReturn(name);
       var args = Arrays.stream(typeArguments).map(IDataType::spi).toList();

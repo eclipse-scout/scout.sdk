@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2023 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -9,11 +9,15 @@
  */
 package org.eclipse.scout.sdk.core.typescript.model.spi;
 
+import static java.util.stream.Collectors.joining;
+
 import java.nio.file.Path;
+import java.util.Arrays;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.Optional;
 
+import org.eclipse.scout.sdk.core.typescript.TypeScriptTypes;
 import org.eclipse.scout.sdk.core.typescript.model.api.IConstantValue;
 import org.eclipse.scout.sdk.core.typescript.model.api.IDataType;
 import org.eclipse.scout.sdk.core.typescript.model.api.INodeElement;
@@ -60,12 +64,18 @@ public class ConstantValueDataTypeSpi extends AbstractNodeElementSpi<IDataType> 
   @Override
   public String name() {
     return m_name.computeIfAbsentAndGet(() -> constantValue().flatMap(IConstantValue::value)
-        .map(v -> {
-          if (v instanceof INodeElement nodeElement) {
-            return nodeElement.name();
-          }
-          return v.toString();
-        }).orElse(null));
+        .map(ConstantValueDataTypeSpi::nameOf)
+        .orElse(TypeScriptTypes._unknown));
+  }
+
+  private static String nameOf(Object value) {
+    return switch (value) {
+      case INodeElement nodeElement -> nodeElement.name();
+      case IConstantValue[] array -> Arrays.stream(array)
+          .map(element -> element.value().map(ConstantValueDataTypeSpi::nameOf).orElse(""))
+          .collect(joining(", ", "[", "]"));
+      default -> value.toString();
+    };
   }
 
   @Override

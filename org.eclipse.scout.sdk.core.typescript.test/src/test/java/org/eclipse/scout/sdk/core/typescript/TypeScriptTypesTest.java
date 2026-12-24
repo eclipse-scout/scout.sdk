@@ -11,12 +11,14 @@ package org.eclipse.scout.sdk.core.typescript;
 
 import static org.eclipse.scout.sdk.core.typescript.TypeScriptTypes.fromStringLiteral;
 import static org.eclipse.scout.sdk.core.typescript.TypeScriptTypes.isPrimitive;
+import static org.eclipse.scout.sdk.core.typescript.TypeScriptTypes.requiresParentheses;
 import static org.eclipse.scout.sdk.core.typescript.TypeScriptTypes.toStringLiteral;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import org.eclipse.scout.sdk.core.typescript.model.api.IDataType.DataTypeFlavor;
 import org.junit.jupiter.api.Test;
 
 @SuppressWarnings("UnnecessaryUnicodeEscape")
@@ -35,6 +37,18 @@ public class TypeScriptTypesTest {
     assertFalse(isPrimitive(TypeScriptTypes._object));
     assertFalse(isPrimitive(TypeScriptTypes._any));
     assertFalse(isPrimitive("FancyType"));
+  }
+
+  @Test
+  public void testRequiresParentheses() {
+    assertTrue(requiresParentheses(DataTypeFlavor.Array, DataTypeFlavor.Union));
+    assertTrue(requiresParentheses(DataTypeFlavor.Array, DataTypeFlavor.Intersection));
+    assertTrue(requiresParentheses(DataTypeFlavor.Union, DataTypeFlavor.Intersection));
+    assertTrue(requiresParentheses(DataTypeFlavor.Intersection, DataTypeFlavor.Union));
+    assertFalse(requiresParentheses(DataTypeFlavor.Array, DataTypeFlavor.Array));
+    assertFalse(requiresParentheses(DataTypeFlavor.Union, DataTypeFlavor.Union));
+    assertFalse(requiresParentheses(DataTypeFlavor.Union, DataTypeFlavor.Single));
+    assertFalse(requiresParentheses(DataTypeFlavor.Single, DataTypeFlavor.Union));
   }
 
   @Test

@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2024 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -53,7 +53,7 @@ export class SomeClass<TArg0, TArg1 extends Promise<string> | string, TArg2 exte
   myStringArrayInfer? = [['string']];
 
   myNumberArrayDef: number[];
-  myNumberArrayInfer = [42];
+  myNumberArrayInfer = [42, 43];
 
   myArrayInfer = [];
 

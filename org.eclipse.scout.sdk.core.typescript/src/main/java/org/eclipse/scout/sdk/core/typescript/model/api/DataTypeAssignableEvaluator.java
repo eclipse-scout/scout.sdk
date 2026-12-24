@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2023 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -9,11 +9,15 @@
  */
 package org.eclipse.scout.sdk.core.typescript.model.api;
 
+import java.util.HashSet;
+import java.util.Objects;
+import java.util.Set;
 import java.util.function.Function;
 import java.util.function.Predicate;
 import java.util.stream.Stream;
 
 import org.eclipse.scout.sdk.core.typescript.model.api.IDataType.DataTypeFlavor;
+import org.eclipse.scout.sdk.core.util.CompositeObject;
 
 /**
  * Evaluator that checks if an {@link IDataType} can be assigned to other {@link IDataType datatypes} (assignment
@@ -25,12 +29,18 @@ public class DataTypeAssignableEvaluator implements Predicate<IDataType> {
   private final Function<IDataType, Stream<IDataType>> m_childrenSupplier;
   private final boolean m_childIsArray;
   private final boolean m_requiresInstanceOfCheck;
+  private final Set<CompositeObject> m_activeChecks; // child and base types currently evaluated
 
   public DataTypeAssignableEvaluator(IDataType child) {
     this(child, IDataType::childTypes);
   }
 
   public DataTypeAssignableEvaluator(IDataType child, Function<IDataType, Stream<IDataType>> childrenSupplier) {
+    this(child, childrenSupplier, new HashSet<>());
+  }
+
+  private DataTypeAssignableEvaluator(IDataType child, Function<IDataType, Stream<IDataType>> childrenSupplier, Set<CompositeObject> activeChecks) {
+    m_activeChecks = activeChecks;
     m_childType = child;
     m_childIsArray = child.flavor() == DataTypeFlavor.Array;
     m_childrenSupplier = childrenSupplier;
@@ -57,27 +67,71 @@ public class DataTypeAssignableEvaluator implements Predicate<IDataType> {
     if (base == null) {
       return false;
     }
-    return new DataTypeFulfillsEvaluator(this, m_childrenSupplier).fulfills(base);
+    var check = new CompositeObject(m_childType, base);
+    if (!m_activeChecks.add(check)) {
+      return true; // recursive type: the result depends on the other parts of the type only
+    }
+    try {
+      return new DataTypeFulfillsEvaluator(this, m_childrenSupplier).fulfills(base) || allChildTypesFulfill(base);
+    }
+    finally {
+      m_activeChecks.remove(check);
+    }
+  }
+
+  /**
+   * A union, type alias or typeof type can be assigned if all of its child types can be assigned.
+   */
+  private boolean allChildTypesFulfill(IDataType base) {
+    if (m_childType.flavor() != DataTypeFlavor.Union && !isTypeAlias(m_childType) && !(m_childType instanceof ITypeOf)) {
+      return false;
+    }
+    var childTypes = m_childrenSupplier.apply(m_childType).toList();
+    return !childTypes.isEmpty() && childTypes.stream().allMatch(c -> evaluatorFor(c).fulfills(base));
+  }
+
+  /**
+   * @return The type of the elements after removing the given number of dimensions from the given array. This is still an
+   * array if it has more dimensions. {@code null} if the component type of the array is unknown.
+   */
+  private IDataType arrayElementType(IDataType array, int dimensionsToRemove) {
+    var remainingDimension = array.arrayDimension() - dimensionsToRemove;
+    return m_childrenSupplier.apply(array)
+        .findAny()
+        .map(component -> remainingDimension > 0 ? component.createArrayType(remainingDimension) : component)
+        .orElse(null);
+  }
+
+  private DataTypeAssignableEvaluator evaluatorFor(IDataType child) {
+    return new DataTypeAssignableEvaluator(child, m_childrenSupplier, m_activeChecks);
+  }
+
+  private static boolean isTypeAlias(IDataType type) {
+    return type instanceof IES6Class clazz && clazz.isTypeAlias();
+  }
+
+  private static boolean isSamePrimitive(IDataType a, IDataType b) {
+    return a.isPrimitive() && b.isPrimitive()
+        && a.constantValue().isEmpty() && b.constantValue().isEmpty()
+        && Objects.equals(a.name(), b.name());
   }
 
   @Override
   public boolean test(IDataType dataType) {
-    if (m_childType == dataType) {
+    if (m_childType == dataType || isSamePrimitive(m_childType, dataType)) {
       return true;
     }
     if (m_childIsArray) {
-      if (dataType.flavor() == DataTypeFlavor.Array) {
-        if (m_childType.arrayDimension() != dataType.arrayDimension()) {
-          return false;
-        }
-        var childArrComponentType = m_childrenSupplier.apply(m_childType).findAny().orElse(null);
-        var baseArrComponentType = m_childrenSupplier.apply(dataType).findAny().orElse(null);
-        if (childArrComponentType == null || baseArrComponentType == null) {
-          return false;
-        }
-        return new DataTypeAssignableEvaluator(childArrComponentType, m_childrenSupplier).fulfills(baseArrComponentType);
+      if (dataType.flavor() != DataTypeFlavor.Array) {
+        return false;
       }
-      return false;
+      var commonDimension = Math.min(m_childType.arrayDimension(), dataType.arrayDimension());
+      var childElementType = arrayElementType(m_childType, commonDimension);
+      var baseElementType = arrayElementType(dataType, commonDimension);
+      return childElementType != null && evaluatorFor(childElementType).fulfills(baseElementType);
+    }
+    if (m_childType.flavor() == DataTypeFlavor.Intersection) {
+      return m_childrenSupplier.apply(m_childType).anyMatch(c -> evaluatorFor(c).fulfills(dataType));
     }
     if (m_requiresInstanceOfCheck && isInstanceOfCheckRequired(dataType)) {
       return ((IES6Class) m_childType).isInstanceOf((IES6Class) dataType);

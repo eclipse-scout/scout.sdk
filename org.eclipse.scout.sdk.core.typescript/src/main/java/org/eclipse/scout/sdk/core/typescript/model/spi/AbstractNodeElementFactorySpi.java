@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2023 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -17,6 +17,7 @@ import java.util.Collections;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Function;
@@ -58,7 +59,7 @@ public abstract class AbstractNodeElementFactorySpi implements NodeElementFactor
 
   @Override
   public SyntheticFieldSpi createSyntheticField(String name, DataTypeSpi dataType, ES6ClassSpi declaringClass) {
-    return getOrCreate(new CompositeObject(name, declaringClass, SyntheticFieldSpi.class), id -> new SyntheticFieldSpi(containingModule(), name, dataType, declaringClass));
+    return getOrCreate(new CompositeObject(name, dataType, declaringClass, SyntheticFieldSpi.class), id -> new SyntheticFieldSpi(containingModule(), name, dataType, declaringClass));
   }
 
   @Override
@@ -95,17 +96,20 @@ public abstract class AbstractNodeElementFactorySpi implements NodeElementFactor
   }
 
   private DataTypeSpi createUnionOrIntersectionDataType(Collection<DataTypeSpi> componentDataTypes, DataTypeFlavor unionOrIntersection) {
-    if (componentDataTypes == null || componentDataTypes.isEmpty()) {
+    if (componentDataTypes == null) {
       return null;
     }
-    if (componentDataTypes.size() == 1) {
-      return componentDataTypes.iterator().next();
-    }
-    if (unionOrIntersection != DataTypeFlavor.Union && unionOrIntersection != DataTypeFlavor.Intersection) {
+    var distinctDataTypes = componentDataTypes.stream()
+        .filter(Objects::nonNull)
+        .collect(toCollection(LinkedHashSet::new));
+    if (distinctDataTypes.isEmpty()) {
       return null;
+    }
+    if (distinctDataTypes.size() == 1) {
+      return distinctDataTypes.getFirst();
     }
 
-    return createCompositeDataType(unionOrIntersection, componentDataTypes.stream()
+    return createCompositeDataType(unionOrIntersection, distinctDataTypes.stream()
         .flatMap(componentDataType -> componentDataType.flavor() == unionOrIntersection ? componentDataType.childTypes().stream() : Stream.of(componentDataType))
         .collect(toCollection(LinkedHashSet::new)));
   }
