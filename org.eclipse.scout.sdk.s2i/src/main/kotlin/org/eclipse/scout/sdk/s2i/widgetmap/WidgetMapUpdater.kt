@@ -124,8 +124,20 @@ object WidgetMapUpdater {
     private fun getWidgetMapUpdatesForModule(module: Module, files: List<Pair<JSFile, JSFile?>>): List<WidgetMapUpdateInfo> {
         val nodeModule = JsModelManager.getOrCreateNodeModule(module)?.spi() as? IdeaNodeModule ?: return emptyList()
         return files
-            .mapNotNull { file -> widgetMapInfoFor(file.first, file.second, nodeModule) }
+            .mapNotNull { file -> tryCreateWidgetMapInfo(file.first, file.second, nodeModule) }
             .toList()
+    }
+
+    /**
+     * @return The update for the given model or null if there is nothing to update or the update cannot be created.
+     */
+    private fun tryCreateWidgetMapInfo(modelFile: JSFile, consumerFile: JSFile?, nodeModule: IdeaNodeModule): WidgetMapUpdateInfo? {
+        try {
+            return widgetMapInfoFor(modelFile, consumerFile, nodeModule)
+        } catch (e: RuntimeException) {
+            SdkLog.warning("Error creating WidgetMaps for file '{}'.", modelFile.virtualFile?.resolveLocalPath(), e)
+            return null
+        }
     }
 
     private fun widgetMapInfoFor(modelFile: JSFile, consumerFile: JSFile?, nodeModule: IdeaNodeModule): WidgetMapUpdateInfo? {
