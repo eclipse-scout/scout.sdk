@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2025 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -36,14 +36,7 @@ public class AnnotationTest {
     var annotations = childClassType.annotations().stream().toList();
     assertEquals(1, annotations.size());
     var annotation = annotations.getFirst();
-    var nreal = 0;
-    var nsynth = 0;
-    for (var v : annotation.elements().values()) {
-      nreal += (v.isDefault() ? 0 : 1);
-      nsynth += (v.isDefault() ? 1 : 0);
-    }
-    assertEquals(1, nreal);
-    assertEquals(2, nsynth);
+    assertElementCount(annotation, 1, 2);
     assertTrue(annotation.element("values").isPresent());
     assertEquals(childClassType, annotation.owner());
     assertEquals(TestAnnotation.class.getName(), annotation.type().name());
@@ -52,14 +45,7 @@ public class AnnotationTest {
     var methodInChildClass = childClassType.methods().item(1).orElseThrow();
     assertEquals(1, methodInChildClass.annotations().stream().count());
     annotation = methodInChildClass.annotations().first().orElseThrow();
-    nreal = 0;
-    nsynth = 0;
-    for (var v : annotation.elements().values()) {
-      nreal += (v.isDefault() ? 0 : 1);
-      nsynth += (v.isDefault() ? 1 : 0);
-    }
-    assertEquals(2, nreal);
-    assertEquals(1, nsynth);
+    assertElementCount(annotation, 2, 1);
     assertTrue(annotation.element("values").isPresent());
     assertTrue(annotation.element("en").isPresent());
     assertEquals(methodInChildClass, annotation.owner());
@@ -74,6 +60,12 @@ public class AnnotationTest {
     assertTrue(annotation.element("value").isPresent());
     assertEquals(firstCase, annotation.owner());
     assertEquals(SuppressWarnings.class.getName(), annotation.type().name());
+  }
+
+  private static void assertElementCount(IAnnotation annotation, int expectedExplicit, int expectedDefault) {
+    var elements = annotation.elements().values();
+    assertEquals(expectedDefault, elements.stream().filter(IAnnotationElement::isDefault).count());
+    assertEquals(expectedExplicit + expectedDefault, elements.size());
   }
 
   @Test
@@ -115,14 +107,7 @@ public class AnnotationTest {
     var annotations = baseClassType.annotations().stream().toList();
     assertEquals(1, annotations.size());
     var annotation = annotations.getFirst();
-    var nreal = 0;
-    var nsynth = 0;
-    for (var v : annotation.elements().values()) {
-      nreal += (v.isDefault() ? 0 : 1);
-      nsynth += (v.isDefault() ? 1 : 0);
-    }
-    assertEquals(1, nreal);
-    assertEquals(2, nsynth);
+    assertElementCount(annotation, 1, 2);
     assertTrue(annotation.element("values").isPresent());
     assertEquals(baseClassType, annotation.owner());
     assertEquals(TestAnnotation.class.getName(), annotation.type().name());
@@ -132,14 +117,7 @@ public class AnnotationTest {
     assertEquals(2, methodInBaseClass.annotations().stream().count());
 
     annotation = methodInBaseClass.annotations().first().orElseThrow();
-    nreal = 0;
-    nsynth = 0;
-    for (var v : annotation.elements().values()) {
-      nreal += (v.isDefault() ? 0 : 1);
-      nsynth += (v.isDefault() ? 1 : 0);
-    }
-    assertEquals(1, nreal);
-    assertEquals(2, nsynth);
+    assertElementCount(annotation, 1, 2);
     assertTrue(annotation.element("values").isPresent());
     assertTrue(annotation.element("en").isPresent());//default value TestEnum.A
     assertEquals(methodInBaseClass, annotation.owner());
@@ -166,6 +144,6 @@ public class AnnotationTest {
 
   @Test
   public void testGetAnnotation(IJavaEnvironment env) {
-    assertNotNull(env.requireType(ChildClass.class.getName()).requireSuperClass().methods().first().orElseThrow().annotations().withName(MarkerAnnotation.class.getName()).first());
+    assertTrue(env.requireType(ChildClass.class.getName()).requireSuperClass().methods().first().orElseThrow().annotations().withName(MarkerAnnotation.class.getName()).existsAny());
   }
 }

@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2023 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -9,12 +9,24 @@
  */
 package org.eclipse.scout.sdk.core.java.testing.apidef;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import org.junit.jupiter.api.Test;
 
 public class ApiExecutionConditionTest {
+  @Test
+  public void testReason() {
+    var enabled = ApiExecutionCondition.checkApiVersion(new int[]{2, 1}, new int[]{2}, ApiRequirement.MIN);
+    assertFalse(enabled.isDisabled());
+    assertEquals("Enabled because api '[2, 1]' is MIN '[2]'.", enabled.getReason().orElseThrow());
+
+    var disabled = ApiExecutionCondition.checkApiVersion(new int[]{1}, new int[]{2}, ApiRequirement.MIN);
+    assertTrue(disabled.isDisabled());
+    assertEquals("Disabled because api '[1]' is not MIN '[2]'.", disabled.getReason().orElseThrow());
+  }
+
   @Test
   public void testBefore() {
     assertTrue(ApiRequirement.BEFORE.isFulfilled(new int[]{1}, new int[]{2}));

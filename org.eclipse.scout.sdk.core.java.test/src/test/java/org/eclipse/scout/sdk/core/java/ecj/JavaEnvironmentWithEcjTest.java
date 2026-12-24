@@ -56,9 +56,12 @@ public class JavaEnvironmentWithEcjTest {
 
     var fqn = pck + '.' + className;
     assertThrows(IllegalArgumentException.class, () -> closedEnv.findType(fqn));
-    closedEnv.reload();
-    assertNotNull(closedEnv.findType(fqn));
-    assertTrue(closedEnv.isInitialized());
+    try (closedEnv) {
+      closedEnv.reload();
+      assertNotNull(closedEnv.findType(fqn));
+      assertTrue(closedEnv.isInitialized());
+    }
+    assertEnvironmentClosed(closedEnv);
   }
 
   private static JavaEnvironmentWithEcj createClosedJavaEnvironment() {

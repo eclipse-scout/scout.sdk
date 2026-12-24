@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2023 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -77,14 +77,14 @@ public class PrimaryTypeGeneratorTest {
 
   private static final class P_TestingMultipleExecutionsTypeGenerator extends PrimaryTypeGenerator<P_TestingMultipleExecutionsTypeGenerator> {
 
-    private static final AtomicInteger COUNTER = new AtomicInteger();
+    private final AtomicInteger m_counter = new AtomicInteger();
 
     @Override
     protected void setup() {
       withMethod(MethodGenerator.create()
           .asPublic()
           .withReturnType(JavaTypes._void)
-          .withElementName("num" + COUNTER.incrementAndGet()));
+          .withElementName("num" + m_counter.incrementAndGet()));
     }
   }
 

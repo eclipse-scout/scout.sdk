@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2025 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -53,7 +53,7 @@ public class MethodParameterTest {
     assertFalse(Strings.isBlank(childClassType.methods().item(1).orElseThrow().parameters().item(1).orElseThrow().toString()));
 
     var baseClassType = env.requireType(ChildClass.class.getName()).requireSuperClass();
-    assertFalse(Strings.isBlank(baseClassType.methods().first().orElseThrow().parameters().first().toString()));
+    assertFalse(Strings.isBlank(baseClassType.methods().first().orElseThrow().parameters().first().orElseThrow().toString()));
   }
 
   @Test

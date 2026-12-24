@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2023 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -114,7 +114,7 @@ public class ManagedAnnotationTest {
     assertEquals(Integer.MIN_VALUE, a.num(5));
     assertEquals("alpha", a.string("two"));
     assertEquals(env.requireType(RoundingMode.class.getName()).fields().withName("HALF_UP").first().orElseThrow(),
-        a.enumValue(env.requireType(RoundingMode.class.getName()).fields().withName("HALF_UP").first().orElseThrow()));
+        a.enumValue(env.requireType(RoundingMode.class.getName()).fields().withName("HALF_EVEN").first().orElseThrow()));
     assertEquals(env.requireType(String.class.getName()), a.type(env.requireType(JavaTypes.Integer)));
   }
 

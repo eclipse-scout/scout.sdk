@@ -54,8 +54,8 @@ public enum ApiRequirement {
   }
 
   static int compare(int[] a, int[] b) {
-    var minSize = Math.max(a.length, b.length);
-    for (var i = 0; i < minSize; i++) {
+    var maxSize = Math.max(a.length, b.length);
+    for (var i = 0; i < maxSize; i++) {
       var first = i >= a.length ? 0 : a[i];
       var second = i >= b.length ? 0 : b[i];
       var c = Integer.compare(first, second);

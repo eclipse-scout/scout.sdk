@@ -149,8 +149,9 @@ public class MethodTest {
     assertEquals("ClassWithConstructors() throws IOException", declarationMethod.sourceOfDeclaration().orElseThrow().asCharSequence().toString());
 
     new CoreJavaEnvironmentBinaryOnlyFactory().accept(binEnv -> {
-      binEnv.requireType(ClassWithConstructors.class.getName()).methods().item(1).orElseThrow();
-      assertFalse(secondConstr.returnType().isPresent());
+      var secondBinaryConstr = binEnv.requireType(ClassWithConstructors.class.getName()).methods().item(1).orElseThrow();
+      assertTrue(secondBinaryConstr.isConstructor());
+      assertFalse(secondBinaryConstr.returnType().isPresent());
     });
   }
 

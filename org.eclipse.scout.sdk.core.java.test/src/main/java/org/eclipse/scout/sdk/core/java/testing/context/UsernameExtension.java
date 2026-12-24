@@ -11,6 +11,8 @@ package org.eclipse.scout.sdk.core.java.testing.context;
 
 import static org.eclipse.scout.sdk.core.testing.ExtensionContextUtils.registerCloseAction;
 
+import java.util.Objects;
+
 import org.eclipse.scout.sdk.core.util.CoreUtils;
 import org.junit.jupiter.api.extension.BeforeAllCallback;
 import org.junit.jupiter.api.extension.ExtensionContext;
@@ -30,7 +32,9 @@ public class UsernameExtension implements BeforeAllCallback {
 
   @Override
   public void beforeAll(ExtensionContext context) {
-    var previous = CoreUtils.getUsername();
+    var username = CoreUtils.getUsername();
+    //noinspection AccessOfSystemProperties
+    var previous = Objects.equals(username, System.getProperty("user.name")) ? null : username; // null: no username set for the thread
     registerCloseAction(context, USERNAME_KEY, () -> CoreUtils.setUsernameForThread(previous));
     CoreUtils.setUsernameForThread(USERNAME);
   }

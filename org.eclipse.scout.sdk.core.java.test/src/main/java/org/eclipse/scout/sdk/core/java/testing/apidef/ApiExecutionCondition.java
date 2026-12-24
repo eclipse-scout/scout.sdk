@@ -42,11 +42,12 @@ public class ApiExecutionCondition implements ExecutionCondition {
   }
 
   protected static ConditionEvaluationResult checkApiVersion(int[] present, int[] required, ApiRequirement mode) {
-    var msg = " because api '" + Arrays.toString(present) + "' is not " + mode + " '" + Arrays.toString(required) + "'.";
+    var api = "because api '" + Arrays.toString(present) + "' is ";
+    var requirement = mode + " '" + Arrays.toString(required) + "'.";
     if (mode.isFulfilled(present, required)) {
-      return enabled("Enabled" + msg);
+      return enabled("Enabled " + api + requirement);
     }
-    return disabled("Disabled" + msg);
+    return disabled("Disabled " + api + "not " + requirement);
   }
 
   protected static IJavaEnvironment getJavaEnvironment(ExtensionContext context) {

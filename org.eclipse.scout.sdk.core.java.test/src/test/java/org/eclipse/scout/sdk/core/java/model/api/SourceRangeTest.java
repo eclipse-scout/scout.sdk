@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2023 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -34,7 +34,6 @@ public class SourceRangeTest {
 
     var source = childClassType.source().orElseThrow();
     assertTrue(source.start() > childClassType.requireCompilationUnit().source().orElseThrow().start());
-    assertTrue(source.end() < childClassType.requireCompilationUnit().source().orElseThrow().end());
     assertTrue(source.end() < childClassType.requireCompilationUnit().source().orElseThrow().end());
     assertTrue(source.asCharSequence().toString().contains("ChildClass<X extends AbstractList<String> & Runnable & Serializable> extends BaseClass<X, Long> implements InterfaceLevel0 {"));
     assertTrue(source.length() < childClassType.requireCompilationUnit().source().orElseThrow().length());

@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2024 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -36,6 +36,7 @@ import org.eclipse.scout.sdk.core.java.model.api.Flags;
 import org.eclipse.scout.sdk.core.java.model.api.IAnnotatable;
 import org.eclipse.scout.sdk.core.java.model.api.IField;
 import org.eclipse.scout.sdk.core.java.model.api.IJavaEnvironment;
+import org.eclipse.scout.sdk.core.java.model.api.IMember;
 import org.eclipse.scout.sdk.core.java.model.api.IMethod;
 import org.eclipse.scout.sdk.core.java.model.api.IType;
 import org.eclipse.scout.sdk.core.util.FinalValue;
@@ -52,6 +53,15 @@ import org.junit.jupiter.api.Assertions;
 public class ApiTestGenerator {
   public static final String NL = "\n";
 
+  /**
+   * Names of the {@link Flags} which do not apply to fields but share their bit with another flag.
+   */
+  private static final Set<String> NON_FIELD_FLAG_NAMES = Set.of("AccSynchronized", "AccSuper", "AccBridge", "AccVarargs");
+  /**
+   * Names of the {@link Flags} which do not apply to types but share their bit with another flag.
+   */
+  private static final Set<String> NON_TYPE_FLAG_NAMES = Set.of("AccSynchronized", "AccVolatile", "AccBridge", "AccTransient", "AccVarargs");
+
   private final IType m_element;
   private final Set<String> m_usedMemberNames;
   private final List<ApiInfo> m_apiInfos;
@@ -66,18 +76,21 @@ public class ApiTestGenerator {
     m_apiInfos = Optional.ofNullable(apis).stream()
         .flatMap(Collection::stream)
         .map(api -> new ApiInfo(api, element.javaEnvironment(), this::getMemberName))
-        .collect(Collectors.toList());
+        .toList();
   }
 
   protected void buildField(IField field, String fieldVarName, StringBuilder source, String flagsRef) {
-    source.append("assertHasFlags(").append(fieldVarName).append(", ").append(getFlagsSource(field.flags(), flagsRef)).append(");").append(NL);
+    source.append("assertHasFlags(").append(fieldVarName).append(", ").append(getFlagsSource(field, flagsRef)).append(");").append(NL);
     source.append("assertFieldType(").append(fieldVarName).append(", ").append(JavaUtils.toStringLiteral(field.dataType().reference())).append(");").append(NL);
     createAnnotationsAsserts(field, source, fieldVarName);
   }
 
-  protected static String getFlagsSource(int flags, String flagsRef) {
+  protected static String getFlagsSource(IMember member, String flagsRef) {
+    var flags = member.flags();
+    var otherKindFlagNames = member instanceof IField ? NON_FIELD_FLAG_NAMES : NON_TYPE_FLAG_NAMES;
     var flagSrc = Arrays.stream(Flags.class.getDeclaredFields())
         .filter(f -> f.getType() == int.class)
+        .filter(f -> !otherKindFlagNames.contains(f.getName()))
         .filter(f -> (intValueOf(f) & flags) != 0)
         .map(f -> flagsRef + JavaTypes.C_DOT + f.getName())
         .collect(joining(" | "));
@@ -116,7 +129,7 @@ public class ApiTestGenerator {
     sourceBuilder.append("* @Generated with ").append(getClass().getName()).append(NL);
     sourceBuilder.append("*/").append(NL);
 
-    sourceBuilder.append("private static void testApiOf").append(m_element.elementName()).append('(').append("IType ").append(typeVarName).append(") {").append(NL);
+    sourceBuilder.append("private static void testApiOf").append(m_element.elementName()).append('(').append(validator.useReference(IType.class.getName())).append(' ').append(typeVarName).append(") {").append(NL);
 
     var methodBodyBuilder = new StringBuilder();
     buildType(m_element, typeVarName, methodBodyBuilder, validator);
@@ -145,7 +158,7 @@ public class ApiTestGenerator {
     collector.addStaticImport(Assertions.class.getName() + ".assertEquals");
     collector.addStaticImport(Assertions.class.getName() + ".assertTrue");
 
-    usedApis.forEach(api -> collector.addImport(api.apiClass.getName()));
+    usedApis.forEach(api -> collector.addImport(api.apiClass().getCanonicalName()));
 
     var result = new StringBuilder();
     collector.createImportDeclarations()
@@ -158,7 +171,7 @@ public class ApiTestGenerator {
   protected void buildType(IType type, String typeVarName, StringBuilder source, IImportValidator validator) {
     var flagsRef = validator.useReference(Flags.class.getName());
 
-    source.append("assertHasFlags(").append(typeVarName).append(", ").append(getFlagsSource(type.flags(), flagsRef)).append(");").append(NL);
+    source.append("assertHasFlags(").append(typeVarName).append(", ").append(getFlagsSource(type, flagsRef)).append(");").append(NL);
 
     // super type
     type.superClass()
@@ -247,6 +260,9 @@ public class ApiTestGenerator {
 
   private String getMemberName(String e) {
     var memberName = Introspector.decapitalize(e);
+    if (JavaTypes.isReservedJavaKeyword(memberName)) {
+      memberName += '_';
+    }
     if (m_usedMemberNames.contains(memberName)) {
       var counter = 1;
       var workingName = memberName + counter;
@@ -263,8 +279,7 @@ public class ApiTestGenerator {
   private Optional<String> typeNameSupplier(String fqn) {
     return m_apiInfos.stream()
         .map(apiInfo -> apiInfo.findTypeNameSupplier(fqn))
-        .filter(Optional::isPresent)
-        .map(Optional::get)
+        .flatMap(Optional::stream)
         .findFirst();
   }
 
