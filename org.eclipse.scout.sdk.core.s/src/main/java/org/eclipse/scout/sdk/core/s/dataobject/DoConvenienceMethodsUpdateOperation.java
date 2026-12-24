@@ -12,18 +12,21 @@ package org.eclipse.scout.sdk.core.s.dataobject;
 import static java.util.Collections.emptyList;
 import static java.util.Collections.unmodifiableList;
 import static java.util.Comparator.comparingInt;
+import static java.util.stream.Collectors.groupingBy;
 import static java.util.stream.Collectors.joining;
 import static java.util.stream.Collectors.toList;
-import static org.eclipse.scout.sdk.core.java.JavaTypes.createMethodIdentifier;
 
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
+import java.util.Comparator;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.BiConsumer;
+import java.util.regex.MatchResult;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
@@ -36,8 +39,12 @@ import org.eclipse.scout.sdk.core.java.generator.annotation.IAnnotationGenerator
 import org.eclipse.scout.sdk.core.java.generator.method.IMethodGenerator;
 import org.eclipse.scout.sdk.core.java.model.api.IAnnotatable;
 import org.eclipse.scout.sdk.core.java.model.api.IAnnotation;
+import org.eclipse.scout.sdk.core.java.model.api.ICompilationUnit;
+import org.eclipse.scout.sdk.core.java.model.api.IJavaElement;
 import org.eclipse.scout.sdk.core.java.model.api.IMethod;
 import org.eclipse.scout.sdk.core.java.model.api.IType;
+import org.eclipse.scout.sdk.core.java.model.api.MissingTypeException;
+import org.eclipse.scout.sdk.core.log.SdkLog;
 import org.eclipse.scout.sdk.core.s.environment.IEnvironment;
 import org.eclipse.scout.sdk.core.s.environment.IFuture;
 import org.eclipse.scout.sdk.core.s.environment.IProgress;
@@ -48,7 +55,6 @@ import org.eclipse.scout.sdk.core.s.java.apidef.IScoutApi;
 import org.eclipse.scout.sdk.core.s.java.generator.annotation.ScoutAnnotationGenerator;
 import org.eclipse.scout.sdk.core.s.java.generator.method.IScoutMethodGenerator;
 import org.eclipse.scout.sdk.core.s.java.generator.method.ScoutDoMethodGenerator;
-import org.eclipse.scout.sdk.core.util.SourceRange;
 import org.eclipse.scout.sdk.core.util.SourceRegions;
 import org.eclipse.scout.sdk.core.util.SourceSyntax;
 import org.eclipse.scout.sdk.core.util.Strings;
@@ -57,47 +63,69 @@ import org.eclipse.scout.sdk.core.util.Strings;
 public class DoConvenienceMethodsUpdateOperation implements BiConsumer<IEnvironment, IProgress> {
 
   private static final Pattern IMPORT_PATTERN = Pattern.compile("import\\s+[\\w.]+;");
+  private static final Pattern PACKAGE_PATTERN = Pattern.compile("package\\s+[\\w.]+\\s*;");
+  private static final Comparator<Replacement> REPLACEMENT_COMPARATOR = comparingInt(Replacement::offset).thenComparing(Replacement::order);
 
   private final List<IType> m_dataObjects = new ArrayList<>();
   private String m_lineSeparator;
 
   @Override
   public void accept(IEnvironment environment, IProgress progress) {
-    var dataObjects = dataObjects();
-    progress.init(dataObjects.size(), toString());
-    var writeOperations = dataObjects.stream()
-        .flatMap(t -> updateDataObject(t, environment, progress.newChild(1)).stream())
+    var dataObjectsByCompilationUnit = dataObjects().stream()
+        .distinct()
+        .collect(groupingBy(IType::requireCompilationUnit, LinkedHashMap::new, toList()));
+    progress.init(dataObjectsByCompilationUnit.size(), toString());
+    var writeOperations = dataObjectsByCompilationUnit.entrySet().stream()
+        .flatMap(e -> updateCompilationUnit(e.getKey(), e.getValue(), environment, progress.newChild(1)).stream())
         .toList();
     SdkFuture.awaitAll(writeOperations);
   }
 
-  protected Optional<IFuture<IType>> updateDataObject(IType dataObject, IEnvironment environment, IProgress progress) {
-    return DataObjectModel.wrap(dataObject)
-        .flatMap(this::buildNewSource)
-        .map(newSrc -> write(newSrc, dataObject, environment, progress));
+  /**
+   * @param dataObjects
+   *          All data objects to update in the given {@link ICompilationUnit}. Must not be empty.
+   */
+  protected Optional<IFuture<IType>> updateCompilationUnit(IJavaElement compilationUnit, List<IType> dataObjects, IEnvironment environment, IProgress progress) {
+    var models = dataObjects.stream()
+        .flatMap(dataObject -> DataObjectModel.wrap(dataObject).stream())
+        .toList();
+    return buildNewSource(compilationUnit, models)
+        .map(newSrc -> write(newSrc, dataObjects.getFirst(), environment, progress));
   }
 
   protected IFuture<IType> write(CharSequence newSource, IType dataObjectType, IEnvironment environment, IProgress progress) {
     return environment.writeCompilationUnitAsync(newSource, dataObjectType.requireCompilationUnit(), progress);
   }
 
-  protected Optional<CharSequence> buildNewSource(DataObjectModel dataObject) {
-    var dataObjectType = dataObject.unwrap();
-    var originalSource = dataObjectType.requireCompilationUnit().source();
+  protected Optional<CharSequence> buildNewSource(IJavaElement compilationUnit, Collection<DataObjectModel> dataObjects) {
+    var originalSource = compilationUnit.source();
     if (originalSource.isEmpty()) {
       return Optional.empty(); // cannot update. no source available
     }
 
     var cuSource = originalSource.orElseThrow().asCharSequence();
-    var buildContext = new JavaBuilderContext(dataObjectType.javaEnvironment()); // to collect all imports
+    var buildContext = new JavaBuilderContext(compilationUnit.javaEnvironment()); // to collect all imports
+    var replacements = dataObjects.stream()
+        .flatMap(dataObject -> buildReplacementsFor(dataObject, cuSource, buildContext).stream())
+        .sorted(REPLACEMENT_COMPARATOR)
+        .toList();
+    if (replacements.isEmpty()) {
+      return Optional.empty(); // nothing to do
+    }
+    return Optional.of(insertMissingImports(buildContext, applyModifications(replacements, cuSource)));
+  }
+
+  protected List<Replacement> buildReplacementsFor(DataObjectModel dataObject, CharSequence cuSource, IJavaBuilderContext buildContext) {
+    var dataObjectType = dataObject.unwrap();
     var replacedMethods = new HashSet<IMethod>();
     var scoutApi = dataObjectType.javaEnvironment().requireApi(IScoutApi.class);
+    var insertIndex = endOfTypeBody(dataObjectType);
 
     // methods to add or update 
     var replacements = dataObject
         .nodes().stream()
         .flatMap(node -> buildMethodGeneratorsFor(node, dataObjectType, scoutApi))
-        .flatMap(gen -> buildReplacements(gen, dataObjectType, cuSource, buildContext, replacedMethods))
+        .flatMap(gen -> buildReplacements(gen, dataObjectType, insertIndex, cuSource, buildContext, replacedMethods))
         .collect(toList());
 
     // already existing methods which are no longer necessary: all annotated methods which are not updated
@@ -108,14 +136,9 @@ public class DoConvenienceMethodsUpdateOperation implements BiConsumer<IEnvironm
         .filter(this::hasDoConvenienceGeneratedAnnotation)
         .map(m -> toMethodDeleteReplacement(m, cuSource))
         .forEach(replacements::add);
-    if (replacements.isEmpty()) {
-      return Optional.empty(); // nothing to do
-    }
-
-    replacements.sort(comparingInt(Replacement::offset).thenComparing(Replacement::order));
+    replacements.sort(REPLACEMENT_COMPARATOR);
     addConvenienceMethodsMarkerCommentToFirst(replacements);
-    var newSource = insertMissingImports(buildContext, applyModifications(replacements, cuSource));
-    return Optional.of(newSource);
+    return replacements;
   }
 
   protected void addConvenienceMethodsMarkerCommentToFirst(Collection<Replacement> replacements) {
@@ -134,11 +157,18 @@ public class DoConvenienceMethodsUpdateOperation implements BiConsumer<IEnvironm
       return newSource;
     }
     var regions = SourceRegions.parse(newSource, SourceSyntax.JAVA);
-    return IMPORT_PATTERN.matcher(newSource).results()
+    return endOfFirstMatchInCode(IMPORT_PATTERN, newSource, regions)
+        .map(pos -> insertInto(newSource, importsToAdd, pos))
+        .or(() -> endOfFirstMatchInCode(PACKAGE_PATTERN, newSource, regions)
+            .map(pos -> insertInto(newSource, lineSeparator() + importsToAdd, pos)))
+        .orElseGet(() -> insertInto(newSource, importsToAdd + lineSeparator(), 0));
+  }
+
+  private static Optional<Integer> endOfFirstMatchInCode(Pattern pattern, CharSequence source, SourceRegions regions) {
+    return pattern.matcher(source).results()
         .filter(r -> regions.isInCode(r.start()))
-        .findAny()
-        .map(r -> insertInto(newSource, importsToAdd, r.end()))
-        .orElse(newSource);
+        .findFirst()
+        .map(MatchResult::end);
   }
 
   protected CharSequence insertInto(CharSequence target, String insertText, int pos) {
@@ -157,35 +187,45 @@ public class DoConvenienceMethodsUpdateOperation implements BiConsumer<IEnvironm
     return newSource.toString();
   }
 
-  protected String createMethodDeclarationSource(IMethod m) {
-    var paramSource = m
-        .parameters().stream()
-        .map(p -> p.source().orElseThrow())
-        .map(SourceRange::asCharSequence)
-        .toList();
-    return createMethodIdentifier(m.elementName(), paramSource);
+  /**
+   * @return {@code true} if the given {@link IMethod} has the given identifier. {@code false} if not or if a parameter
+   *         type of the {@link IMethod} does not exist.
+   */
+  protected boolean hasIdentifier(IMethod method, String identifier) {
+    try {
+      return identifier.equals(method.identifier());
+    }
+    catch (MissingTypeException e) {
+      SdkLog.debug("Method '{}' in type '{}' has parameter types which cannot be found.", method.elementName(), method.requireDeclaringType().name(), e);
+      return false;
+    }
   }
 
-  protected String createMethodDeclarationSource(IMethodGenerator<?, ?> m, IJavaBuilderContext context) {
-    var paramSource = m.parameters()
-        .map(p -> p.toJavaSource(context))
-        .toList();
-    return createMethodIdentifier(m.elementName(context).orElseThrow(), paramSource);
+  /**
+   * @return The position in the compilation unit after the last member or comment in the body of the given {@link IType}.
+   */
+  protected int endOfTypeBody(IJavaElement type) {
+    var typeSource = type.source().orElseThrow();
+    var source = typeSource.asCharSequence();
+    var regions = SourceRegions.parse(source, SourceSyntax.JAVA);
+    var pos = source.length() - 1;
+    while (source.charAt(pos) != '}' || !regions.isInCode(pos)) {
+      pos--; // the source of a type may include comments after the closing brace
+    }
+    while (Character.isWhitespace(source.charAt(pos - 1))) {
+      pos--;
+    }
+    return typeSource.start() + pos;
   }
 
-  protected Stream<Replacement> buildReplacements(IMethodGenerator<?, ?> generator, IType dataObjectType, CharSequence cuSource, IJavaBuilderContext context, Collection<IMethod> replacedMethods) {
-    // search existing method not using methodId. Because the type used in the existing method might no longer exist. This would result in an exception (type missing).
-    // instead compare the source of the method declaration to be created with the source of the existing method declarations (ignoring fully qualified type names).
-    var methodDeclarationSource = createMethodDeclarationSource(generator, context);
-    var methodName = generator.elementName(context).orElseThrow();
+  protected Stream<Replacement> buildReplacements(IMethodGenerator<?, ?> generator, IType dataObjectType, int insertIndex, CharSequence cuSource, IJavaBuilderContext context, Collection<IMethod> replacedMethods) {
+    var methodIdentifier = generator.identifier(context);
     var existingMethod = dataObjectType
         .methods()
-        .withName(methodName).stream()
-        .filter(m -> methodDeclarationSource.equals(createMethodDeclarationSource(m)))
+        .withName(generator.elementName(context).orElseThrow()).stream()
+        .filter(m -> hasIdentifier(m, methodIdentifier))
         .findAny();
 
-    // insert at the bottom of the class
-    var insertIndex = dataObjectType.source().orElseThrow().end() - 1;
     var newSource = generator.toJavaSource(context); // pass a shared BuilderContext to collect imports
     var newMethodReplacement = new Replacement(insertIndex, 0, newSource);
     if (existingMethod.isEmpty()) {
