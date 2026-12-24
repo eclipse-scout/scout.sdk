@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2023 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -10,14 +10,13 @@
 package org.eclipse.scout.sdk.core.typescript.testing.spi;
 
 import static java.util.Collections.emptySet;
-import static java.util.stream.Collectors.toMap;
 
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Collection;
-import java.util.Map.Entry;
+import java.util.LinkedHashMap;
 import java.util.Optional;
 
 import jakarta.json.Json;
@@ -99,9 +98,9 @@ public class TestingPackageJsonSpi extends AbstractNodeElementSpi<IPackageJson> 
       return null;
     }
     if (val.getValueType() == ValueType.OBJECT) {
-      return val.asJsonObject()
-          .entrySet().stream()
-          .collect(toMap(Entry::getKey, v -> extractValue(v.getValue()), Ensure::failOnDuplicates));
+      var result = new LinkedHashMap<String, Object>();
+      val.asJsonObject().forEach((name, value) -> result.put(name, extractValue(value)));
+      return result;
     }
     if (val.getValueType() == ValueType.ARRAY) {
       return val.asJsonArray().stream()
@@ -135,13 +134,7 @@ public class TestingPackageJsonSpi extends AbstractNodeElementSpi<IPackageJson> 
     return INodeElement.ExportType.NONE;
   }
 
-  private static final class P_JakartaJsonPointerElement implements IJsonPointerElement {
-
-    private final JsonValue m_value;
-
-    public P_JakartaJsonPointerElement(JsonValue value) {
-      m_value = value;
-    }
+  private record P_JakartaJsonPointerElement(JsonValue m_value) implements IJsonPointerElement {
 
     @Override
     public int arrayLength() {

@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2023 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -12,15 +12,14 @@ package org.eclipse.scout.sdk.core.typescript.model.api;
 import static java.util.stream.Collectors.toUnmodifiableSet;
 
 import java.nio.file.Path;
-import java.util.EventListener;
-import java.util.HashMap;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 
 import org.eclipse.scout.sdk.core.typescript.model.spi.NodeModuleSpi;
 import org.eclipse.scout.sdk.core.typescript.model.spi.NodeModulesProviderSpi;
-import org.eclipse.scout.sdk.core.util.EventListenerList;
+import org.eclipse.scout.sdk.core.util.Ensure;
 
 /**
  * Base entry point to retrieve and remove {@link INodeModule} instances.
@@ -28,16 +27,21 @@ import org.eclipse.scout.sdk.core.util.EventListenerList;
 public final class NodeModulesProvider {
 
   @SuppressWarnings("StaticCollection")
-  private static final Map<Object, NodeModulesProviderSpi> providers = new HashMap<>();
-  private static final EventListenerList listeners = new EventListenerList();
+  private static final Map<Object, NodeModulesProviderSpi> providers = new ConcurrentHashMap<>();
 
   private NodeModulesProvider() {
   }
 
   /**
    * Register a new provider for a given context.
+   *
+   * @param context
+   *          The context of the provider. Must not be {@code null}.
+   * @param provider
+   *          The provider to register or {@code null} to remove the provider of the given context.
    */
-  public static synchronized void registerProvider(Object context, NodeModulesProviderSpi provider) {
+  public static void registerProvider(Object context, NodeModulesProviderSpi provider) {
+    Ensure.notNull(context);
     if (provider == null) {
       providers.remove(context);
     }
@@ -49,8 +53,8 @@ public final class NodeModulesProvider {
   /**
    * @return Gets a provider for a given context.
    */
-  public static synchronized Optional<NodeModulesProviderSpi> getProvider(Object context) {
-    return Optional.ofNullable(providers.get(context));
+  public static Optional<NodeModulesProviderSpi> getProvider(Object context) {
+    return Optional.ofNullable(context).map(providers::get);
   }
 
   /**
@@ -76,67 +80,38 @@ public final class NodeModulesProvider {
   }
 
   /**
-   * Removes a node module and releases all associated resources. All registered listeners (see
-   * {@link #addListener(INodeModulesRemovedListener)}) are informed about the removed module. Furthermore, all
-   * registered providers are asked to remove the modules at the given path.
+   * Removes a node module and releases all associated resources. All registered providers are asked to remove the
+   * modules at the given path.
    * 
    * @param changedPath
    *          The path of the removed node module.
    * @return All modules actually removed.
    */
-  public static synchronized Set<NodeModuleSpi> removeNodeModule(Path changedPath) {
-    var removed = providers.values().stream()
+  public static Set<NodeModuleSpi> removeNodeModule(Path changedPath) {
+    return providers.values().stream()
         .flatMap(p -> p.remove(changedPath).stream())
         .collect(toUnmodifiableSet());
-    triggerRemoved(removed);
-    return removed;
   }
 
   /**
-   * Removes all node modules and releases all associated resources. All registered listeners (see
-   * {@link #addListener(INodeModulesRemovedListener)}) are informed about the removed module. Furthermore, all
-   * registered providers are asked to clear their modules.
+   * Removes all node modules of a single context and releases all associated resources. The modules of all other
+   * contexts are not affected.
+   *
+   * @param context
+   *          The context whose modules should be removed (see {@link #registerProvider(Object, NodeModulesProviderSpi)}).
+   * @return All modules actually removed.
    */
-  public static synchronized void clearNodeModules() {
+  public static Set<NodeModuleSpi> clearNodeModules(Object context) {
+    return getProvider(context)
+        .map(NodeModulesProviderSpi::clear)
+        .orElseGet(Set::of);
+  }
+
+  /**
+   * Removes all node modules of all contexts and releases all associated resources. All registered providers
+   * are asked to clear their modules.
+   */
+  public static void clearNodeModules() {
     providers.values().forEach(NodeModulesProviderSpi::clear);
-    triggerRemoved(null);
-  }
-
-  /**
-   * Adds a listener which should be informed, when a node module is removed.
-   */
-  public static void addListener(@SuppressWarnings("TypeMayBeWeakened") INodeModulesRemovedListener listener) {
-    if (listener == null) {
-      return;
-    }
-    listeners.add(listener);
-  }
-
-  /**
-   * Removes the listener
-   */
-  public static void removeListener(@SuppressWarnings("TypeMayBeWeakened") INodeModulesRemovedListener listener) {
-    if (listener == null) {
-      return;
-    }
-    listeners.remove(listener);
-  }
-
-  private static void triggerRemoved(Set<NodeModuleSpi> removed) {
-    if (removed != null && removed.isEmpty()) {
-      return;
-    }
-    listeners.get(INodeModulesRemovedListener.class)
-        .forEach(listener -> listener.nodeModulesRemoved(removed));
-  }
-
-  public interface INodeModulesRemovedListener extends EventListener {
-    /**
-     * The given modules have been removed.
-     * 
-     * @param removed
-     *          The {@link Set} of removed modules or {@code null} if all modules have been removed (clear).
-     */
-    void nodeModulesRemoved(Set<NodeModuleSpi> removed);
   }
 }

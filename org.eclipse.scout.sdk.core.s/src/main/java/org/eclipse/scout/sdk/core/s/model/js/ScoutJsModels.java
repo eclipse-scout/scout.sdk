@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2023 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -10,9 +10,7 @@
 package org.eclipse.scout.sdk.core.s.model.js;
 
 import java.nio.file.Path;
-import java.util.Map;
 import java.util.Optional;
-import java.util.concurrent.ConcurrentHashMap;
 
 import org.eclipse.scout.sdk.core.typescript.model.api.IES6Class;
 import org.eclipse.scout.sdk.core.typescript.model.api.INodeModule;
@@ -24,24 +22,7 @@ import org.eclipse.scout.sdk.core.typescript.model.spi.NodeModuleSpi;
  */
 public final class ScoutJsModels {
 
-  @SuppressWarnings("StaticCollection")
-  private static final Map<INodeModule, Optional<ScoutJsModel>> scoutJsModels = new ConcurrentHashMap<>();
-
-  static {
-    // discard cached scout models as soon as underlying node-module is removed
-    NodeModulesProvider.addListener(ScoutJsModels::onNodeModulesRemoved);
-  }
-
   private ScoutJsModels() {
-  }
-
-  static void onNodeModulesRemoved(Iterable<NodeModuleSpi> removed) {
-    if (removed == null) {
-      // clear
-      scoutJsModels.clear();
-      return;
-    }
-    removed.forEach(removedModule -> scoutJsModels.keySet().removeIf(m -> m.spi() == removedModule));
   }
 
   /**
@@ -78,9 +59,9 @@ public final class ScoutJsModels {
   }
 
   private static Optional<ScoutJsModel> getOrCreate(INodeModule module, IES6Class widgetClass) {
-    return scoutJsModels.computeIfAbsent(module, m -> Optional.ofNullable(widgetClass)
-        .or(() -> findWidgetClassInDependencies(m))
-        .map(widget -> new ScoutJsModel(m, widget)));
+    return module.computeExtensionIfAbsent(ScoutJsModel.class, () -> Optional.ofNullable(widgetClass)
+        .or(() -> findWidgetClassInDependencies(module))
+        .map(widget -> new ScoutJsModel(module, widget)));
   }
 
   private static Optional<IES6Class> findWidgetClassInDependencies(INodeModule start) {

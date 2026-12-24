@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2023 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -12,15 +12,23 @@ package org.eclipse.scout.sdk.core.s.model.js;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.io.IOException;
+import java.lang.ref.WeakReference;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.Arrays;
 import java.util.List;
 
 import org.eclipse.scout.sdk.core.typescript.model.api.INodeElement;
 import org.eclipse.scout.sdk.core.typescript.model.api.INodeModule;
+import org.eclipse.scout.sdk.core.typescript.model.api.IPackageJson;
 import org.eclipse.scout.sdk.core.typescript.testing.ExtendWithNodeModules;
+import org.eclipse.scout.sdk.core.typescript.testing.spi.TestingNodeModuleSpi;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 public class ScoutJsModelTest {
 
@@ -88,5 +96,29 @@ public class ScoutJsModelTest {
     var horizontal = model.findScoutEnums().withName("Horizontal").first().orElse(null);
     assertNotNull(horizontal);
     assertEquals(List.of("LEFT", "RIGHT"), horizontal.constants());
+  }
+
+  @Test
+  @ExtendWithNodeModules("ScoutJsModelTestSingle")
+  public void testModelIsCached(INodeModule module) {
+    assertSame(ScoutJsModels.create(module).orElseThrow(), ScoutJsModels.create(module).orElseThrow());
+  }
+
+  @Test
+  @SuppressWarnings({"CallToSystemGC", "BusyWait"})
+  public void testModuleIsNotRetained(@TempDir Path dir) throws IOException, InterruptedException {
+    Files.writeString(dir.resolve(IPackageJson.FILE_NAME), "{\"name\": \"a\", \"version\": \"1.0.0\"}");
+    var module = createModelOfUnregisteredModule(dir);
+    for (var i = 0; i < 100 && module.get() != null; i++) {
+      System.gc();
+      Thread.sleep(20);
+    }
+    assertNull(module.get());
+  }
+
+  private static WeakReference<INodeModule> createModelOfUnregisteredModule(Path dir) {
+    var module = new TestingNodeModuleSpi(dir).api();
+    assertTrue(ScoutJsModels.create(module).isEmpty());
+    return new WeakReference<>(module);
   }
 }

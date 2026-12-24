@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2023 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -17,7 +17,7 @@ import org.eclipse.scout.sdk.core.typescript.model.api.NodeModulesProvider;
 
 /**
  * Service provider interface for classes capable to create a {@link NodeModuleSpi} based on a {@link Path} to a
- * directory.
+ * directory. Implementations must be thread-safe.
  */
 public interface NodeModulesProviderSpi {
   /**
@@ -43,7 +43,9 @@ public interface NodeModulesProviderSpi {
 
   /**
    * Called when all modules are removed. Should not be called explicitly. Instead, use
-   * {@link NodeModulesProvider#clearNodeModules()}.
+   * {@link NodeModulesProvider#clearNodeModules()} or {@link NodeModulesProvider#clearNodeModules(Object)}.
+   *
+   * @return The modules actually removed. Must not be {@code null}.
    */
-  void clear();
+  Set<NodeModuleSpi> clear();
 }

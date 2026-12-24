@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2023 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -17,10 +17,16 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.Optional;
+
 import org.eclipse.scout.sdk.core.typescript.model.api.IPackageJson;
 import org.eclipse.scout.sdk.core.typescript.model.api.JsonPointer;
 import org.eclipse.scout.sdk.core.typescript.testing.TestingPackageJsonHelper;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 public class PackageJsonTest {
 
@@ -55,6 +61,53 @@ public class PackageJsonTest {
     assertEquals("./src/exports-index.ts", TestingPackageJsonHelper.parse(FixtureHelper.SIMPLE_MODULE_DIR).main().orElseThrow());
     assertEquals("src/index.js", TestingPackageJsonHelper.parse(FixtureHelper.SRC_MODULE_DIR).main().orElseThrow());
     assertEquals(315, TestingPackageJsonHelper.parse(FixtureHelper.SRC_MODULE_DIR).containingModule().source().orElseThrow().length());
+  }
+
+  @Test
+  public void testMainWithExports(@TempDir Path dir) throws IOException {
+    assertMainWithExports("./a.js", "'./a.js'", dir);
+    assertMainWithExports("./a.js", "{'import': './a.js', 'require': './b.js'}", dir);
+    assertMainWithExports("./a.js", "{'.': './a.js', './sub': './b.js', './internal/*': null}", dir);
+    assertMainWithExports("./a.js", "{'.': {'default': './a.js'}}", dir);
+    assertMainWithExports("./a.js", "{'.': {'default': './b.js', 'import': './a.js'}}", dir);
+    assertMainWithExports("./a.js", "{'.': {'import': {'types': './a.d.ts', 'default': './a.js'}}}", dir);
+    assertMainWithExports("./a.js", "{'.': [{'require': './b.js'}, './a.js']}", dir);
+    assertMainWithExports("./main.js", "{'./sub': './b.js'}", dir);
+    assertMainWithExports("./main.js", "{'.': {'require': './b.js'}}", dir);
+    assertMainWithExports("./main.js", "null", dir);
+  }
+
+  @Test
+  public void testMainWithoutExtension(@TempDir Path dir) throws IOException {
+    Files.createDirectories(dir.resolve("lib"));
+    Files.writeString(dir.resolve("lib/index.js"), "");
+    assertMain("lib/index.js", "{'main': 'lib/index'}", dir);
+    assertMain("lib/index.js", "{'main': 'lib'}", dir);
+    assertMain("./lib/index.js", "{'main': './lib/'}", dir);
+    assertMain("lib/index.js", "{'module': 'lib', 'main': 'other.js'}", dir);
+    assertMain("other.js", "{'module': '', 'main': 'other.js'}", dir);
+    assertMain("lib/missing", "{'main': 'lib/missing'}", dir);
+    assertMain(null, "{'main': ''}", dir);
+  }
+
+  private static void assertMain(String expected, String json, Path dir) throws IOException {
+    Files.writeString(dir.resolve(IPackageJson.FILE_NAME), json.replace('\'', '"'));
+    assertEquals(Optional.ofNullable(expected), TestingPackageJsonHelper.parse(dir).main());
+  }
+
+  private static void assertMainWithExports(String expected, String exports, Path dir) throws IOException {
+    var json = "{'main': './main.js', 'exports': " + exports + "}";
+    Files.writeString(dir.resolve(IPackageJson.FILE_NAME), json.replace('\'', '"'));
+    assertEquals(expected, TestingPackageJsonHelper.parse(dir).main().orElseThrow());
+  }
+
+  @Test
+  public void testMainContent(@TempDir Path dir) throws IOException {
+    Files.writeString(dir.resolve(IPackageJson.FILE_NAME), "{\"main\": \"./main.js\"}");
+    var packageJson = TestingPackageJsonHelper.parse(dir);
+    assertTrue(packageJson.mainContent().isEmpty());
+    Files.writeString(dir.resolve("main.js"), "content");
+    assertEquals("content", packageJson.mainContent().orElseThrow().toString());
   }
 
   @Test

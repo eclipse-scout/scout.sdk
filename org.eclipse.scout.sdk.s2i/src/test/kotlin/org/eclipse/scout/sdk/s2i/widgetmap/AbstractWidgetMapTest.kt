@@ -50,9 +50,7 @@ abstract class AbstractWidgetMapTest(val modelPath: String, fixturePath: String 
                 return myNodeModules.remove(vf)
             }
 
-            override fun clear() {
-                myNodeModules.clear()
-            }
+            override fun clear() = myNodeModules.clear()
         })
 
         myModelFile = myFixture.copyFileToProject("$modelPath/${modelFileName()}", "${modelTargetPath()}/${modelFileName()}")

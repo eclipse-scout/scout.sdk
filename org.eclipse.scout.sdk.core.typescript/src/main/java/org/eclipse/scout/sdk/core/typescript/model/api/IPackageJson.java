@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2023 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -44,11 +44,13 @@ public interface IPackageJson extends INodeElement {
    * It is computed in the following order:
    * <ol>
    * <li>An index file (index.js, index.ts) in src/ or src/main/js</li>
-   * <li>The file that the package.json attribute {@code /exports/./import} points to.</li>
-   * <li>The file that the package.json attribute {@code /exports/.} points to.</li>
+   * <li>The file that the root export of the package.json attribute {@code exports} points to. For conditional exports
+   * the condition {@code import} is preferred over {@code default}.</li>
    * <li>The file that the package.json attribute {@code module} points to.</li>
    * <li>The file that the package.json attribute {@code main} points to.</li>
    * </ol>
+   * For {@code module} and {@code main} the file extension {@code .js} may be omitted. If they point to a directory, the
+   * index.js file in this directory is used.
    * 
    * @return The "main" entry of the package.json pointing to the main file of the {@link INodeModule} as module
    *         relative path.
@@ -62,7 +64,7 @@ public interface IPackageJson extends INodeElement {
 
   /**
    * @return The content of the "main" entry of the package.json file. This is the content of a JavaScript or TypeScript
-   *         file typically declaring the exports of {@link INodeModule}.
+   *         file typically declaring the exports of {@link INodeModule}. The content is read from the file on each call.
    */
   Optional<CharSequence> mainContent();
 

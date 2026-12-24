@@ -126,9 +126,11 @@ class IdeaNodeModules(val project: Project) {
         return dependentModules
     }
 
-    fun clear() = synchronized(m_modules) {
+    fun clear(): Set<IdeaNodeModule> = synchronized(m_modules) {
+        val removed = m_modules.values.toSet()
         m_modules.clear()
         m_packageJsonLocationByFile.clear()
+        return removed
     }
 
     fun isEmpty() = m_modules.isEmpty()

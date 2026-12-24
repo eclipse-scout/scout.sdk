@@ -86,13 +86,13 @@ class JsModelManager(val project: Project) : NodeModulesProviderSpi, Disposable 
 
     init {
         PsiManager.getInstance(project).addPsiTreeChangeListener(PsiListener(project), this)
-        m_busConnection.subscribe(JSLibraryManager.TOPIC, JSLibraryChangeListener())
+        m_busConnection.subscribe(JSLibraryManager.TOPIC, JSLibraryChangeListener(project))
         NodeModulesProvider.registerProvider(project, this)
     }
 
-    private class JSLibraryChangeListener : JSLibraryManagerChangeListener {
+    private class JSLibraryChangeListener(private val m_project: Project) : JSLibraryManagerChangeListener {
         override fun onChange() {
-            NodeModulesProvider.clearNodeModules()
+            NodeModulesProvider.clearNodeModules(m_project)
             SdkLog.debug("NodeModule cache cleared because of JS library change.")
         }
     }
@@ -107,14 +107,12 @@ class JsModelManager(val project: Project) : NodeModulesProviderSpi, Disposable 
         return m_nodeModuleInventory.remove(path)
     }
 
-    override fun clear() {
-        m_nodeModuleInventory.clear()
-    }
+    override fun clear() = m_nodeModuleInventory.clear()
 
     override fun dispose() {
         Disposer.dispose(this)
         m_busConnection.disconnect()
-        NodeModulesProvider.clearNodeModules()
+        NodeModulesProvider.clearNodeModules(project)
         NodeModulesProvider.removeProvider(project)
     }
 

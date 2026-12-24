@@ -68,7 +68,7 @@ public class NodeModulesExtension implements BeforeEachCallback, ParameterResolv
   @Override
   public void beforeEach(ExtensionContext context) {
     registerCloseAction(context, NodeModulesProvider.class, () -> {
-      NodeModulesProvider.clearNodeModules();
+      NodeModulesProvider.clearNodeModules(context);
       NodeModulesProvider.removeProvider(context);
     });
     NodeModulesProvider.registerProvider(context, new TestingNodeModulesProviderSpi());

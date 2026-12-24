@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2023 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -11,6 +11,7 @@ package org.eclipse.scout.sdk.core.typescript.model.api;
 
 import java.nio.file.Path;
 import java.util.Optional;
+import java.util.function.Supplier;
 import java.util.stream.Stream;
 
 import org.eclipse.scout.sdk.core.typescript.model.api.query.NodeElementQuery;
@@ -74,4 +75,16 @@ public interface INodeModule extends INodeElement {
    * @return The {@link INodeElementFactory} for this module.
    */
   INodeElementFactory nodeElementFactory();
+
+  /**
+   * Gets the extension of the given type. If there is none yet, this method directly calls the given factory and stores
+   * its result (even if empty) in this module. Otherwise, the factory is ignored.
+   *
+   * @param type
+   *     The type of the extension. Must not be {@code null}.
+   * @param factory
+   *     Creates the extension. Must not be {@code null} and must not access extensions of this module.
+   * @return The existing or newly created extension.
+   */
+  <T> Optional<T> computeExtensionIfAbsent(Class<T> type, Supplier<Optional<T>> factory);
 }

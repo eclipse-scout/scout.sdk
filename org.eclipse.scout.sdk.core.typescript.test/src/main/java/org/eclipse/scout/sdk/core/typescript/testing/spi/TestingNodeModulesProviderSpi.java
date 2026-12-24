@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2024 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -120,8 +120,12 @@ public class TestingNodeModulesProviderSpi implements NodeModulesProviderSpi {
   }
 
   @Override
-  public void clear() {
+  public Set<NodeModuleSpi> clear() {
+    var removed = m_modules.values().stream()
+        .flatMap(Optional::stream)
+        .collect(toSet());
     m_modules.clear();
+    return removed;
   }
 
   private Optional<NodeModuleSpi> getOrCreateModule(Element moduleElement) {

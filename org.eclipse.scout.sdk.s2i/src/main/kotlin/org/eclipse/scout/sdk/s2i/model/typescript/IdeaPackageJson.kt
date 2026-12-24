@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2023 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -21,7 +21,6 @@ import org.eclipse.scout.sdk.core.typescript.model.api.internal.PackageJsonImple
 import org.eclipse.scout.sdk.core.typescript.model.spi.AbstractNodeElementSpi
 import org.eclipse.scout.sdk.core.typescript.model.spi.NodeModuleSpi
 import org.eclipse.scout.sdk.core.typescript.model.spi.PackageJsonSpi
-import org.eclipse.scout.sdk.core.util.Ensure
 import org.eclipse.scout.sdk.core.util.FinalValue
 import org.eclipse.scout.sdk.core.util.SdkException
 import org.eclipse.scout.sdk.s2i.model.typescript.util.NodeModuleUtils
@@ -30,7 +29,6 @@ import java.io.IOException
 import java.io.InputStreamReader
 import java.nio.file.Path
 import java.util.*
-import java.util.stream.Collectors
 import java.util.stream.StreamSupport
 
 class IdeaPackageJson(private val m_ideaModule: IdeaNodeModule, private val m_moduleDir: VirtualFile) : AbstractNodeElementSpi<IPackageJson>(m_ideaModule), PackageJsonSpi {
@@ -79,8 +77,8 @@ class IdeaPackageJson(private val m_ideaModule: IdeaNodeModule, private val m_mo
             return null
         }
         if (value.isJsonObject) {
-            return value.asJsonObject.entrySet().stream()
-                .collect(Collectors.toMap({ it.key }, { extractValue(it.value) }, Ensure::failOnDuplicates, { LinkedHashMap() }))
+            return value.asJsonObject.entrySet()
+                .associateTo(LinkedHashMap()) { it.key to extractValue(it.value) }
         }
         if (value.isJsonArray) {
             return StreamSupport.stream(Spliterators.spliteratorUnknownSize(value.asJsonArray.iterator(), Spliterator.ORDERED), false)

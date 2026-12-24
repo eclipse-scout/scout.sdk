@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2023 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -10,8 +10,11 @@
 package org.eclipse.scout.sdk.core.typescript.model.api.internal;
 
 import java.util.Collections;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Supplier;
 import java.util.stream.Stream;
 
 import org.eclipse.scout.sdk.core.typescript.model.api.AbstractNodeElement;
@@ -30,6 +33,7 @@ import org.eclipse.scout.sdk.core.util.Ensure;
 public class NodeModuleImplementor extends AbstractNodeElement<NodeModuleSpi> implements INodeModule {
 
   private final PackageJsonSpi m_packageJson;
+  private final Map<Class<?>, Optional<?>> m_extensions = new ConcurrentHashMap<>();
 
   public NodeModuleImplementor(NodeModuleSpi spi, PackageJsonSpi packageJson) {
     super(spi);
@@ -70,6 +74,11 @@ public class NodeModuleImplementor extends AbstractNodeElement<NodeModuleSpi> im
   @Override
   public INodeElementFactory nodeElementFactory() {
     return spi().nodeElementFactory().api();
+  }
+
+  @Override
+  public <T> Optional<T> computeExtensionIfAbsent(Class<T> type, Supplier<Optional<T>> factory) {
+    return m_extensions.computeIfAbsent(type, t -> factory.get()).map(type::cast);
   }
 
   @Override

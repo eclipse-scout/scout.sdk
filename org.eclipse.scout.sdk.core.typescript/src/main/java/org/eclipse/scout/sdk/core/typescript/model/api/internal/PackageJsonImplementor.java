@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2023 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -18,6 +18,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.stream.Stream;
 
 import org.eclipse.scout.sdk.core.typescript.IWebConstants;
 import org.eclipse.scout.sdk.core.typescript.model.api.AbstractNodeElement;
@@ -32,20 +33,17 @@ import org.eclipse.scout.sdk.core.util.Strings;
 
 public class PackageJsonImplementor extends AbstractNodeElement<PackageJsonSpi> implements IPackageJson {
 
-  private static final JsonPointer EXPORTS_IMPORT = JsonPointer.compile("/exports/./import");
-  private static final JsonPointer EXPORTS = JsonPointer.compile("/exports/.");
+  private static final JsonPointer EXPORTS = JsonPointer.compile("/exports");
 
   private final String m_name;
   private final String m_version;
   private final FinalValue<Optional<String>> m_main;
-  private final FinalValue<Optional<CharSequence>> m_mainContent;
 
   public PackageJsonImplementor(PackageJsonSpi spi) {
     super(spi);
     m_name = Strings.notBlank(spi.getString("name")).orElse("unknown");
     m_version = Strings.notBlank(spi.getString("version")).orElse("0.0.0");
     m_main = new FinalValue<>();
-    m_mainContent = new FinalValue<>();
   }
 
   protected static CharSequence loadContent(Path file) {
@@ -82,7 +80,7 @@ public class PackageJsonImplementor extends AbstractNodeElement<PackageJsonSpi> 
 
   @Override
   public Optional<CharSequence> mainContent() {
-    return m_mainContent.computeIfAbsentAndGet(() -> mainLocation().map(PackageJsonImplementor::loadContent));
+    return mainLocation().map(PackageJsonImplementor::loadContent);
   }
 
   protected Optional<String> computeMain() {
@@ -98,10 +96,44 @@ public class PackageJsonImplementor extends AbstractNodeElement<PackageJsonSpi> 
         return Optional.of(override);
       }
     }
-    return findPropertyAsString(EXPORTS_IMPORT)
-        .or(() -> findPropertyAsString(EXPORTS))
-        .or(() -> propertyAsString("module"))
-        .or(() -> propertyAsString("main"));
+    return Optional.ofNullable(spi().find(EXPORTS))
+        .map(exports -> exports instanceof Map<?, ?> m && m.containsKey(".") ? m.get(".") : exports)
+        .flatMap(PackageJsonImplementor::resolveExportTarget)
+        .or(() -> propertyAsString("module").flatMap(this::resolveEntryPoint))
+        .or(() -> propertyAsString("main").flatMap(this::resolveEntryPoint));
+  }
+
+  /**
+   * @return The file the given entry point refers to: the .js extension may be omitted, a directory refers to its
+   *         index.js.
+   */
+  protected Optional<String> resolveEntryPoint(String entryPoint) {
+    if (Strings.isBlank(entryPoint)) {
+      return Optional.empty();
+    }
+    if (entryPoint.endsWith(IWebConstants.JS_FILE_SUFFIX) || entryPoint.endsWith(IWebConstants.TS_FILE_SUFFIX)) {
+      return Optional.of(entryPoint);
+    }
+    var path = Strings.removeSuffix(entryPoint, "/");
+    return Stream.of(path + IWebConstants.JS_FILE_SUFFIX, path + "/index" + IWebConstants.JS_FILE_SUFFIX)
+        .filter(spi()::existsFile)
+        .findFirst()
+        .or(() -> Optional.of(entryPoint));
+  }
+
+  /**
+   * Resolves the file of an export target: a path, conditions (might be nested) or an array of fallback targets.
+   */
+  protected static Optional<String> resolveExportTarget(Object target) {
+    return switch (target) {
+      case String path -> Strings.notBlank(path);
+      case Map<?, ?> conditions -> resolveExportTarget(conditions.get("import"))
+          .or(() -> resolveExportTarget(conditions.get("default")));
+      case List<?> fallbacks -> fallbacks.stream()
+          .flatMap(fallback -> resolveExportTarget(fallback).stream())
+          .findFirst();
+      case null, default -> Optional.empty();
+    };
   }
 
   @Override

@@ -10,6 +10,7 @@
 package org.eclipse.scout.sdk.core.typescript.model.api;
 
 import java.util.Arrays;
+import java.util.regex.Pattern;
 
 import org.eclipse.scout.sdk.core.util.CoreUtils;
 import org.eclipse.scout.sdk.core.util.SdkException;
@@ -21,6 +22,8 @@ import org.eclipse.scout.sdk.core.util.Strings;
  * See {@link #compile(CharSequence)} for examples on how to use it.
  */
 public final class JsonPointer {
+
+  private static final Pattern ARRAY_INDEX_PATTERN = Pattern.compile("0|[1-9][0-9]*");
 
   private final String[] m_tokens; // may be null
   private final CharSequence m_raw;
@@ -41,6 +44,7 @@ public final class JsonPointer {
    * <li>/obj/m~1n (slash needs to be escaped: ~1 = /, so the attributes name is "m/n")</li>
    * <li>null (points to the root)</li>
    * </ul>
+   * Trailing slashes are ignored.
    * 
    * @param pointer
    *          The pointer path. It points to the root element of the JSON structure if {@code null}.
@@ -54,6 +58,9 @@ public final class JsonPointer {
     var tokens = CoreUtils.PATH_SEGMENT_SPLIT_PATTERN.splitAsStream(pointer)
         .map(JsonPointer::decode)
         .toArray(String[]::new);
+    if (tokens.length < 1) {
+      return new JsonPointer(null, pointer); // only slashes
+    }
     if (!Strings.isEmpty(tokens[0])) {
       throw new SdkException("A non-empty JSON Pointer must begin with a slash ('/').");
     }
@@ -73,6 +80,13 @@ public final class JsonPointer {
     IJsonPointerElement element(int index);
   }
 
+  /**
+   * Resolves this pointer starting at the given element.
+   *
+   * @param start
+   *     The root element. Must not be {@code null}.
+   * @return The element this pointer refers to or {@code null} if there is no such element.
+   */
   public IJsonPointerElement find(IJsonPointerElement start) {
     var result = start;
     if (m_tokens == null || m_tokens.length < 2) {
@@ -83,63 +97,38 @@ public final class JsonPointer {
     for (var i = 1; i < numSegments; i++) { // Start with index 1, skipping the root token
       if (result.isObject()) {
         result = result.element(m_tokens[i]);
-        if (result == null) {
-          return null; // path not found
-        }
       }
       else {
-        var arrayLen = result.arrayLength();
-        if (arrayLen > 0) {
-          var index = getIndex(m_tokens[i]);
-          if (index > arrayLen) {
-            return null; // path not found
-          }
-          result = result.element(index);
-        }
-        else {
+        var index = getIndex(m_tokens[i]);
+        if (index < 0 || index >= result.arrayLength()) {
           return null; // path not found
         }
+        result = result.element(index);
+      }
+      if (result == null) {
+        return null; // path not found
       }
     }
     return result;
   }
 
+  /**
+   * @return The array index the given token represents or -1 if it is no valid array index.
+   */
   static int getIndex(String token) {
-    if (Strings.isBlank(token)) {
-      throw new SdkException("Array index format error, was '{}'.", token);
-    }
-    if ("0".equals(token)) {
-      return 0;
-    }
-    if (token.charAt(0) == '+' || token.charAt(0) == '-') {
-      throw new SdkException("Array index format error, was '{}'.", token);
+    if (!ARRAY_INDEX_PATTERN.matcher(token).matches()) {
+      return -1;
     }
     try {
       return Integer.parseInt(token);
     }
-    catch (NumberFormatException ex) {
-      throw new SdkException("Illegal integer format, was '{}'.", token, ex);
+    catch (@SuppressWarnings("unused") NumberFormatException ex) {
+      return -1; // exceeds the integer range
     }
   }
 
-  @SuppressWarnings("AssignmentToForLoopParameter")
-  static String decode(CharSequence escapedToken) {
-    var unescapedToken = new StringBuilder(escapedToken.length());
-    for (var j = 0; j < escapedToken.length(); j++) {
-      var ch = escapedToken.charAt(j);
-      if (ch == '~' && j < escapedToken.length() - 1) {
-        var ch1 = escapedToken.charAt(j + 1);
-        if (ch1 == '0') {
-          j++;
-        }
-        else if (ch1 == '1') {
-          ch = '/';
-          j++;
-        }
-      }
-      unescapedToken.append(ch);
-    }
-    return unescapedToken.toString();
+  static String decode(String escapedToken) {
+    return escapedToken.replace("~1", "/").replace("~0", "~"); // the order is relevant: ~01 is decoded to ~1
   }
 
   @Override
