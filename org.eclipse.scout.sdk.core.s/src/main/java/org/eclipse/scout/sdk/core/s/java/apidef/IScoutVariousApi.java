@@ -191,11 +191,6 @@ public interface IScoutVariousApi {
   interface VetoException extends ITypeNameSupplier {
   }
 
-  Logger Logger();
-
-  interface Logger extends ITypeNameSupplier {
-  }
-
   Mockito Mockito();
 
   interface Mockito extends ITypeNameSupplier {

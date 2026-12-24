@@ -9,25 +9,30 @@
  */
 package org.eclipse.scout.sdk.s2e.ui.internal.template.ast;
 
+import static java.util.Comparator.comparing;
+import static java.util.stream.Collectors.toSet;
+
 import java.util.Arrays;
+import java.util.Collection;
 import java.util.List;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+import java.util.stream.Stream;
 
 import org.eclipse.jdt.core.dom.ASTNode;
 import org.eclipse.jdt.core.dom.Block;
+import org.eclipse.jdt.core.dom.BodyDeclaration;
 import org.eclipse.jdt.core.dom.Expression;
+import org.eclipse.jdt.core.dom.MethodDeclaration;
 import org.eclipse.jdt.core.dom.Modifier.ModifierKeyword;
 import org.eclipse.jdt.core.dom.QualifiedType;
 import org.eclipse.jdt.core.dom.SimpleName;
 import org.eclipse.jdt.core.dom.TypeDeclaration;
-import org.eclipse.jdt.core.dom.VariableDeclarationFragment;
 import org.eclipse.jdt.core.dom.rewrite.ITrackedNodePosition;
-import org.eclipse.scout.sdk.core.java.model.api.IField;
-import org.eclipse.scout.sdk.core.java.model.api.IMethod;
-import org.eclipse.scout.sdk.core.java.model.api.IType;
+import org.eclipse.scout.sdk.core.java.JavaTypes;
 import org.eclipse.scout.sdk.core.java.model.api.PropertyBean;
-import org.eclipse.scout.sdk.core.s.structured.StructuredType;
+import org.eclipse.scout.sdk.core.s.ISdkConstants;
 import org.eclipse.scout.sdk.core.util.Ensure;
-import org.eclipse.scout.sdk.s2e.environment.EclipseEnvironment;
 import org.eclipse.scout.sdk.s2e.util.ast.AstUtils;
 
 /**
@@ -37,6 +42,9 @@ import org.eclipse.scout.sdk.s2e.util.ast.AstUtils;
  */
 @SuppressWarnings("unchecked")
 public class AstInnerTypeGetterBuilder extends AstMethodBuilder<AstInnerTypeGetterBuilder> {
+
+  private static final List<String> PROPERTY_METHOD_PREFIXES = List.of("get", "is", "set", "add", "remove", "clear", "delete");
+  private static final Pattern PROPERTY_METHOD_REGEX = Pattern.compile('(' + String.join("|", PROPERTY_METHOD_PREFIXES) + ")(.*)");
 
   private String m_innerTypeFindMethodName;
   private Expression m_leftHandSideExpression;
@@ -150,7 +158,7 @@ public class AstInnerTypeGetterBuilder extends AstMethodBuilder<AstInnerTypeGett
 
   @Override
   protected void insertMethod() {
-    var methodSibling = getSiblingForGetter(get().getName().getIdentifier(), getDeclaringType(), getFactory().getScoutElementProvider());
+    var methodSibling = getSiblingForGetter(get().getName().getIdentifier(), getDeclaringType());
     var rewrite = getFactory().getRewrite().getListRewrite(getDeclaringType(), getDeclaringType().getBodyDeclarationsProperty());
     if (methodSibling == null) {
       List<?> originalList = rewrite.getOriginalList();
@@ -166,41 +174,77 @@ public class AstInnerTypeGetterBuilder extends AstMethodBuilder<AstInnerTypeGett
     }
   }
 
-  protected static ASTNode getSiblingForGetter(String getterName, TypeDeclaration declaringType, EclipseEnvironment scoutElementProvider) {
-    var t = Ensure.notNull(AstUtils.getTypeBinding(declaringType));
-    var jdtTypeToScoutType = scoutElementProvider.toScoutType(t);
-    var structuredForm = StructuredType.of(jdtTypeToScoutType);
-    var methodSibling = structuredForm.getSiblingMethodFieldGetter(getterName);
-    //noinspection IfCanBeSwitch
-    if (methodSibling == null) {
-      return null;
+  /**
+   * @return The member before which the getter with given name should be inserted or {@code null} if there is no such
+   *         member.
+   */
+  static BodyDeclaration getSiblingForGetter(String getterName, TypeDeclaration declaringType) {
+    var innerTypeNames = recursiveInnerTypes(declaringType)
+        .map(innerType -> innerType.getName().getIdentifier())
+        .collect(toSet());
+    var innerTypeGetters = Arrays.stream(declaringType.getMethods())
+        .filter(method -> hasPrefix(method, PropertyBean.GETTER_PREFIX) && innerTypeNames.contains(nameOf(method).substring(PropertyBean.GETTER_PREFIX.length())))
+        .sorted(comparing(AstInnerTypeGetterBuilder::nameOf).thenComparingInt(method -> method.parameters().size()))
+        .toList();
+    if (!innerTypeGetters.isEmpty()) {
+      return innerTypeGetters.stream()
+          .filter(method -> nameOf(method).compareTo(getterName) > 0)
+          .findFirst()
+          .orElseGet(innerTypeGetters::getLast);
     }
 
-    if (methodSibling instanceof IMethod) {
-      var sigOfSiblingMethod = ((IMethod) methodSibling).identifier(true);
-      return Arrays.stream(declaringType.getMethods())
-          .filter(methodDeclaration -> sigOfSiblingMethod.equals(AstUtils.createMethodIdentifier(methodDeclaration)))
-          .findFirst()
-          .orElse(null);
+    var otherMethods = Arrays.stream(declaringType.getMethods())
+        .filter(method -> isInsertPositionCandidate(method, innerTypeNames))
+        .toList();
+    return otherMethods.stream()
+        .filter(method -> propertyMethodMatcher(method).matches())
+        .min(comparing(AstInnerTypeGetterBuilder::propertyNameOf)
+            .thenComparingInt(AstInnerTypeGetterBuilder::propertyPrefixOrderOf)
+            .thenComparingInt(method -> method.parameters().size()))
+        .or(() -> otherMethods.stream().findFirst())
+        .map(BodyDeclaration.class::cast)
+        .or(() -> Arrays.stream(declaringType.getTypes()).findFirst())
+        .orElse(null);
+  }
+
+  private static Stream<TypeDeclaration> recursiveInnerTypes(TypeDeclaration type) {
+    return Arrays.stream(type.getTypes())
+        .flatMap(innerType -> Stream.concat(Stream.of(innerType), recursiveInnerTypes(innerType)));
+  }
+
+  /**
+   * Constructors, Scout config methods, form start methods, overridden methods and FormData properties are no candidates.
+   */
+  private static boolean isInsertPositionCandidate(MethodDeclaration method, Collection<String> innerTypeNames) {
+    if (method.isConstructor() || hasPrefix(method, "getConfigured") || hasPrefix(method, "exec")) {
+      return false;
     }
-    else if (methodSibling instanceof IField) {
-      var elemName = methodSibling.elementName();
-      for (var field : declaringType.getFields()) {
-        List<VariableDeclarationFragment> fragments = field.fragments();
-        for (var fragment : fragments) {
-          if (elemName.equals(fragment.getName().getIdentifier())) {
-            return field;
-          }
-        }
-      }
+    if (hasPrefix(method, "start") && innerTypeNames.contains(nameOf(method).substring("start".length()) + ISdkConstants.SUFFIX_FORM_HANDLER)) {
+      return false;
     }
-    else if (methodSibling instanceof IType) {
-      var elemName = methodSibling.elementName();
-      return Arrays.stream(declaringType.getTypes())
-          .filter(innerType -> elemName.equals(innerType.getName().getIdentifier()))
-          .findFirst()
-          .orElse(null);
-    }
-    return null;
+    return AstUtils.getAnnotations(method).stream()
+        .map(annotation -> JavaTypes.simpleName(annotation.getTypeName().getFullyQualifiedName()))
+        .noneMatch(name -> "Override".equals(name) || "FormData".equals(name));
+  }
+
+  private static boolean hasPrefix(MethodDeclaration method, String prefix) {
+    var name = nameOf(method);
+    return name.length() > prefix.length() && name.startsWith(prefix);
+  }
+
+  private static String nameOf(MethodDeclaration method) {
+    return method.getName().getIdentifier();
+  }
+
+  private static Matcher propertyMethodMatcher(MethodDeclaration method) {
+    return PROPERTY_METHOD_REGEX.matcher(nameOf(method));
+  }
+
+  private static String propertyNameOf(MethodDeclaration method) {
+    return propertyMethodMatcher(method).replaceFirst("$2");
+  }
+
+  private static int propertyPrefixOrderOf(MethodDeclaration method) {
+    return PROPERTY_METHOD_PREFIXES.indexOf(propertyMethodMatcher(method).replaceFirst("$1"));
   }
 }

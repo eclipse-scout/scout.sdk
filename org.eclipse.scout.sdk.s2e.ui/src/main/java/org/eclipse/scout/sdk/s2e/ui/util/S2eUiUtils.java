@@ -431,7 +431,7 @@ public final class S2eUiUtils {
               addAll(result, icu.getTypes());
             }
             catch (JavaModelException e) {
-              SdkLog.warning("Unable to wellform types in compilation unit {}. Skipping.", icu.getElementName(), e);
+              SdkLog.warning("Unable to get types in compilation unit {}. Skipping.", icu.getElementName(), e);
             }
           }
         }

@@ -3992,20 +3992,6 @@ public interface Scout242Api extends IScoutApi, IScoutSessionApi {
     }
   }
 
-  IScoutVariousApi.Logger LOGGER = new Logger();
-
-  @Override
-  default IScoutVariousApi.Logger Logger() {
-    return LOGGER;
-  }
-
-  class Logger implements IScoutVariousApi.Logger {
-    @Override
-    public String fqn() {
-      return "org.slf4j.Logger";
-    }
-  }
-
   IScoutVariousApi.Mockito MOCKITO = new Mockito();
 
   @Override

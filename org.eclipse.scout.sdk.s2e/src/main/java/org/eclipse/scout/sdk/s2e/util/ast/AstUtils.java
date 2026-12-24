@@ -9,15 +9,12 @@
  */
 package org.eclipse.scout.sdk.s2e.util.ast;
 
-import static java.util.stream.Collectors.toList;
-
 import java.lang.reflect.InvocationTargetException;
 import java.util.ArrayDeque;
 import java.util.Arrays;
 import java.util.Deque;
 import java.util.HashSet;
 import java.util.Iterator;
-import java.util.List;
 import java.util.Set;
 import java.util.function.Predicate;
 
@@ -30,10 +27,8 @@ import org.eclipse.jdt.core.dom.Annotation;
 import org.eclipse.jdt.core.dom.BodyDeclaration;
 import org.eclipse.jdt.core.dom.CompilationUnit;
 import org.eclipse.jdt.core.dom.ITypeBinding;
-import org.eclipse.jdt.core.dom.MethodDeclaration;
 import org.eclipse.jdt.core.dom.Modifier;
 import org.eclipse.jdt.core.dom.SimpleName;
-import org.eclipse.jdt.core.dom.SingleVariableDeclaration;
 import org.eclipse.jdt.core.dom.Type;
 import org.eclipse.jdt.core.dom.TypeDeclaration;
 import org.eclipse.jdt.internal.compiler.lookup.CompilationUnitScope;
@@ -243,22 +238,6 @@ public final class AstUtils {
       }
     }
     return annotations;
-  }
-
-  /**
-   * Returns a unique identifier of a method. The identifier looks like 'methodName(param1DataType,param2DataType)'.
-   *
-   * @param md
-   *     The method for which the identifier should be created
-   * @return The created identifier
-   */
-  @SuppressWarnings("unchecked")
-  public static String createMethodIdentifier(MethodDeclaration md) {
-    var parameters = ((List<SingleVariableDeclaration>) md.parameters()).stream()
-        .map(SingleVariableDeclaration::getType)
-        .map(ASTNode::toString)
-        .collect(toList());
-    return JavaTypes.createMethodIdentifier(md.getName().getIdentifier(), parameters);
   }
 
   /**
