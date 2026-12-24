@@ -1,0 +1,143 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!--
+  ~ Copyright (c) 2010, 2026 BSI Business Systems Integration AG
+  ~
+  ~ This program and the accompanying materials are made
+  ~ available under the terms of the Eclipse Public License 2.0
+  ~ which is available at https://www.eclipse.org/legal/epl-2.0/
+  ~
+  ~ AI Disclosure: This file was partially AI-generated.
+  ~ The AI-generated portions are made available under CC0-1.0
+  ~ and not subject to the project's licence.
+  ~
+  ~ SPDX-License-Identifier: EPL-2.0 and CC0-1.0
+  -->
+<module name="root">
+  <export name="Base">
+    <class name="Base">
+    </class>
+  </export>
+  <export name="A">
+    <class name="A">
+      <superClass>
+        <ref module="root" name="Base"></ref>
+      </superClass>
+    </class>
+  </export>
+  <export name="AliasOfA">
+    <class name="AliasOfA">
+      <typeAlias>
+        <ref module="root" name="A"></ref>
+      </typeAlias>
+    </class>
+  </export>
+  <export name="Constants">
+    <class name="Constants">
+      <field name="string">
+        <constantValue>
+          <type>String</type>
+          <value>text</value>
+        </constantValue>
+      </field>
+      <field name="number">
+        <constantValue>
+          <type>Numeric</type>
+          <value>10</value>
+        </constantValue>
+      </field>
+      <field name="boolean">
+        <constantValue>
+          <type>Boolean</type>
+          <value>true</value>
+        </constantValue>
+      </field>
+      <field name="class">
+        <constantValue>
+          <type>ES6Class</type>
+          <value>
+            <ref module="root" name="A"></ref>
+          </value>
+        </constantValue>
+      </field>
+      <field name="array">
+        <constantValue>
+          <type>Array</type>
+          <value>
+            <constantValue>
+              <type>Numeric</type>
+              <value>1</value>
+            </constantValue>
+            <constantValue>
+              <type>Numeric</type>
+              <value>2</value>
+            </constantValue>
+          </value>
+        </constantValue>
+      </field>
+      <field name="literal">
+        <constantValue>
+          <type>ObjectLiteral</type>
+          <value>
+            <objectLiteral>
+              <property name="list">
+                <constantValue>
+                  <type>Array</type>
+                  <value>
+                    <constantValue>
+                      <type>ObjectLiteral</type>
+                      <value>
+                        <objectLiteral>
+                          <property name="name">
+                            <constantValue>
+                              <type>String</type>
+                              <value>nested</value>
+                            </constantValue>
+                          </property>
+                        </objectLiteral>
+                      </value>
+                    </constantValue>
+                  </value>
+                </constantValue>
+              </property>
+            </objectLiteral>
+          </value>
+        </constantValue>
+      </field>
+    </class>
+  </export>
+  <export name="Types">
+    <class name="Types">
+      <field name="primitive">
+        <dataType>string</dataType>
+      </field>
+      <field name="a">
+        <dataType>
+          <ref module="root" name="A"></ref>
+        </dataType>
+      </field>
+      <field name="generic">
+        <dataType>
+          <ref module="root" name="Base">
+            <typeArgument>string</typeArgument>
+          </ref>
+        </dataType>
+      </field>
+      <field name="sameGeneric">
+        <dataType>
+          <ref module="root" name="Base">
+            <typeArgument>string</typeArgument>
+          </ref>
+        </dataType>
+      </field>
+      <field name="typeOf">
+        <dataType>
+          <typeOf>
+            <ref module="root" name="Types">
+              <field name="a"></field>
+            </ref>
+          </typeOf>
+        </dataType>
+      </field>
+    </class>
+  </export>
+</module>

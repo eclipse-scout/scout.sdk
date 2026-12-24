@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2023 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -13,6 +13,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import java.util.List;
 
+import org.eclipse.scout.sdk.core.model.query.IQuery;
 import org.eclipse.scout.sdk.core.typescript.model.api.INodeElement;
 import org.eclipse.scout.sdk.core.typescript.model.api.INodeModule;
 import org.eclipse.scout.sdk.core.typescript.testing.ExtendWithNodeModules;
@@ -23,90 +24,24 @@ public class DependencyQueryTest {
 
   @Test
   public void testWithSelf(INodeModule root) {
-    var directDependenciesWithSelf = root.packageJson()
-        .dependencies()
-        .withSelf(true)
-        .stream()
-        .map(INodeElement::name)
-        .toList();
-    assertEquals(List.of("root", "a", "b", "c", "d"), directDependenciesWithSelf);
-
-    var directDependenciesWithSelfAndName = root.packageJson()
-        .dependencies()
-        .withSelf(true)
-        .withName("root")
-        .stream()
-        .map(INodeElement::name)
-        .toList();
-    assertEquals(List.of("root"), directDependenciesWithSelfAndName);
-
-    var directDependenciesWithSelfAndNameNotFound = root.packageJson()
-        .dependencies()
-        .withSelf(true)
-        .withName("notExisting")
-        .stream()
-        .map(INodeElement::name)
-        .toList();
-    assertEquals(List.of(), directDependenciesWithSelfAndNameNotFound);
+    assertNames(root.packageJson().dependencies().withSelf(true), "root", "a", "b", "c", "d");
+    assertNames(root.packageJson().dependencies().withSelf(true).withName("root"), "root");
+    assertNames(root.packageJson().dependencies().withSelf(true).withName("notExisting"));
   }
 
   @Test
   public void testOnlyDirect(INodeModule root) {
-    var directDependencies = root.packageJson()
-        .dependencies()
-        .stream()
-        .map(INodeElement::name)
-        .toList();
-    assertEquals(List.of("a", "b", "c", "d"), directDependencies);
-
-    var directDependenciesWithName = root.packageJson()
-        .dependencies()
-        .withName("d")
-        .stream()
-        .map(INodeElement::name)
-        .toList();
-    assertEquals(List.of("d"), directDependenciesWithName);
-
-    var directDependenciesWithNameNotFound = root.packageJson()
-        .dependencies()
-        .withName("notExisting")
-        .stream()
-        .map(INodeElement::name)
-        .toList();
-    assertEquals(List.of(), directDependenciesWithNameNotFound);
+    assertNames(root.packageJson().dependencies(), "a", "b", "c", "d");
+    assertNames(root.packageJson().dependencies().withName("d"), "d");
+    assertNames(root.packageJson().dependencies().withName("notExisting"));
   }
 
   @Test
   public void testRecursive(INodeModule root) {
-    var recursiveDependencies = root.packageJson()
-        .dependencies()
-        .withRecursive(true)
-        .withSelf(true)
-        .stream()
-        .map(INodeElement::name)
-        .toList();
-    assertEquals(List.of("root", "a", "b", "c", "d", "1", "2", "3", "1_1",
-        "1_2", "1_3", "3_1", "3_2", "1_3_1", "@eclipse-scout/core", "1_3_3", "1_3_2_1", "1_3_2_2", "1_3_3_1"), recursiveDependencies);
-
-    var recursiveDependenciesWithName = root.packageJson()
-        .dependencies()
-        .withRecursive(true)
-        .withSelf(true)
-        .withName("1_3_3_1")
-        .stream()
-        .map(INodeElement::name)
-        .toList();
-    assertEquals(List.of("1_3_3_1"), recursiveDependenciesWithName);
-
-    var recursiveDependenciesWithNameNotFound = root.packageJson()
-        .dependencies()
-        .withRecursive(true)
-        .withSelf(true)
-        .withName("notExisting")
-        .stream()
-        .map(INodeElement::name)
-        .toList();
-    assertEquals(List.of(), recursiveDependenciesWithNameNotFound);
+    assertNames(root.packageJson().dependencies().withRecursive(true).withSelf(true),
+        "root", "a", "b", "c", "d", "1", "2", "3", "1_1", "1_2", "1_3", "3_1", "3_2", "1_3_1", "@eclipse-scout/core", "1_3_3", "1_3_2_1", "1_3_2_2", "1_3_3_1");
+    assertNames(root.packageJson().dependencies().withRecursive(true).withSelf(true).withName("1_3_3_1"), "1_3_3_1");
+    assertNames(root.packageJson().dependencies().withRecursive(true).withSelf(true).withName("notExisting"));
   }
 
   @Test
@@ -118,14 +53,11 @@ public class DependencyQueryTest {
         .withName("@eclipse-scout/core")
         .first().orElseThrow();
     core.packageJson().spi().dependencies().add(root.spi()); // build cycle
-    var recursiveDependencies = root.packageJson()
-        .dependencies()
-        .withRecursive(true)
-        .withSelf(true)
-        .stream()
-        .map(INodeElement::name)
-        .toList();
-    assertEquals(List.of("root", "a", "b", "c", "d", "1", "2", "3", "1_1",
-        "1_2", "1_3", "3_1", "3_2", "1_3_1", "@eclipse-scout/core", "1_3_3", "1_3_2_1", "1_3_2_2", "1_3_3_1"), recursiveDependencies);
+    assertNames(root.packageJson().dependencies().withRecursive(true).withSelf(true),
+        "root", "a", "b", "c", "d", "1", "2", "3", "1_1", "1_2", "1_3", "3_1", "3_2", "1_3_1", "@eclipse-scout/core", "1_3_3", "1_3_2_1", "1_3_2_2", "1_3_3_1");
+  }
+
+  private static void assertNames(IQuery<? extends INodeElement> query, String... expectedNames) {
+    assertEquals(List.of(expectedNames), query.stream().map(INodeElement::name).toList());
   }
 }

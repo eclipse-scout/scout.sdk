@@ -94,26 +94,21 @@ public class TestingPackageJsonSpi extends AbstractNodeElementSpi<IPackageJson> 
   }
 
   private Object extractValue(JsonValue val) {
-    if (val == null || val.getValueType() == ValueType.NULL) {
-      return null;
-    }
-    if (val.getValueType() == ValueType.OBJECT) {
-      var result = new LinkedHashMap<String, Object>();
-      val.asJsonObject().forEach((name, value) -> result.put(name, extractValue(value)));
-      return result;
-    }
-    if (val.getValueType() == ValueType.ARRAY) {
-      return val.asJsonArray().stream()
+    return switch (val.getValueType()) {
+      case OBJECT -> {
+        var result = new LinkedHashMap<String, Object>();
+        val.asJsonObject().forEach((name, value) -> result.put(name, extractValue(value)));
+        yield result;
+      }
+      case ARRAY -> val.asJsonArray().stream()
           .map(this::extractValue)
           .toList();
-    }
-    if (val.getValueType() == ValueType.STRING) {
-      return ((JsonString) val).getString();
-    }
-    if (val.getValueType() == ValueType.NUMBER) {
-      return ((JsonNumber) val).bigDecimalValue();
-    }
-    return val.getValueType() != ValueType.FALSE;
+      case STRING -> ((JsonString) val).getString();
+      case NUMBER -> ((JsonNumber) val).bigDecimalValue();
+      case TRUE -> true;
+      case FALSE -> false;
+      case NULL -> null;
+    };
   }
 
   @Override
@@ -160,15 +155,7 @@ public class TestingPackageJsonSpi extends AbstractNodeElementSpi<IPackageJson> 
 
     @Override
     public IJsonPointerElement element(int index) {
-      var arr = m_value.asJsonArray();
-      if (index >= arr.size()) {
-        return null;
-      }
-      var value = arr.get(index);
-      if (value == null) {
-        return null;
-      }
-      return new P_JakartaJsonPointerElement(value);
+      return new P_JakartaJsonPointerElement(m_value.asJsonArray().get(index));
     }
   }
 }

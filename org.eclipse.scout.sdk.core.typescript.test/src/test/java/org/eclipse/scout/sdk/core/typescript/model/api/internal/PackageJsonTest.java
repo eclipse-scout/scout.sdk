@@ -18,8 +18,11 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
+import java.math.BigDecimal;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Arrays;
+import java.util.Collections;
 import java.util.Optional;
 
 import org.eclipse.scout.sdk.core.typescript.model.api.IPackageJson;
@@ -88,6 +91,17 @@ public class PackageJsonTest {
     assertMain("other.js", "{'module': '', 'main': 'other.js'}", dir);
     assertMain("lib/missing", "{'main': 'lib/missing'}", dir);
     assertMain(null, "{'main': ''}", dir);
+  }
+
+  @Test
+  public void testPropertyTypes(@TempDir Path dir) throws IOException {
+    Files.writeString(dir.resolve(IPackageJson.FILE_NAME), "{\"a\": [true, false, null, 1.5, \"text\", {\"b\": null}]}");
+    var packageJson = TestingPackageJsonHelper.parse(dir);
+    var expected = Arrays.asList(true, false, null, new BigDecimal("1.5"), "text", Collections.singletonMap("b", null));
+    assertEquals(expected, packageJson.findPropertyAsArray(JsonPointer.compile("/a")).orElseThrow());
+    assertEquals(Optional.of(true), packageJson.findPropertyAsBoolean(JsonPointer.compile("/a/0")));
+    assertEquals(Optional.of("text"), packageJson.findPropertyAsString(JsonPointer.compile("/a/4")));
+    assertTrue(packageJson.findPropertyAsString(JsonPointer.compile("/a/6")).isEmpty());
   }
 
   private static void assertMain(String expected, String json, Path dir) throws IOException {

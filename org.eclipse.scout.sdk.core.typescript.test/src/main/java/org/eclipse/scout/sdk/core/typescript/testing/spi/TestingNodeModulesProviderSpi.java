@@ -11,9 +11,9 @@ package org.eclipse.scout.sdk.core.typescript.testing.spi;
 
 import static java.util.Collections.emptyList;
 import static java.util.stream.Collectors.toCollection;
-import static java.util.stream.Collectors.toList;
 import static java.util.stream.Collectors.toMap;
 import static java.util.stream.Collectors.toSet;
+import static org.eclipse.scout.sdk.core.util.Ensure.newFail;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
@@ -28,13 +28,16 @@ import java.nio.file.Path;
 import java.util.AbstractMap.SimpleEntry;
 import java.util.Collection;
 import java.util.Collections;
-import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Predicate;
+import java.util.function.Supplier;
+import java.util.stream.Stream;
 
 import org.eclipse.scout.sdk.core.typescript.TypeScriptTypes;
 import org.eclipse.scout.sdk.core.typescript.model.api.IConstantValue;
@@ -43,8 +46,8 @@ import org.eclipse.scout.sdk.core.typescript.model.api.IDataType;
 import org.eclipse.scout.sdk.core.typescript.model.api.IDataType.DataTypeFlavor;
 import org.eclipse.scout.sdk.core.typescript.model.api.IES6Class;
 import org.eclipse.scout.sdk.core.typescript.model.api.INodeElement;
+import org.eclipse.scout.sdk.core.typescript.model.api.INodeElement.ExportType;
 import org.eclipse.scout.sdk.core.typescript.model.api.INodeModule;
-import org.eclipse.scout.sdk.core.typescript.model.api.IObjectLiteral;
 import org.eclipse.scout.sdk.core.typescript.model.api.Modifier;
 import org.eclipse.scout.sdk.core.typescript.model.api.internal.ES6ClassImplementor;
 import org.eclipse.scout.sdk.core.typescript.model.api.internal.FieldImplementor;
@@ -65,9 +68,11 @@ import org.eclipse.scout.sdk.core.typescript.model.spi.ObjectLiteralSpi;
 import org.eclipse.scout.sdk.core.typescript.model.spi.PackageJsonSpi;
 import org.eclipse.scout.sdk.core.typescript.model.spi.TypeOfSpi;
 import org.eclipse.scout.sdk.core.util.Ensure;
+import org.eclipse.scout.sdk.core.util.FinalValue;
 import org.eclipse.scout.sdk.core.util.SdkException;
 import org.eclipse.scout.sdk.core.util.Strings;
 import org.eclipse.scout.sdk.core.util.Xml;
+import org.mockito.stubbing.Answer;
 import org.w3c.dom.Element;
 import org.w3c.dom.Node;
 
@@ -92,43 +97,42 @@ public class TestingNodeModulesProviderSpi implements NodeModulesProviderSpi {
   public static final String TAG_NAME_TYPE = "type";
   public static final String TAG_NAME_VALUE = "value";
 
-  private final Map<String, Optional<NodeModuleSpi>> m_modules = new HashMap<>();
+  private final Map<String, P_ModuleEntry> m_modules = new ConcurrentHashMap<>();
 
   @Override
   public Optional<NodeModuleSpi> create(Path xmlFile) {
     try {
       var rootElement = Xml.get(xmlFile).getDocumentElement();
       Ensure.isTrue(TAG_NAME_MODULE.equals(rootElement.getLocalName()), "Wrong root tag. Expected: '{}'.", TAG_NAME_MODULE);
-      return getOrCreateModule(rootElement);
+      return Optional.of(getOrCreateModule(rootElement, xmlFile));
     }
     catch (IOException e) {
       throw new SdkException("Error reading XML file '{}'.", xmlFile, e);
     }
   }
 
+  /**
+   * Removes all modules defined in the given XML file.
+   */
   @Override
   public Set<NodeModuleSpi> remove(Path changedPath) {
-    var keysToRemove = m_modules
-        .keySet().stream()
-        .filter(changedPath::startsWith)
-        .collect(toSet());
-    return keysToRemove.stream()
-        .map(m_modules::remove)
-        .filter(Objects::nonNull)
-        .flatMap(Optional::stream)
-        .collect(toSet());
+    return removeModules(entry -> changedPath.equals(entry.xmlFile()));
   }
 
   @Override
   public Set<NodeModuleSpi> clear() {
-    var removed = m_modules.values().stream()
-        .flatMap(Optional::stream)
-        .collect(toSet());
-    m_modules.clear();
-    return removed;
+    return removeModules(entry -> true);
   }
 
-  private Optional<NodeModuleSpi> getOrCreateModule(Element moduleElement) {
+  private Set<NodeModuleSpi> removeModules(Predicate<P_ModuleEntry> filter) {
+    return m_modules.entrySet().stream()
+        .filter(e -> filter.test(e.getValue()))
+        .filter(e -> m_modules.remove(e.getKey(), e.getValue()))
+        .map(e -> e.getValue().module())
+        .collect(toSet());
+  }
+
+  private NodeModuleSpi getOrCreateModule(Element moduleElement, Path xmlFile) {
     var name = Ensure.notBlank(moduleElement.getAttribute("name"));
     var version = Strings.notBlank(moduleElement.getAttribute("version")).orElse("0.0.1");
     var index = Xml.firstChildElement(moduleElement, TAG_NAME_INDEX)
@@ -136,29 +140,26 @@ public class TestingNodeModulesProviderSpi implements NodeModulesProviderSpi {
         .orElse(null);
     var subModules = Xml.childElementsWithTagName(moduleElement, TAG_NAME_MODULE);
     var exports = Xml.childElementsWithTagName(moduleElement, TAG_NAME_EXPORT);
-    return getOrCreateModule(name, version, index, subModules, exports);
+    return getOrCreateModule(name, version, index, subModules, exports, xmlFile);
   }
 
   public Optional<NodeModuleSpi> getOrCreateModule(String name, String version) {
-    return getOrCreateModule(name, version, null, emptyList(), emptyList());
+    return Optional.of(getOrCreateModule(name, version, null, emptyList(), emptyList(), null));
   }
 
-  private Optional<NodeModuleSpi> getOrCreateModule(String name, String version, CharSequence index, Collection<Element> subModules, Collection<Element> exports) {
-    var module = m_modules.get(name);
-    if (module != null) {
-      return module;
+  private NodeModuleSpi getOrCreateModule(String name, String version, CharSequence index, Collection<Element> subModules, Collection<Element> exports, Path xmlFile) {
+    var existing = m_modules.get(name);
+    if (existing != null) {
+      return existing.module();
     }
-
-    module = Optional.of(createModule(name, version, index, subModules, exports));
-    m_modules.put(name, module);
-    return module;
+    var created = new P_ModuleEntry(createModule(name, version, index, subModules, exports, xmlFile), xmlFile);
+    return Objects.requireNonNullElse(m_modules.putIfAbsent(name, created), created).module();
   }
 
-  private NodeModuleSpi createModule(String name, String version, CharSequence index, Collection<Element> subModules, Collection<Element> exports) {
+  private NodeModuleSpi createModule(String name, String version, CharSequence index, Collection<Element> subModules, Collection<Element> exports, Path xmlFile) {
     var moduleSpi = createNodeModule(name, version, index);
     var dependencies = subModules.stream()
-        .map(this::getOrCreateModule)
-        .flatMap(Optional::stream)
+        .map(subModule -> getOrCreateModule(subModule, xmlFile))
         .collect(toCollection(LinkedHashSet::new));
     var packageJsonSpi = moduleSpi.packageJson();
     when(packageJsonSpi.dependencies()).thenReturn(dependencies);
@@ -190,7 +191,8 @@ public class TestingNodeModulesProviderSpi implements NodeModulesProviderSpi {
         """.formatted(name, version);
     when(packageJsonSpi.getString(eq("name"))).thenReturn(name);
     when(packageJsonSpi.getString(eq("version"))).thenReturn(version);
-    when(packageJsonSpi.content()).thenReturn(new ByteArrayInputStream(packageJsonContent.getBytes(StandardCharsets.UTF_8)));
+    when(packageJsonSpi.content()).thenAnswer(invocation -> new ByteArrayInputStream(packageJsonContent.getBytes(StandardCharsets.UTF_8)));
+    when(packageJsonSpi.source()).thenCallRealMethod();
 
     var packageJsonApi = new PackageJsonImplementor(packageJsonSpi) {
       @Override
@@ -220,25 +222,23 @@ public class TestingNodeModulesProviderSpi implements NodeModulesProviderSpi {
     when(spi.flavor()).thenReturn(DataTypeFlavor.Single);
     when(spi.withoutTypeArguments()).thenReturn(spi);
     when(spi.containingModule()).thenReturn(moduleSpi);
-    when(spi.createDataType(anyString())).thenAnswer(invocation -> {
-      String dataTypeName = invocation.getArgument(0);
-      var factory = (TestingNodeElementFactorySpi) moduleSpi.nodeElementFactory();
-      return factory.getOrCreateDataTypeSpi(dataTypeName);
-    });
+    when(spi.exportType()).thenReturn(ExportType.NAMED);
+    when(spi.createDataType(anyString())).thenAnswer(invocation -> getOrCreateDataType(invocation.getArgument(0), moduleSpi));
     var isEnum = Boolean.parseBoolean(classElement.getAttribute("enum"));
     when(spi.isEnum()).thenReturn(isEnum);
-    var typeAliasElement = Xml.firstChildElement(classElement, TAG_NAME_TYPE_ALIAS).orElse(null);
-    when(spi.isTypeAlias()).thenReturn(typeAliasElement != null);
-    when(spi.aliasedDataType()).thenAnswer(invocation -> Optional.ofNullable(resolveAliasedType(typeAliasElement, moduleSpi)));
+    var typeAliasElement = Xml.firstChildElement(classElement, TAG_NAME_TYPE_ALIAS);
+    when(spi.isTypeAlias()).thenReturn(typeAliasElement.isPresent());
+    when(spi.aliasedDataType()).thenAnswer(cached(() -> typeAliasElement.map(alias -> resolveDataType(alias, moduleSpi))));
+    when(spi.childTypes()).thenAnswer(invocation -> spi.aliasedDataType().stream().toList());
 
     var fields = Xml.childElementsWithTagName(classElement, TAG_NAME_FIELD).stream()
         .map(f -> createField(f, moduleSpi))
-        .collect(toList());
+        .toList();
     when(spi.fields()).thenReturn(fields);
 
     var superClassRef = Xml.firstChildElement(classElement, TAG_NAME_SUPER_CLASS)
-        .flatMap(sc -> Xml.firstChildElement(sc, TAG_NAME_REF));
-    when(spi.superClass()).thenAnswer(invocation -> superClassRef.map(ref -> resolveRefSpi(ref, moduleSpi, ES6ClassSpi.class)));
+        .map(superClass -> requiredChild(superClass, TAG_NAME_REF));
+    when(spi.superClass()).thenAnswer(cached(() -> superClassRef.map(ref -> resolveRefSpi(ref, moduleSpi, ES6ClassSpi.class))));
 
     createContainingFile(classElement, spi);
 
@@ -251,6 +251,7 @@ public class TestingNodeModulesProviderSpi implements NodeModulesProviderSpi {
     when(spi.name()).thenReturn(name);
     var result = new FieldImplementor(spi);
     when(spi.api()).thenReturn(result);
+    when(spi.exportType()).thenReturn(ExportType.NONE);
     when(spi.containingModule()).thenReturn(moduleSpi);
 
     var modifiers = Xml.childElementsWithTagName(fieldElement, TAG_NAME_MODIFIER).stream()
@@ -266,7 +267,8 @@ public class TestingNodeModulesProviderSpi implements NodeModulesProviderSpi {
       when(spi.dataType()).thenAnswer(invocation -> constantValue.dataType().map(IDataType::spi).orElse(null));
     }
     else {
-      createDataType(fieldElement, spi, moduleSpi);
+      Xml.firstChildElement(fieldElement, TAG_NAME_DATA_TYPE)
+          .ifPresent(dataType -> when(spi.dataType()).thenAnswer(cached(() -> resolveDataType(dataType, moduleSpi))));
     }
     createContainingFile(fieldElement, spi);
 
@@ -281,19 +283,8 @@ public class TestingNodeModulesProviderSpi implements NodeModulesProviderSpi {
     var exportName = exportElement.getAttribute("name");
     var referencedElement = Xml.firstChildElement(exportElement, TAG_NAME_CLASS)
         .<NodeElementSpi> map(c -> createClass(c, moduleSpi))
-        .or(() -> Xml.firstChildElement(exportElement, TAG_NAME_FUNCTION)
-            .map(f -> createFunction(f, moduleSpi)))
-        .orElseThrow(); // currently only classes can be exported and must be present
+        .orElseGet(() -> createFunction(requiredChild(exportElement, TAG_NAME_FUNCTION), moduleSpi));
     return new SimpleEntry<>(referencedElement, Collections.singleton(exportName));
-  }
-
-  @SuppressWarnings("TypeMayBeWeakened")
-  private static void createDataType(Element dataTypeOwnerElement, DataTypeOwnerSpi spi, NodeModuleSpi moduleSpi) {
-    var dataTypeElement = Xml.firstChildElement(dataTypeOwnerElement, TAG_NAME_DATA_TYPE);
-
-    dataTypeElement
-        .flatMap(sc -> Xml.firstChildElement(sc, TAG_NAME_REF))
-        .ifPresent(ref -> when(spi.dataType()).thenAnswer(invocation -> resolveRefSpi(ref, moduleSpi, ES6ClassSpi.class)));
   }
 
   private static FunctionSpi createFunction(Element functionElement, NodeModuleSpi moduleSpi) {
@@ -302,6 +293,7 @@ public class TestingNodeModulesProviderSpi implements NodeModulesProviderSpi {
     when(spi.name()).thenReturn(name);
     var result = new FunctionImplementor(spi);
     when(spi.api()).thenReturn(result);
+    when(spi.exportType()).thenReturn(ExportType.NAMED);
     when(spi.containingModule()).thenReturn(moduleSpi);
 
     var resultingObjectLiteral = Xml.firstChildElement(functionElement, TAG_NAME_OBJECT_LITERAL)
@@ -319,18 +311,14 @@ public class TestingNodeModulesProviderSpi implements NodeModulesProviderSpi {
     var result = new ObjectLiteralImplementor(spi);
     when(spi.api()).thenReturn(result);
     when(spi.containingModule()).thenReturn(moduleSpi);
-    when(spi.createDataType(anyString())).thenAnswer(invocation -> {
-      String name = invocation.getArgument(0);
-      var factory = (TestingNodeElementFactorySpi) moduleSpi.nodeElementFactory();
-      return factory.getOrCreateDataTypeSpi(name);
-    });
+    when(spi.exportType()).thenReturn(ExportType.NONE);
+    when(spi.createDataType(anyString())).thenAnswer(invocation -> getOrCreateDataType(invocation.getArgument(0), moduleSpi));
 
     var properties = Xml.childElementsWithTagName(objectLiteralElement, TAG_NAME_PROPERTY).stream()
-        .flatMap(prop -> Xml.firstChildElement(prop, TAG_NAME_CONSTANT_VALUE)
-            .map(cv -> {
-              var name = prop.getAttribute("name");
-              return new SimpleEntry<>(name, createConstantValue(cv, moduleSpi, name));
-            }).stream())
+        .map(prop -> {
+          var name = prop.getAttribute("name");
+          return new SimpleEntry<>(name, createConstantValue(requiredChild(prop, TAG_NAME_CONSTANT_VALUE), moduleSpi, name));
+        })
         .collect(toMap(SimpleEntry::getKey, SimpleEntry::getValue, (a, b) -> b, LinkedHashMap::new));
     when(spi.properties()).thenReturn(properties);
 
@@ -346,140 +334,161 @@ public class TestingNodeModulesProviderSpi implements NodeModulesProviderSpi {
     when(spi.containingFile()).thenReturn(containingFile);
   }
 
-  @SuppressWarnings("TypeMayBeWeakened")
   private static IConstantValue createConstantValue(Element constantValueElement, NodeModuleSpi moduleSpi, String parentName) {
-    var constantValue = mock(IConstantValue.class);
-
     var type = Xml.firstChildElement(constantValueElement, TAG_NAME_TYPE)
         .map(Node::getTextContent)
         .map(ConstantValueType::valueOf)
         .orElse(ConstantValueType.Unknown);
-    when(constantValue.type()).thenReturn(type);
-
-    when(constantValue.dataType()).thenAnswer(invocation -> Optional.ofNullable(switch (type) {
-      case Boolean -> ((TestingNodeElementFactorySpi) moduleSpi.nodeElementFactory()).getOrCreateDataTypeSpi(TypeScriptTypes._boolean);
-      case Numeric -> ((TestingNodeElementFactorySpi) moduleSpi.nodeElementFactory()).getOrCreateDataTypeSpi(TypeScriptTypes._number);
-      case String -> ((TestingNodeElementFactorySpi) moduleSpi.nodeElementFactory()).getOrCreateDataTypeSpi(TypeScriptTypes._string);
-      case ObjectLiteral -> moduleSpi.nodeElementFactory().createObjectLiteralDataType(parentName, constantValue.asObjectLiteral().map(IObjectLiteral::spi).orElse(null));
-      default -> null;
-    }).map(DataTypeSpi::api));
-
-    var valueElement = Xml.firstChildElement(constantValueElement, TAG_NAME_VALUE).orElseThrow();
-
-    var objectLiteralElement = Optional.of(type)
-        .filter(ConstantValueType.ObjectLiteral::equals)
-        .map(t -> Xml.firstChildElement(valueElement, TAG_NAME_OBJECT_LITERAL).orElseThrow());
-    when(constantValue.asObjectLiteral()).thenAnswer(invocation -> objectLiteralElement
-        .map(ol -> createObjectLiteral(ol, moduleSpi))
-        .map(ObjectLiteralSpi::api));
-
-    when(constantValue.asBoolean()).thenReturn(Optional.of(type)
-        .filter(ConstantValueType.Boolean::equals)
-        .map(t -> Boolean.valueOf(valueElement.getTextContent())));
-
-    when(constantValue.asBigDecimal()).thenReturn(Optional.of(type)
-        .filter(ConstantValueType.Numeric::equals)
-        .map(t -> new BigDecimal(valueElement.getTextContent())));
-
-    when(constantValue.asString()).thenReturn(Optional.of(type)
-        .filter(ConstantValueType.String::equals)
-        .map(t -> valueElement.getTextContent()));
-
-    var es6ClassRef = Optional.of(type)
-        .filter(ConstantValueType.ES6Class::equals)
-        .map(t -> Xml.firstChildElement(valueElement, TAG_NAME_REF).orElseThrow());
-    when(constantValue.asES6Class()).thenAnswer(invocation -> es6ClassRef
-        .map(ref -> resolveRef(ref, moduleSpi.api(), IES6Class.class)));
-
-    var constantValueElements = Optional.of(type)
-        .filter(ConstantValueType.Array::equals)
-        .map(t -> Xml.childElementsWithTagName(valueElement, TAG_NAME_CONSTANT_VALUE));
-    when(constantValue.asArray()).thenAnswer(invocation -> constantValueElements
-        .map(cvs -> cvs.stream()
-            .map(cv -> createConstantValue(cv, moduleSpi, parentName))
-            .toArray(IConstantValue[]::new)));
-
-    return constantValue;
+    return new P_ConstantValue(type, requiredChild(constantValueElement, TAG_NAME_VALUE), moduleSpi, parentName);
   }
 
   private static <T> T resolveRefSpi(Element refElement, NodeModuleSpi moduleSpi, Class<T> expectedType) {
-    return Optional.of(resolveRef(refElement, moduleSpi.api(), INodeElement.class))
-        .map(INodeElement::spi)
-        .filter(expectedType::isInstance)
-        .map(expectedType::cast)
-        .orElseThrow();
+    return castRef(resolveRef(refElement, moduleSpi.api()).spi(), refElement, expectedType);
   }
 
-  private static <T> T resolveRef(Element refElement, INodeModule module, Class<T> expectedType) {
+  private static INodeElement resolveRef(Element refElement, INodeModule module) {
     var refModuleName = refElement.getAttribute("module");
-    var refModule = module.name().equals(refModuleName) ? module : module.packageJson().dependency(refModuleName).orElseThrow();
-    var refFieldElement = Xml.firstChildElement(refElement, TAG_NAME_FIELD).orElse(null);
+    var refModule = module.name().equals(refModuleName) ? module : module.packageJson().dependency(refModuleName)
+        .orElseThrow(() -> newFail("Module '{}' is no dependency of module '{}'.", refModuleName, module.name()));
+    var exportName = refElement.getAttribute("name");
+    var export = refModule.export(exportName)
+        .orElseThrow(() -> newFail("Module '{}' has no export '{}'.", refModuleName, exportName));
+    if (!(export instanceof IES6Class es6Class)) {
+      return export;
+    }
+
+    var refFieldElement = Xml.firstChildElement(refElement, TAG_NAME_FIELD);
+    if (refFieldElement.isPresent()) {
+      var fieldName = refFieldElement.orElseThrow().getAttribute("name");
+      return es6Class.field(fieldName)
+          .orElseThrow(() -> newFail("Class '{}' of module '{}' has no field '{}'.", exportName, refModuleName, fieldName));
+    }
+
     var typeArguments = Xml.childElementsWithTagName(refElement, TAG_NAME_TYPE_ARGUMENT).stream()
-        .map(e -> resolveTypeArgument(e, module.spi()))
-        .filter(Objects::nonNull)
+        .map(e -> resolveDataType(e, module.spi()))
         .map(DataTypeSpi::api)
-        .collect(toList());
-    return refModule.export(refElement.getAttribute("name"))
-        .map(export -> {
-          if (export instanceof IES6Class es6Class && refFieldElement != null) {
-            return es6Class.field(refFieldElement.getAttribute("name")).orElse(null);
-          }
-          if (export instanceof IES6Class es6Class && !typeArguments.isEmpty()) {
-            return module.nodeElementFactory().createClassWithTypeArguments(es6Class, typeArguments);
-          }
-          return export;
-        })
-        .filter(expectedType::isInstance)
-        .map(expectedType::cast)
-        .orElseThrow();
+        .toList();
+    return typeArguments.isEmpty() ? es6Class : module.nodeElementFactory().createClassWithTypeArguments(es6Class, typeArguments);
   }
 
-  @SuppressWarnings("TypeMayBeWeakened")
-  private static DataTypeSpi resolveAliasedType(Element typeAliasElement, NodeModuleSpi moduleSpi) {
-    if (typeAliasElement == null) {
-      return null;
-    }
-
-    var refElement = Xml.firstChildElement(typeAliasElement, TAG_NAME_REF).orElse(null);
-    if (refElement != null) {
-      return resolveRefSpi(refElement, moduleSpi, DataTypeSpi.class);
-    }
-
-    return null;
+  private static <T> T castRef(Object resolved, Element refElement, Class<T> expectedType) {
+    Ensure.isTrue(expectedType.isInstance(resolved), "Reference to '{}' of module '{}' is no {}.", refElement.getAttribute("name"), refElement.getAttribute("module"), expectedType.getSimpleName());
+    return expectedType.cast(resolved);
   }
 
-  @SuppressWarnings("TypeMayBeWeakened")
-  private static DataTypeSpi resolveTypeArgument(Element typeArgumentElement, NodeModuleSpi moduleSpi) {
-    if (typeArgumentElement == null) {
-      return null;
-    }
-
-    var refElement = Xml.firstChildElement(typeArgumentElement, TAG_NAME_REF).orElse(null);
-    if (refElement != null) {
-      return resolveRefSpi(refElement, moduleSpi, DataTypeSpi.class);
-    }
-
-    var typeOfElement = Xml.firstChildElement(typeArgumentElement, TAG_NAME_TYPE_OF).orElse(null);
-    if (typeOfElement != null) {
-      return createTypeOf(typeOfElement, moduleSpi);
-    }
-
-    return Strings.notBlank(typeArgumentElement.getTextContent())
-        .map(TestingNodeElementFactorySpi::newDataType)
-        .map(IDataType::spi)
-        .orElse(null);
+  /**
+   * @return The data type described by the content of the given element: a reference, a typeof or the name of the type.
+   */
+  private static DataTypeSpi resolveDataType(Element element, NodeModuleSpi moduleSpi) {
+    return Xml.firstChildElement(element, TAG_NAME_REF)
+        .map(ref -> resolveRefSpi(ref, moduleSpi, DataTypeSpi.class))
+        .or(() -> Xml.firstChildElement(element, TAG_NAME_TYPE_OF)
+            .map(typeOf -> createTypeOf(typeOf, moduleSpi)))
+        .or(() -> Strings.notBlank(element.getTextContent())
+            .map(name -> getOrCreateDataType(name.strip(), moduleSpi)))
+        .orElseThrow(() -> newFail("Element '{}' requires a data type.", element.getTagName()));
   }
 
-  @SuppressWarnings("TypeMayBeWeakened")
+  private static DataTypeSpi getOrCreateDataType(String name, NodeModuleSpi moduleSpi) {
+    return ((TestingNodeElementFactorySpi) moduleSpi.nodeElementFactory()).getOrCreateDataTypeSpi(name);
+  }
+
   private static TypeOfSpi createTypeOf(Element typeOfElement, NodeModuleSpi moduleSpi) {
+    var ref = requiredChild(typeOfElement, TAG_NAME_REF);
+    var name = Xml.firstChildElement(ref, TAG_NAME_FIELD)
+        .map(field -> ref.getAttribute("name") + '.' + field.getAttribute("name"))
+        .orElseGet(() -> ref.getAttribute("name"));
     var spi = mock(TypeOfSpi.class);
-    when(spi.name()).thenReturn("");
+    when(spi.name()).thenReturn("typeof " + name);
     var result = new TypeOfImplementor(spi);
     when(spi.api()).thenReturn(result);
+    when(spi.exportType()).thenReturn(ExportType.NONE);
+    when(spi.flavor()).thenReturn(DataTypeFlavor.Single);
     when(spi.containingModule()).thenReturn(moduleSpi);
 
-    when(spi.dataTypeOwner()).thenAnswer(invocation -> resolveRefSpi(Xml.firstChildElement(typeOfElement, TAG_NAME_REF).orElseThrow(), moduleSpi, DataTypeOwnerSpi.class));
+    when(spi.dataTypeOwner()).thenAnswer(cached(() -> resolveRefSpi(ref, moduleSpi, DataTypeOwnerSpi.class)));
+    when(spi.dataType()).thenCallRealMethod();
+    when(spi.childTypes()).thenAnswer(invocation -> Stream.ofNullable(spi.dataType()).toList());
 
     return spi;
+  }
+
+  private static Element requiredChild(Element parent, String tagName) {
+    return Xml.firstChildElement(parent, tagName)
+        .orElseThrow(() -> newFail("Element '{}' requires a child element '{}'.", parent.getTagName(), tagName));
+  }
+
+  /**
+   * @return An {@link Answer} that computes the value on the first call. All calls return the same instance.
+   */
+  private static <T> Answer<T> cached(Supplier<T> supplier) {
+    var value = new FinalValue<T>();
+    return invocation -> value.computeIfAbsentAndGet(supplier);
+  }
+
+  private record P_ModuleEntry(NodeModuleSpi module, Path xmlFile) {
+  }
+
+  private static final class P_ConstantValue implements IConstantValue {
+
+    private final ConstantValueType m_type;
+    private final Element m_valueElement;
+    private final NodeModuleSpi m_module;
+    private final String m_parentName;
+    private final FinalValue<Object> m_value;
+
+    private P_ConstantValue(ConstantValueType type, Element valueElement, NodeModuleSpi module, String parentName) {
+      m_type = type;
+      m_valueElement = valueElement;
+      m_module = module;
+      m_parentName = parentName;
+      m_value = new FinalValue<>();
+    }
+
+    @Override
+    public ConstantValueType type() {
+      return m_type;
+    }
+
+    @Override
+    public <T> Optional<T> convertTo(Class<T> expectedType) {
+      return Optional.ofNullable(m_value.computeIfAbsentAndGet(this::computeValue))
+          .filter(expectedType::isInstance)
+          .map(expectedType::cast);
+    }
+
+    private Object computeValue() {
+      return switch (m_type) {
+        case Boolean -> Boolean.valueOf(m_valueElement.getTextContent());
+        case Numeric -> new BigDecimal(m_valueElement.getTextContent());
+        case String -> m_valueElement.getTextContent();
+        case ES6Class -> {
+          var ref = requiredChild(m_valueElement, TAG_NAME_REF);
+          yield castRef(resolveRef(ref, m_module.api()), ref, IES6Class.class);
+        }
+        case ObjectLiteral -> createObjectLiteral(requiredChild(m_valueElement, TAG_NAME_OBJECT_LITERAL), m_module).api();
+        case Array -> Xml.childElementsWithTagName(m_valueElement, TAG_NAME_CONSTANT_VALUE).stream()
+            .map(element -> createConstantValue(element, m_module, m_parentName))
+            .toArray(IConstantValue[]::new);
+        case Unknown -> null;
+      };
+    }
+
+    @Override
+    public Optional<IDataType> dataType() {
+      return switch (m_type) {
+        case Boolean -> Optional.of(getOrCreateDataType(TypeScriptTypes._boolean, m_module).api());
+        case Numeric -> Optional.of(getOrCreateDataType(TypeScriptTypes._number, m_module).api());
+        case String -> Optional.of(getOrCreateDataType(TypeScriptTypes._string, m_module).api());
+        case ObjectLiteral -> asObjectLiteral()
+            .map(literal -> m_module.nodeElementFactory().createObjectLiteralDataType(m_parentName, literal.spi()).api());
+        case ES6Class, Array, Unknown -> Optional.empty();
+      };
+    }
+
+    @Override
+    public Optional<Path> containingFile() {
+      return Optional.empty();
+    }
   }
 }

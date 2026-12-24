@@ -21,12 +21,12 @@ public class NodeModuleTest {
     var spi = new TestingNodeModuleSpi(FixtureHelper.MINIMAL_MODULE_DIR);
     var module = spi.api();
 
-    assertSame(spi.api(), module);
-    assertSame(spi.containingModule(), spi);
-    assertSame(FixtureHelper.MINIMAL_MODULE_DIR, spi.api().packageJson().directory());
+    assertSame(module, spi.api());
+    assertSame(spi, module.spi());
+    assertSame(spi, spi.containingModule());
+    assertSame(FixtureHelper.MINIMAL_MODULE_DIR, module.packageJson().directory());
 
-    assertSame(module.spi(), spi);
-    assertSame(module.name(), module.packageJson().name());
+    assertEquals("@eclipse-scout/sdk-minimal-module", module.name());
     assertEquals("@eclipse-scout/sdk-minimal-module", module.packageJson().name());
     assertEquals("23.1.0-snapshot", module.packageJson().version());
     assertEquals("@eclipse-scout/sdk-minimal-module@23.1.0-snapshot", module.toString());

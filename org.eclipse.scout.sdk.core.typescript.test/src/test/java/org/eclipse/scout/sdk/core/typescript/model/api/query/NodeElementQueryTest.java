@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2023 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -13,6 +13,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import java.util.List;
 
+import org.eclipse.scout.sdk.core.model.query.IQuery;
 import org.eclipse.scout.sdk.core.typescript.model.api.INodeElement;
 import org.eclipse.scout.sdk.core.typescript.model.api.INodeModule;
 import org.eclipse.scout.sdk.core.typescript.testing.ExtendWithNodeModules;
@@ -22,56 +23,20 @@ import org.junit.jupiter.api.Test;
 public class NodeElementQueryTest {
   @Test
   public void testSelf(INodeModule root) {
-    var directExports = root
-        .elements()
-        .withExportName("OwnExport2")
-        .stream()
-        .map(INodeElement::name)
-        .toList();
-    assertEquals(List.of("OwnExport2Class"), directExports);
-
-    var allDirectExports = root
-        .elements()
-        .stream()
-        .map(INodeElement::name)
-        .toList();
-    assertEquals(List.of("OwnExport1Class", "OwnExport2Class", "OwnExport3Class"), allDirectExports);
-
-    var directExportsNotFound = root
-        .elements()
-        .withExportName("Widget")
-        .stream()
-        .map(INodeElement::name)
-        .toList();
-    assertEquals(List.of(), directExportsNotFound);
+    assertNames(root.elements().withExportName("OwnExport2"), "OwnExport2Class");
+    assertNames(root.elements(), "OwnExport1Class", "OwnExport2Class", "OwnExport3Class");
+    assertNames(root.elements().withExportName("Widget"));
   }
 
   @Test
   public void testRecursive(INodeModule root) {
-    var recursiveExports = root
-        .elements()
-        .withExportName("Widget")
-        .withRecursive(true)
-        .stream()
-        .map(INodeElement::name)
-        .toList();
-    assertEquals(List.of("Widget"), recursiveExports);
+    assertNames(root.elements().withExportName("Widget").withRecursive(true), "Widget");
+    assertNames(root.elements().withRecursive(true).withExportName("NotExisting"));
+    assertNames(root.elements().withRecursive(true),
+        "OwnExport1Class", "OwnExport2Class", "OwnExport3Class", "Ex1Class", "Widget", "Ex2Class", "Ex3Class", "Ex4Class");
+  }
 
-    var recursiveExportsNotFound = root
-        .elements()
-        .withRecursive(true)
-        .withExportName("NotExisting")
-        .stream()
-        .map(INodeElement::name)
-        .toList();
-    assertEquals(List.of(), recursiveExportsNotFound);
-
-    var allRecursiveExports = root
-        .elements()
-        .withRecursive(true)
-        .stream()
-        .map(INodeElement::name)
-        .toList();
-    assertEquals(List.of("OwnExport1Class", "OwnExport2Class", "OwnExport3Class", "Ex1Class", "Widget", "Ex2Class", "Ex3Class", "Ex4Class"), allRecursiveExports);
+  private static void assertNames(IQuery<? extends INodeElement> query, String... expectedNames) {
+    assertEquals(List.of(expectedNames), query.stream().map(INodeElement::name).toList());
   }
 }

@@ -13,8 +13,8 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 import java.util.Arrays;
-import java.util.HashMap;
 import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 
 import org.eclipse.scout.sdk.core.typescript.TypeScriptTypes;
 import org.eclipse.scout.sdk.core.typescript.model.api.IDataType;
@@ -29,6 +29,7 @@ import org.eclipse.scout.sdk.core.typescript.model.spi.NodeModuleSpi;
 public class TestingNodeElementFactorySpi extends AbstractNodeElementFactorySpi {
 
   private final Map<String, DataTypeSpi> m_dataTypes;
+  private final Map<String, ES6ClassSpi> m_genericClasses;
 
   public TestingNodeElementFactorySpi() {
     this(TestingNodeModulesProviderSpi.createNodeModule("unknown", "0.0.0", null));
@@ -38,7 +39,8 @@ public class TestingNodeElementFactorySpi extends AbstractNodeElementFactorySpi 
 
   public TestingNodeElementFactorySpi(NodeModuleSpi module) {
     super(module);
-    m_dataTypes = new HashMap<>();
+    m_dataTypes = new ConcurrentHashMap<>();
+    m_genericClasses = new ConcurrentHashMap<>();
   }
 
   public IDataType getOrCreateDataType(String name, IDataType... typeArguments) {
@@ -46,22 +48,32 @@ public class TestingNodeElementFactorySpi extends AbstractNodeElementFactorySpi 
   }
 
   public DataTypeSpi getOrCreateDataTypeSpi(String name, IDataType... typeArguments) {
-    var dt = m_dataTypes.computeIfAbsent(name, n -> newDataType(n, typeArguments).spi());
-    when(dt.containingModule()).thenReturn(containingModule());
-    return dt;
+    if (typeArguments == null || typeArguments.length < 1) {
+      return m_dataTypes.computeIfAbsent(name, this::createDataType);
+    }
+    var clazz = m_genericClasses.computeIfAbsent(name, this::createClass);
+    return createClassWithTypeArgumentsDataType(clazz, Arrays.stream(typeArguments).map(IDataType::spi).toList());
+  }
+
+  private DataTypeSpi createDataType(String name) {
+    var dataType = newDataType(name).spi();
+    when(dataType.containingModule()).thenReturn(containingModule());
+    return dataType;
+  }
+
+  private ES6ClassSpi createClass(String name) {
+    var clazz = mock(ES6ClassSpi.class);
+    when(clazz.api()).thenReturn(new ES6ClassImplementor(clazz));
+    when(clazz.flavor()).thenReturn(DataTypeFlavor.Single);
+    when(clazz.withoutTypeArguments()).thenReturn(clazz);
+    when(clazz.name()).thenReturn(name);
+    when(clazz.containingModule()).thenReturn(containingModule());
+    return clazz;
   }
 
   public static IDataType newDataType(String name, IDataType... typeArguments) {
     if (typeArguments != null && typeArguments.length > 0) {
-      var clazz = mock(ES6ClassSpi.class);
-      when(clazz.api()).thenReturn(new ES6ClassImplementor(clazz));
-      when(clazz.flavor()).thenReturn(DataTypeFlavor.Single);
-      when(clazz.withoutTypeArguments()).thenReturn(clazz);
-      when(clazz.isPrimitive()).thenReturn(false);
-      when(clazz.name()).thenReturn(name);
-      var args = Arrays.stream(typeArguments).map(IDataType::spi).toList();
-      return new AbstractNodeElementFactorySpi(mock(NodeModuleSpi.class)) {
-      }.createClassWithTypeArgumentsDataType(clazz, args).api();
+      return new TestingNodeElementFactorySpi().getOrCreateDataType(name, typeArguments);
     }
 
     var dataType = mock(DataTypeSpi.class);
