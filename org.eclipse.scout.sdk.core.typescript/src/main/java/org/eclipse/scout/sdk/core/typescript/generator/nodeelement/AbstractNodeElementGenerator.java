@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2023 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -12,7 +12,7 @@ package org.eclipse.scout.sdk.core.typescript.generator.nodeelement;
 import static java.util.Collections.unmodifiableSet;
 
 import java.util.Collection;
-import java.util.HashSet;
+import java.util.EnumSet;
 import java.util.Optional;
 import java.util.Set;
 
@@ -27,7 +27,7 @@ import org.eclipse.scout.sdk.core.typescript.model.api.Modifier;
  */
 public abstract class AbstractNodeElementGenerator<TYPE extends INodeElementGenerator<TYPE>> extends AbstractTypeScriptElementGenerator<TYPE> implements INodeElementGenerator<TYPE> {
 
-  private final Set<Modifier> m_modifiers = new HashSet<>();
+  private final Set<Modifier> m_modifiers = EnumSet.noneOf(Modifier.class);
   private ITypeScriptElementGenerator<?> m_declaringGenerator;
 
   protected AbstractNodeElementGenerator() {

@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2023 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -153,8 +153,8 @@ public class TypeGenerator<TYPE extends ITypeGenerator<TYPE>> extends AbstractNo
   }
 
   protected static <T extends INodeElementGenerator<?>> T applyConnection(T child, ITypeScriptElementGenerator<?> parent) {
-    if (child instanceof AbstractNodeElementGenerator<?>) {
-      ((AbstractNodeElementGenerator<?>) child).withDeclaringGenerator(parent);
+    if (child instanceof AbstractNodeElementGenerator<?> generator) {
+      generator.withDeclaringGenerator(parent);
     }
     return child;
   }

@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2023 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -73,8 +73,15 @@ public abstract class AbstractTypeScriptElementGenerator<TYPE extends ITypeScrip
       setSetupDone();
     }
     var typeScriptBuilder = ensureTypeScriptSourceBuilder(builder);
-    elementName().ifPresent(n -> typeScriptBuilder.context().importValidator().importCollector().registerReservedName(n));
+    elementName().filter(n -> isElementNameInFileScope()).ifPresent(n -> typeScriptBuilder.context().importValidator().importCollector().registerReservedName(n));
     build(typeScriptBuilder);
+  }
+
+  /**
+   * @return {@code true} if the {@link #elementName()} is visible in the whole file and therefore cannot be used for imports.
+   */
+  protected boolean isElementNameInFileScope() {
+    return true;
   }
 
   private boolean isSetupDone() {

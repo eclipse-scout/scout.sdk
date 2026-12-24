@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2023 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -16,7 +16,6 @@ import org.eclipse.scout.sdk.core.typescript.builder.nodeelement.INodeElementBui
 import org.eclipse.scout.sdk.core.typescript.builder.nodeelement.NodeElementBuilder;
 import org.eclipse.scout.sdk.core.typescript.generator.nodeelement.AbstractNodeElementGenerator;
 import org.eclipse.scout.sdk.core.typescript.model.api.IDataType;
-import org.eclipse.scout.sdk.core.util.Strings;
 
 /**
  * <h3>{@link FieldGenerator}</h3>
@@ -43,8 +42,13 @@ public class FieldGenerator<TYPE extends IFieldGenerator<TYPE>> extends Abstract
     buildFieldSource(NodeElementBuilder.create(builder));
   }
 
+  @Override
+  protected boolean isElementNameInFileScope() {
+    return false;
+  }
+
   protected void buildFieldSource(INodeElementBuilder<?> builder) {
-    var elementName = elementName().filter(Strings::hasText);
+    var elementName = elementName();
     if (elementName.isPresent()) {
       builder.appendModifiers(modifiers()).append(elementName.orElseThrow());
       dataType().ifPresent(dt -> builder.colon().space().ref(dt));

@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2023 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -9,6 +9,8 @@
  */
 package org.eclipse.scout.sdk.core.typescript.generator.type;
 
+import java.math.BigDecimal;
+import java.util.Arrays;
 import java.util.concurrent.atomic.AtomicLong;
 
 import org.eclipse.scout.sdk.core.typescript.generator.field.IFieldGenerator;
@@ -41,7 +43,7 @@ public class SortedNodeElementEntry implements Comparable<SortedNodeElementEntry
     m_generator = Ensure.notNull(generator);
     m_sortOrder = new FinalValue<>();
     if (sortOrder != null && sortOrder.length > 0) {
-      m_sortOrder.set(new CompositeObject(sortOrder));
+      m_sortOrder.set(createOrder(sortOrder));
       m_index = 0;
     }
     else {
@@ -70,7 +72,7 @@ public class SortedNodeElementEntry implements Comparable<SortedNodeElementEntry
   }
 
   public boolean hasType(Class<?> type) {
-    return type.isAssignableFrom(generator().getClass());
+    return type.isInstance(generator());
   }
 
   @Override
@@ -96,33 +98,16 @@ public class SortedNodeElementEntry implements Comparable<SortedNodeElementEntry
   }
 
   protected static CompositeObject defaultFieldOrder(@SuppressWarnings("TypeMayBeWeakened") IFieldGenerator<?> generator, long insertionOrder) {
-    var modifiers = generator.modifiers();
-    var isDeclare = modifiers.contains(Modifier.DECLARE);
-
-    int pos;
-    if (isDeclare) {
-      pos = 1000;
-    }
-    else {
-      pos = 2000;
-    }
-
-    return new CompositeObject(DEFAULT_ORDER, FIELD_ORDER, pos, insertionOrder);
+    var pos = generator.modifiers().contains(Modifier.DECLARE) ? 1000 : 2000;
+    return createOrder(DEFAULT_ORDER, FIELD_ORDER, pos, insertionOrder);
   }
 
-  public static Object[] createDefaultFieldPos(Object... order) {
-    return combine(FIELD_ORDER, order);
-  }
-
-  static Object[] combine(int objectOrder, Object... orders) {
-    if (orders == null || orders.length < 1) {
-      return new Object[]{DEFAULT_ORDER, objectOrder};
-    }
-
-    var result = new Object[orders.length + 2];
-    result[0] = DEFAULT_ORDER;
-    result[1] = objectOrder;
-    System.arraycopy(orders, 0, result, 2, orders.length);
-    return result;
+  /**
+   * Converts all numbers to the same type so that they can be compared with each other.
+   */
+  private static CompositeObject createOrder(Object... order) {
+    return new CompositeObject(Arrays.stream(order)
+        .map(o -> o instanceof Number number ? new BigDecimal(number.toString()) : o)
+        .toArray());
   }
 }

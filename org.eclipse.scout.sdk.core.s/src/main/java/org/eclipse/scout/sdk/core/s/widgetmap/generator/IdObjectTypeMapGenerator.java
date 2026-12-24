@@ -41,7 +41,7 @@ public class IdObjectTypeMapGenerator extends TypeAliasGenerator<IdObjectTypeMap
     var intersection = CompositeTypeGenerator.create()
         .withFlavor(DataTypeFlavor.Intersection);
 
-    if (!map.elements().isEmpty()) {
+    if (!map.elements().isEmpty() || map.idObjectTypeMapReferences().isEmpty()) {
       var objectType = TypeGenerator.create();
       map.elements().values().stream().map(this::createIdObjectTypeField)
           .forEach(objectType::withField);

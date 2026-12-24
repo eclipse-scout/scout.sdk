@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2023 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -68,7 +68,9 @@ public interface ITypeGenerator<TYPE extends ITypeGenerator<TYPE>> extends IData
    * @param sortObject
    *          Optional elements used to define the position of the {@link IFieldGenerator} within this
    *          {@link ITypeGenerator}. May be {@code null} or omitted (in that case a default position is calculated).
-   *          The generators are sorted according to the natural order of the elements specified.
+   *          The generators are sorted according to the natural order of the elements specified. The default position
+   *          consists of numbers. Therefore, elements at the same index must be numbers too if there are fields with a
+   *          default position.
    * @return This generator.
    * @see FieldGenerator#create()
    */

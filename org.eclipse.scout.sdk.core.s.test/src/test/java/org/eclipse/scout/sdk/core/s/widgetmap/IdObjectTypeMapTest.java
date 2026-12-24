@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2025 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -14,20 +14,40 @@ import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
 import java.util.HashSet;
 import java.util.List;
 
+import org.eclipse.scout.sdk.core.s.widgetmap.generator.IdObjectTypeMapGenerator;
 import org.eclipse.scout.sdk.core.typescript.TypeScriptTypes;
 import org.eclipse.scout.sdk.core.typescript.model.api.IDataType;
 import org.eclipse.scout.sdk.core.typescript.model.api.IES6Class;
 import org.eclipse.scout.sdk.core.typescript.model.api.IFunction;
 import org.eclipse.scout.sdk.core.typescript.model.api.INodeModule;
+import org.eclipse.scout.sdk.core.typescript.model.api.internal.ObjectLiteralImplementor;
+import org.eclipse.scout.sdk.core.typescript.model.spi.ObjectLiteralSpi;
 import org.eclipse.scout.sdk.core.typescript.testing.ExtendWithNodeModules;
 import org.eclipse.scout.sdk.core.typescript.testing.spi.TestingNodeElementFactorySpi;
 import org.junit.jupiter.api.Test;
 
 public class IdObjectTypeMapTest {
+
+  @Test
+  public void testGeneratorWithEmptyMap() {
+    var literal = mock(ObjectLiteralSpi.class);
+    var module = new TestingNodeElementFactorySpi().containingModule();
+    when(literal.containingModule()).thenReturn(module);
+    var literalApi = new ObjectLiteralImplementor(literal);
+    when(literal.api()).thenReturn(literalApi);
+    var widgetMap = WidgetMap.create("EmptyFormModel", literalApi, null).orElseThrow();
+    assertEquals(0, widgetMap.elements().size());
+
+    var source = new IdObjectTypeMapGenerator().withMap(widgetMap).toTypeScriptSource().toString();
+    //noinspection DynamicRegexReplaceableByCompiledPattern
+    assertEquals("export type EmptyFormWidgetMap = {};", source.replaceAll("\\{\\s*}", "{}"));
+  }
 
   @Test
   @ExtendWithNodeModules("SomeFormModel")
