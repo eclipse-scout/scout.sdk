@@ -38,6 +38,7 @@ import org.eclipse.scout.sdk.core.log.SdkLog
 import org.eclipse.scout.sdk.core.s.model.js.ScoutJsCoreConstants
 import org.eclipse.scout.sdk.core.s.model.js.prop.*
 import org.eclipse.scout.sdk.core.s.nls.query.TranslationPatterns
+import org.eclipse.scout.sdk.core.typescript.TypeScriptTypes
 import org.eclipse.scout.sdk.core.typescript.model.api.IConstantValue
 import org.eclipse.scout.sdk.s2i.containingModule
 import org.eclipse.scout.sdk.s2i.model.js.JsModelManager
@@ -158,7 +159,7 @@ object JsModelCompletionHelper {
 
 
         if (isValueCompletionOutsideLiteral && (isStringObjectTypeCompletion || isEnumWithConstantStringValue)) {
-            lookupString = "$STRING_DELIM$name$STRING_DELIM"
+            lookupString = TypeScriptTypes.toStringLiteral(name).toString()
         } else if (completionInfo.extendedSearchPrefix != null) {
             lookupString = lookupString.removePrefix(completionInfo.extendedSearchPrefix.replaceAfterLast('.', ""))
         }

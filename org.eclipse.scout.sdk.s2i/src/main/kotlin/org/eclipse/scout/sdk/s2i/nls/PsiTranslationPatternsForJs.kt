@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2023 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -23,9 +23,9 @@ import com.intellij.patterns.StringPattern
 import com.intellij.psi.PsiElement
 import com.intellij.psi.PsiReference
 import com.intellij.util.ProcessingContext
-import org.eclipse.scout.sdk.core.java.JavaUtils
 import org.eclipse.scout.sdk.core.s.nls.Translations
 import org.eclipse.scout.sdk.core.s.nls.query.TranslationPatterns.JsModelTextKeyPattern
+import org.eclipse.scout.sdk.core.typescript.TypeScriptTypes
 import org.eclipse.scout.sdk.core.util.Strings
 
 /**
@@ -61,7 +61,7 @@ object PsiTranslationPatternsForJs {
     private fun surroundedByIgnoringQuotes(prefix: CharSequence, suffix: CharSequence, unescape: Boolean): StringPattern {
         return string().with(object : PatternCondition<String>("surroundedBy=$prefix$suffix") {
             override fun accepts(str: String, context: ProcessingContext): Boolean {
-                val text = if (unescape) JavaUtils.fromStringLiteral(str) else Strings.withoutQuotes(str)
+                val text = if (unescape) TypeScriptTypes.fromStringLiteral(str) else Strings.withoutQuotes(str)
                 return Strings.startsWith(text, prefix) && Strings.endsWith(text, suffix)
             }
         })
@@ -103,7 +103,7 @@ object PsiTranslationPatternsForJs {
                 nlsKey
 
         override fun createNewLiteral(text: String): PsiElement {
-            val literalValue = JavaUtils.toStringLiteral(decorateTranslationKey(text), stringDelimiter, true).toString()
+            val literalValue = TypeScriptTypes.toStringLiteral(decorateTranslationKey(text)).toString()
             return JSPsiElementFactory.createJSExpression(literalValue, element)
         }
     }

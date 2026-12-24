@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2023 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -12,7 +12,6 @@ package org.eclipse.scout.sdk.core.s.widgetmap.generator;
 import java.util.Optional;
 import java.util.stream.Stream;
 
-import org.eclipse.scout.sdk.core.java.JavaUtils;
 import org.eclipse.scout.sdk.core.s.widgetmap.IdObjectType;
 import org.eclipse.scout.sdk.core.s.widgetmap.IdObjectTypeMap;
 import org.eclipse.scout.sdk.core.s.widgetmap.IdObjectTypeMapReference;
@@ -76,7 +75,7 @@ public class IdObjectTypeMapGenerator extends TypeAliasGenerator<IdObjectTypeMap
           return es6Class.containingModule().nodeElementFactory().createClassWithTypeArguments(es6Class, typeArgs);
         });
 
-    var id = JavaUtils.toStringLiteral(idObjectType.id(), "'", true).toString();
+    var id = TypeScriptTypes.toStringLiteral(idObjectType.id()).toString();
     return FieldGenerator.create()
         .withElementName(id)
         .withDataType(dataType);

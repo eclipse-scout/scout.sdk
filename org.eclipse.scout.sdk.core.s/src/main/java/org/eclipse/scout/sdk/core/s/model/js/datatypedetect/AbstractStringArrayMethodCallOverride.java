@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2023 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -22,6 +22,7 @@ import java.util.stream.Stream;
 import org.eclipse.scout.sdk.core.s.model.js.prop.ScoutJsProperty;
 import org.eclipse.scout.sdk.core.s.model.js.prop.ScoutJsPropertySubType;
 import org.eclipse.scout.sdk.core.s.model.js.prop.ScoutJsPropertyType;
+import org.eclipse.scout.sdk.core.typescript.TypeScriptTypes;
 import org.eclipse.scout.sdk.core.typescript.model.api.IDataType;
 import org.eclipse.scout.sdk.core.typescript.model.api.INodeElement;
 import org.eclipse.scout.sdk.core.util.SourceRange;
@@ -100,7 +101,7 @@ public abstract class AbstractStringArrayMethodCallOverride implements IProperty
   protected static Stream<String> splitPropertyNames(CharSequence propertyNames) {
     return REGEX_COMMA.splitAsStream(propertyNames)
         .map(Strings::trim)
-        .map(Strings::withoutQuotes)
+        .map(TypeScriptTypes::fromStringLiteral)
         .map(Strings::trim)
         .filter(s -> !s.isEmpty())
         .map(Object::toString);

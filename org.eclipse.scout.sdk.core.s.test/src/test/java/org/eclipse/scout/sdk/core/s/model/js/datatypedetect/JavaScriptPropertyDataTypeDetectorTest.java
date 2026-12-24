@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2023 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -27,6 +27,7 @@ public class JavaScriptPropertyDataTypeDetectorTest {
         this._addWidgetProperties(["def", "ghi"]);
         b;
         """);
+    assertParsedMethodCallStringArgs(List.of("it's", "abc"), "this._addWidgetProperties(['it\\'s', 'a\\u0062c']);");
   }
 
   protected static void assertParsedMethodCallStringArgs(List<String> expectedElements, CharSequence source) {
