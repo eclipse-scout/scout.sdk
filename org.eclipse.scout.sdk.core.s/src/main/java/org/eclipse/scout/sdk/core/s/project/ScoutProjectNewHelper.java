@@ -292,10 +292,12 @@ public final class ScoutProjectNewHelper {
     var newestStableMajorMinor = availableVersions.stream()
         .filter(version -> Strings.isEmpty(version.suffix())) // stable only
         .findFirst() // first must be newest
-        .orElseThrow()
-        .segments(2);
+        .map(version -> version.segments(2));
+    if (newestStableMajorMinor.isEmpty()) {
+      return availableVersions.stream(); // previews only
+    }
     return availableVersions.stream()
-        .filter(v -> isLtsOrNewest(v, newestStableMajorMinor));
+        .filter(v -> isLtsOrNewest(v, newestStableMajorMinor.orElseThrow()));
   }
 
   static boolean isLtsOrNewest(ApiVersion version, int[] newestStableMajorMinor) {

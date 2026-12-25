@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2023 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -24,6 +24,7 @@ import java.util.stream.Stream;
 
 import org.eclipse.scout.sdk.core.builder.BuilderContext;
 import org.eclipse.scout.sdk.core.s.model.js.ScoutJsCoreConstants;
+import org.eclipse.scout.sdk.core.s.widgetmap.generator.ObjectTypeGenerator;
 import org.eclipse.scout.sdk.core.typescript.IWebConstants;
 import org.eclipse.scout.sdk.core.typescript.builder.ITypeScriptBuilderContext;
 import org.eclipse.scout.sdk.core.typescript.builder.TypeScriptBuilderContext;
@@ -76,19 +77,13 @@ public class WidgetMapCreateOperation {
     if (isPage()) {
       expectedDeclarations = Set.of(ScoutJsCoreConstants.PROPERTY_NAME_DETAIL_FORM, ScoutJsCoreConstants.PROPERTY_NAME_DETAIL_TABLE);
 
-      var detailFormGenerator = IdObjectTypeMapUtils.createDetailFormGeneratorForPage(modelName(), literal())
-          .map(gen -> {
-            var detailForm = gen.objectType().flatMap(ObjectType::newClassName).orElseThrow();
-            declarations.put(ScoutJsCoreConstants.PROPERTY_NAME_DETAIL_FORM, detailForm);
-            return Stream.concat(Stream.of(gen), IdObjectTypeMapUtils.collectAdditionalGenerators(gen));
-          }).orElseGet(Stream::empty);
-      var detailTableGenerator = IdObjectTypeMapUtils.createDetailTableGeneratorForPage(modelName(), literal())
-          .map(gen -> {
-            var detailPage = gen.objectType().flatMap(ObjectType::newClassName).orElseThrow();
-            declarations.put(ScoutJsCoreConstants.PROPERTY_NAME_DETAIL_TABLE, detailPage);
-            return Stream.concat(Stream.of(gen), IdObjectTypeMapUtils.collectAdditionalGenerators(gen));
-          }).orElseGet(Stream::empty);
-      generators = Stream.concat(detailFormGenerator, detailTableGenerator);
+      // create both types first so that they get their preferred names before the names of the nested types are assigned
+      var usedNames = IdObjectTypeMapUtils.calculateUsedNames(literal());
+      var detailForm = IdObjectTypeMapUtils.createDetailFormGeneratorForPage(modelName(), literal(), usedNames);
+      var detailTable = IdObjectTypeMapUtils.createDetailTableGeneratorForPage(modelName(), literal(), usedNames);
+      generators = Stream.concat(
+          detailForm.stream().flatMap(gen -> declareType(ScoutJsCoreConstants.PROPERTY_NAME_DETAIL_FORM, gen, declarations)),
+          detailTable.stream().flatMap(gen -> declareType(ScoutJsCoreConstants.PROPERTY_NAME_DETAIL_TABLE, gen, declarations)));
     }
     else {
       expectedDeclarations = Set.of(ScoutJsCoreConstants.PROPERTY_NAME_WIDGET_MAP);
@@ -107,6 +102,11 @@ public class WidgetMapCreateOperation {
     setImportsForModel(modelImports);
 
     buildDeclarations(declarations, expectedDeclarations);
+  }
+
+  private static Stream<INodeElementGenerator<?>> declareType(String propertyName, ObjectTypeGenerator generator, Map<String, String> declarations) {
+    declarations.put(propertyName, generator.objectType().flatMap(ObjectType::newClassName).orElseThrow());
+    return Stream.concat(Stream.of(generator), IdObjectTypeMapUtils.collectAdditionalGenerators(generator));
   }
 
   protected void buildDeclarations(Map<String, String> declarationInfo, Collection<String> expectedDeclarations) {

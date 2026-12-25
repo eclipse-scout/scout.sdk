@@ -834,7 +834,7 @@ public interface Scout242Api extends IScoutApi, IScoutSessionApi {
   class IDesktopExtension implements IScoutInterfaceApi.IDesktopExtension {
     @Override
     public String fqn() {
-      return "org.eclipse.scout.rt.client.ui.desktop.IDesktopExtension";
+      return "org.eclipse.scout.rt.client.extension.ui.desktop.IDesktopExtension";
     }
   }
 

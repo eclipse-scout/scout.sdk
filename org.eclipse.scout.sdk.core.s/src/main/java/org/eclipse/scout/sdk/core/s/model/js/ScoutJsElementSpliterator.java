@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2023 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -30,7 +30,7 @@ public class ScoutJsElementSpliterator<E extends IScoutJsElement> implements Spl
   private final Deque<INodeModule> m_dependencyDek;
   private final int m_characteristics;
   private final IES6Class m_widgetClass;
-  private Iterator<E> m_currentModelElementsIterator; // points to the elements of the currently active ScoutJsModel
+  private Iterator<E> m_currentModelElementsIterator = emptyIterator(); // points to the elements of the currently active ScoutJsModel
 
   public ScoutJsElementSpliterator(ScoutJsModel start, boolean includeStart, boolean includeDependencies, Function<ScoutJsModel, Collection<E>> scoutElementsProvider) {
     m_scoutElementsProvider = Ensure.notNull(scoutElementsProvider);
@@ -47,23 +47,13 @@ public class ScoutJsElementSpliterator<E extends IScoutJsElement> implements Spl
       m_dependencyDek.addLast(start.nodeModule());
     }
     moveToNextModel();
-    if (m_currentModelElementsIterator == null) {
-      // when no elements are available: assign empty one so that no null check is necessary in tryAdvance
-      m_currentModelElementsIterator = emptyIterator();
-    }
     m_characteristics = Spliterator.IMMUTABLE | Spliterator.NONNULL | Spliterator.ORDERED;
   }
 
   @Override
   public boolean tryAdvance(Consumer<? super E> consumer) {
-    if (!m_currentModelElementsIterator.hasNext()) {
-      boolean movedToNextModel;
-      do {
-        movedToNextModel = moveToNextModel();
-      }
-      while (movedToNextModel && !m_currentModelElementsIterator.hasNext());
-
-      if (!movedToNextModel) {
+    while (!m_currentModelElementsIterator.hasNext()) {
+      if (!moveToNextModel()) {
         return false;
       }
     }
@@ -74,7 +64,6 @@ public class ScoutJsElementSpliterator<E extends IScoutJsElement> implements Spl
 
   protected boolean moveToNextModel() {
     if (m_dependencyDek.isEmpty()) {
-      m_currentModelElementsIterator = null;
       return false;
     }
     var currentModel = ScoutJsModels.create(m_dependencyDek.removeLast(), m_widgetClass).orElseThrow();

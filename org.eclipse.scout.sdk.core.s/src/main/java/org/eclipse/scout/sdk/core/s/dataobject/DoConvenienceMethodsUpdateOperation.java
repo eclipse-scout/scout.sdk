@@ -35,7 +35,6 @@ import org.eclipse.scout.sdk.core.java.builder.JavaBuilderContext;
 import org.eclipse.scout.sdk.core.java.builder.comment.IJavaElementCommentBuilder;
 import org.eclipse.scout.sdk.core.java.builder.comment.JavaElementCommentBuilder;
 import org.eclipse.scout.sdk.core.java.generator.IAnnotatableGenerator;
-import org.eclipse.scout.sdk.core.java.generator.annotation.IAnnotationGenerator;
 import org.eclipse.scout.sdk.core.java.generator.method.IMethodGenerator;
 import org.eclipse.scout.sdk.core.java.model.api.IAnnotatable;
 import org.eclipse.scout.sdk.core.java.model.api.IAnnotation;
@@ -299,10 +298,6 @@ public class DoConvenienceMethodsUpdateOperation implements BiConsumer<IEnvironm
     b.appendJavaDocStart().nl()
         .append("* See ").appendLink(JavaElementCommentBuilder.LINK_MEMBER_DELIMITER + name + "()").append('.').nl()
         .appendBlockCommentEnd().nl();
-  }
-
-  protected IAnnotationGenerator<?> createGenerated() {
-    return ScoutAnnotationGenerator.createGenerated("DoConvenienceMethodsGenerator", null);
   }
 
   protected static class Replacement {

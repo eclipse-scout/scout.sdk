@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2023 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -68,9 +68,10 @@ public final class ScoutJsPropertyFactory {
         }, LinkedHashMap::new));
 
     datatypeDetector.unused().forEach((name, type) -> {
-      if (!excludedProperties.contains(name)) {
-        result.compute(name, (key, lower) -> ScoutJsProperty.choose(createSynthetic(owner, key, type), lower));
+      if (excludedProperties.contains(name)) {
+        return;
       }
+      result.compute(name, (key, lower) -> ScoutJsProperty.choose(createSynthetic(owner, key, type), lower));
       SdkLog.warning("Property {}.{} is declared as {} property but is not declared as field.", owner.name(), name, type);
     });
 

@@ -10,6 +10,7 @@
 package org.eclipse.scout.sdk.core.s.model.js;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
@@ -96,6 +97,21 @@ public class ScoutJsModelTest {
     var horizontal = model.findScoutEnums().withName("Horizontal").first().orElse(null);
     assertNotNull(horizontal);
     assertEquals(List.of("LEFT", "RIGHT"), horizontal.constants());
+  }
+
+  @Test
+  @ExtendWithNodeModules("ScoutJsModelTestSingle")
+  @SuppressWarnings("ConstantValue")
+  public void testQueryAfterLastElement(INodeModule module) {
+    var model = ScoutJsModels.create(module).orElseThrow();
+    var iterator = model.findScoutObjects().withIncludeDependencies(true).stream().iterator();
+    assertEquals("Widget", iterator.next().name());
+    assertFalse(iterator.hasNext());
+    assertFalse(iterator.hasNext());
+
+    var empty = model.findScoutObjects().withIncludeSelf(false).stream().iterator();
+    assertFalse(empty.hasNext());
+    assertFalse(empty.hasNext());
   }
 
   @Test

@@ -120,4 +120,11 @@ public class ScoutProjectNewHelperTest {
         ApiVersion.parse("24.1.0-beta.1").orElseThrow()
     )).toList());
   }
+
+  @Test
+  public void testLimitToLtsOrNewestWithPreviewsOnly() {
+    var previews = List.of(ApiVersion.parse("27.1.0-beta.1").orElseThrow(), ApiVersion.parse("26.2.0-beta.3").orElseThrow());
+    assertEquals(previews, limitToLtsOrNewest(previews).toList());
+    assertEquals(List.of(), limitToLtsOrNewest(List.of()).toList());
+  }
 }

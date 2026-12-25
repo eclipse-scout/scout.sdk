@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2023 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -46,18 +46,35 @@ public final class IdObjectTypeMapUtils {
       return Stream.empty();
     }
 
-    return Stream.concat(createDetailFormForPage(pageOrModelName, pageModel).stream(), createDetailTableForPage(pageOrModelName, pageModel).stream());
+    var usedNames = calculateUsedNames(pageModel);
+    return Stream.concat(createDetailFormForPage(pageOrModelName, pageModel, usedNames).stream(), createDetailTableForPage(pageOrModelName, pageModel, usedNames).stream());
   }
 
   public static Optional<ObjectType> createDetailFormForPage(String pageOrModelName, IObjectLiteral pageModel) {
-    return createObjectTypeForPage(pageOrModelName, pageModel, ScoutJsCoreConstants.PROPERTY_NAME_DETAIL_FORM, not(ScoutJsCoreConstants.CLASS_NAME_FORM::equals));
+    return createDetailFormForPage(pageOrModelName, pageModel, calculateUsedNames(pageModel));
+  }
+
+  /**
+   * @param usedNames
+   *     The class names that must not be used. The names of the created types are added to this {@link Collection}.
+   */
+  public static Optional<ObjectType> createDetailFormForPage(String pageOrModelName, IObjectLiteral pageModel, Collection<String> usedNames) {
+    return createObjectTypeForPage(pageOrModelName, pageModel, usedNames, ScoutJsCoreConstants.PROPERTY_NAME_DETAIL_FORM, not(ScoutJsCoreConstants.CLASS_NAME_FORM::equals));
   }
 
   public static Optional<ObjectType> createDetailTableForPage(String pageOrModelName, IObjectLiteral pageModel) {
-    return createObjectTypeForPage(pageOrModelName, pageModel, ScoutJsCoreConstants.PROPERTY_NAME_DETAIL_TABLE, not(ScoutJsCoreConstants.CLASS_NAME_TABLE::equals));
+    return createDetailTableForPage(pageOrModelName, pageModel, calculateUsedNames(pageModel));
   }
 
-  private static Optional<ObjectType> createObjectTypeForPage(String pageOrModelName, IObjectLiteral pageModel, String propertyName, Predicate<String> acceptName) {
+  /**
+   * @param usedNames
+   *     The class names that must not be used. The names of the created types are added to this {@link Collection}.
+   */
+  public static Optional<ObjectType> createDetailTableForPage(String pageOrModelName, IObjectLiteral pageModel, Collection<String> usedNames) {
+    return createObjectTypeForPage(pageOrModelName, pageModel, usedNames, ScoutJsCoreConstants.PROPERTY_NAME_DETAIL_TABLE, not(ScoutJsCoreConstants.CLASS_NAME_TABLE::equals));
+  }
+
+  private static Optional<ObjectType> createObjectTypeForPage(String pageOrModelName, IObjectLiteral pageModel, Collection<String> usedNames, String propertyName, Predicate<String> acceptName) {
     if (pageOrModelName == null || pageModel == null || propertyName == null || acceptName == null) {
       return empty();
     }
@@ -69,7 +86,7 @@ public final class IdObjectTypeMapUtils {
         .flatMap(IConstantValue::asObjectLiteral)
         .flatMap(ol -> ol.property(ScoutJsCoreConstants.PROPERTY_NAME_OBJECT_TYPE)
             .flatMap(IConstantValue::asES6Class)
-            .flatMap(es6Class -> ObjectType.create(es6Class, calculateUsedNames(pageModel)))
+            .flatMap(es6Class -> ObjectType.create(es6Class, usedNames))
             .map(objectType -> {
               var es6ClassName = objectType.es6Class().name();
               var newClassName = getId(ol).orElse(es6ClassName);
@@ -161,12 +178,20 @@ public final class IdObjectTypeMapUtils {
   }
 
   public static Optional<ObjectTypeGenerator> createDetailFormGeneratorForPage(String pageOrModelName, IObjectLiteral pageModel) {
-    return createDetailFormForPage(pageOrModelName, pageModel)
+    return createDetailFormGeneratorForPage(pageOrModelName, pageModel, calculateUsedNames(pageModel));
+  }
+
+  public static Optional<ObjectTypeGenerator> createDetailFormGeneratorForPage(String pageOrModelName, IObjectLiteral pageModel, Collection<String> usedNames) {
+    return createDetailFormForPage(pageOrModelName, pageModel, usedNames)
         .flatMap(IdObjectTypeMapUtils::createObjectTypeGenerator);
   }
 
   public static Optional<ObjectTypeGenerator> createDetailTableGeneratorForPage(String pageOrModelName, IObjectLiteral pageModel) {
-    return createDetailTableForPage(pageOrModelName, pageModel)
+    return createDetailTableGeneratorForPage(pageOrModelName, pageModel, calculateUsedNames(pageModel));
+  }
+
+  public static Optional<ObjectTypeGenerator> createDetailTableGeneratorForPage(String pageOrModelName, IObjectLiteral pageModel, Collection<String> usedNames) {
+    return createDetailTableForPage(pageOrModelName, pageModel, usedNames)
         .flatMap(IdObjectTypeMapUtils::createObjectTypeGenerator);
   }
 

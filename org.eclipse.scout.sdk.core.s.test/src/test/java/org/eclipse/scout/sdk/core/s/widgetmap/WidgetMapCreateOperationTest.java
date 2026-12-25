@@ -472,4 +472,25 @@ public class WidgetMapCreateOperationTest {
         expected.stream().map(CoreTestingUtils::removeWhitespaceExceptBetweenWords).toList(),
         actual.stream().map(CoreTestingUtils::removeWhitespaceExceptBetweenWords).toList());
   }
+
+  @Test
+  @ExtendWithNodeModules("SomePageModelWithSameTableIds")
+  public void testPageWithSameIdInFormAndTable(INodeModule module) {
+    var operation = new WidgetMapCreateOperation();
+    operation.setLiteral(module.export("SomePageModel")
+        .map(IFunction.class::cast)
+        .flatMap(IFunction::resultingObjectLiteral)
+        .orElseThrow());
+    operation.execute();
+
+    assertEqualsIgnoreWhitespaces(List.of(
+            "export class SomePageForm extends Form {declare widgetMap: SomePageFormWidgetMap;}",
+            "export type SomePageFormWidgetMap = {'MainBox': GroupBox;'SomeTableField': TableField;'SomeTable': SomeTable0;};",
+            "export class SomeTable0 extends Table {declare columnMap: SomeTable0ColumnMap;}",
+            "export type SomeTable0ColumnMap = {'NameColumn': Column;};",
+            "export class SomeTable extends Table {declare columnMap: SomeTableColumnMap;}",
+            "export type SomeTableColumnMap = {'IdColumn': NumberColumn;};"),
+        operation.classSources());
+    assertEqualsIgnoreWhitespaces("declare detailTable: SomeTable;", operation.declarationSources().get("detailTable"));
+  }
 }
