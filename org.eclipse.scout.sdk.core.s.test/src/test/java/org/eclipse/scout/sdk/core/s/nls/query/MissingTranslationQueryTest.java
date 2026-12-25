@@ -11,11 +11,13 @@ package org.eclipse.scout.sdk.core.s.nls.query;
 
 import static java.util.Collections.emptyList;
 import static java.util.Collections.emptySet;
+import static java.util.stream.Collectors.toSet;
 import static org.eclipse.scout.sdk.core.s.nls.TranslationTestsHelper.createStore;
 import static org.eclipse.scout.sdk.core.s.nls.query.TranslationKeysQueryTest.searchIn;
 import static org.eclipse.scout.sdk.core.s.nls.query.TranslationPatterns.HtmlScoutMessagePattern.textToNextNewLine;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doReturn;
@@ -44,9 +46,53 @@ import org.eclipse.scout.sdk.core.s.testing.context.TestingEnvironment;
 import org.eclipse.scout.sdk.core.s.util.search.FileRange;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 @ExtendWithTestingEnvironment(primary = @ExtendWithJavaEnvironmentFactory(ScoutFullJavaEnvironmentFactory.class))
 public class MissingTranslationQueryTest {
+
+  @ParameterizedTest
+  @ValueSource(strings = {"locale", "defaultLocale", "DEFAULT_LOCALE", "Locale.GERMAN", "Locale.getDefault()", "java.util.Locale.GERMAN", "getLocale()", "language.getLocale()", "session().getUser().locale"})
+  public void testLocaleArgument(String locale) {
+    var existingKey = "key";
+    var file = "test.java";
+
+    var query = createQueryWithKeys(new String[]{existingKey}, existingKey);
+    searchIn(query, file, "abc TEXTS.get(" + locale + ", \"" + existingKey + "\") def");
+    assertEquals(0, query.result().count());
+
+    searchIn(query, file, "abc TEXTS.get(" + locale + ", \"missing\") def");
+    var match = query.result().findAny().orElseThrow();
+    assertEquals("missing", match.text().toString());
+    assertEquals(Level.WARNING.intValue(), match.severity());
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"KEY", "MyKeys.GREETING", "textKey"})
+  public void testKeyExpressionWithMessageArgument(String keyExpression) {
+    var file = "test.java";
+    var query = createQueryWithKeys(new String[]{"key"}, "key");
+    searchIn(query, file, "abc TEXTS.get(" + keyExpression + ", \"World\") def");
+    assertEquals(Set.of(keyExpression, "World"), query.result().map(m -> m.text().toString()).collect(toSet()));
+    assertTrue(query.result().allMatch(m -> m.severity() == Level.INFO.intValue()));
+
+    searchIn(query, "test2.java", "abc TEXTS.get(code.getTextKey(), name) def");
+    assertEquals(2, query.result().count());
+  }
+
+  @Test
+  public void testLocaleArgumentWithOtherName() {
+    var query = createQueryWithKeys(new String[]{"key"}, "key");
+    searchIn(query, "test.java", "abc TEXTS.get(lang, \"key\") def; TEXTS.get(lang, \"key\", arg) def");
+    assertEquals(0, query.result().count());
+
+    searchIn(query, "test2.java", "abc TEXTS.get(lang, \"missingKey\") def");
+    assertEquals(Set.of("lang", "missingKey"), query.result().map(m -> m.text().toString()).collect(toSet()));
+
+    searchIn(query, "test3.java", "abc TEXTS.get(lang, \"missingKey\") def // " + TranslationPatterns.IGNORE_MARKER);
+    assertEquals(2, query.result().count());
+  }
 
   @Test
   public void testWithTextServicesAvailable() {

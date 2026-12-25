@@ -212,6 +212,12 @@ public final class TranslationPatterns {
     public static final AbstractTranslationPattern INSTANCE = new JavaTextsGetPattern();
     public static final Pattern REGEX = Pattern.compile(computeTextsGetRegex());
 
+    /**
+     * The optional locale argument: a member of {@code Locale} or an expression whose last segment ends with "locale".
+     * E.g. {@code Locale.GERMAN}, {@code defaultLocale} or {@code language.getLocale()}.
+     */
+    private static final String LOCALE_ARGUMENT_PAT = "(?:(?:\\w+(?:\\(\\))?\\.)*(?:Locale\\.\\w+|\\w*(?:[lL]ocale|LOCALE))(?:\\(\\))?\\s*,\\s*)?";
+
     private static String computeTextsGetRegex() {
       return ScoutApi.allKnown()
           .map(JavaTextsGetPattern::toTextsGetRegex)
@@ -221,7 +227,7 @@ public final class TranslationPatterns {
 
     private static String toTextsGetRegex(IScoutVariousApi api) {
       var texts = api.TEXTS();
-      return texts.simpleName() + "\\." + texts.getMethodName() + "\\((?:[a-zA-Z0-9_]+,\\s*)?(\")?(" + NLS_KEY_PAT + ")(\")?\\s*[,)]";
+      return texts.simpleName() + "\\." + texts.getMethodName() + "\\(" + LOCALE_ARGUMENT_PAT + "(\")?(" + NLS_KEY_PAT + ")(\")?\\s*[,)]";
     }
 
     protected JavaTextsGetPattern() {

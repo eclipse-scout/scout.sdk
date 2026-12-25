@@ -157,8 +157,7 @@ public class MissingTranslationQuery implements IFileQuery {
       if (noLiteral) {
         // is no string literal. might be e variable or concatenation.
         if (!tryToResolveConstant(match.group(keyGroup), fileQueryInput, scope)) {
-          // cannot be resolved as constant. register as match for manual review
-          registerMatchIfNotIgnored(match, Level.INFO.intValue(), search, fileQueryInput);
+          registerUnresolvedArgument(match, search, fileQueryInput, scope);
         }
         return;
       }
@@ -168,6 +167,24 @@ public class MissingTranslationQuery implements IFileQuery {
       keyGroup = 1;
     }
     registerMatchIfKeyIsMissing(match, keyGroup, Level.WARNING.intValue(), search, scope, fileQueryInput);
+  }
+
+  /**
+   * Registers an argument that cannot be resolved for manual review. In Java the argument may also be the locale of the
+   * following key: it is ignored if that key exists. Otherwise, both arguments are registered.
+   */
+  protected void registerUnresolvedArgument(MatchResult match, AbstractTranslationPattern search, FileQueryInput fileQueryInput, DependencyScope scope) {
+    if (scope == DependencyScope.JAVA) {
+      var content = fileQueryInput.fileContent();
+      var nextArgument = NextArgumentPattern.INSTANCE.pattern().matcher(content).region(match.end() - 1, content.length());
+      if (nextArgument.lookingAt()) {
+        if (keyExistsForModule(fileQueryInput.module(), nextArgument.group(1), DependencyScope.JAVA)) {
+          return;
+        }
+        registerMatchIfNotIgnored(nextArgument, Level.INFO.intValue(), NextArgumentPattern.INSTANCE, fileQueryInput);
+      }
+    }
+    registerMatchIfNotIgnored(match, Level.INFO.intValue(), search, fileQueryInput);
   }
 
   protected boolean tryToResolveConstant(String constantName, FileQueryInput fileQueryInput, DependencyScope scope) {
@@ -235,6 +252,27 @@ public class MissingTranslationQuery implements IFileQuery {
       return emptySet();
     }
     return unmodifiableSet(ranges);
+  }
+
+  private static final class NextArgumentPattern extends AbstractTranslationPattern {
+
+    private static final NextArgumentPattern INSTANCE = new NextArgumentPattern();
+    private static final Pattern REGEX = Pattern.compile(",\\s*\"(" + NLS_KEY_PAT + ")\"\\s*[,)]");
+
+    @Override
+    public Pattern pattern() {
+      return REGEX;
+    }
+
+    @Override
+    public String fileExtension() {
+      return null;
+    }
+
+    @Override
+    public Optional<FileRange> keyRangeIfAccept(MatchResult match, FileQueryInput fileQueryInput) {
+      return keyRangeIfInCode(match, fileQueryInput, 1);
+    }
   }
 
   private static final class AssignmentPattern extends AbstractTranslationPattern {
