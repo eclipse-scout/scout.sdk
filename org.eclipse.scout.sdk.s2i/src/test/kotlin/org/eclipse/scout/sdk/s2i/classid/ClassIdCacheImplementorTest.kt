@@ -54,6 +54,21 @@ class ClassIdCacheImplementorTest {
         assertEquals(setOf("A.java", "B.java"), occurrences.map { it.path }.toSet())
     }
 
+    @Test
+    fun testRemoveFromCache() {
+        val cache = createCache(
+            mapOf(
+                "/src/a/A.java" to mapOf("a" to "1"),
+                "/src/a/b/B.java" to mapOf("b" to "2"),
+                "/src/ab/C.java" to mapOf("c" to "3")
+            )
+        )
+        cache.removeFromCache(listOf("/src/a"))
+        assertEquals(setOf("/src/ab/C.java"), cache.fileCache().keys.toSet())
+        cache.removeFromCache(listOf("/src/ab/C.java"))
+        assertEquals(0, cache.fileCache().size)
+    }
+
     private fun createCache(initialMap: Map<String /* file name */, Map<String /* fqn */, String /* classid */>>): ClassIdCacheImplementor {
         val cache = ClassIdCacheImplementor(mock(Project::class.java))
         initialMap.forEach { cache.fileCache()[it.key] = it.value.toMutableMap() }

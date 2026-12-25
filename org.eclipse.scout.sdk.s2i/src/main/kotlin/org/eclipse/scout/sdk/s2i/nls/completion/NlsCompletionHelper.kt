@@ -39,7 +39,7 @@ object NlsCompletionHelper {
         }
     }
 
-    fun computeLookupElements(module: Module, psiElement: PsiElement): List<LookupElementBuilder> {
+    fun computeLookupElements(module: Module, psiElement: PsiElement): List<LookupElement> {
         // compute original element so that the translation key may be modified. the completion clone will be discarded
         val psiFile = psiElement.containingFile.originalFile
         val element = psiFile.findElementAt(psiElement.textRange.startOffset)?.parent ?: return emptyList()
@@ -47,25 +47,25 @@ object NlsCompletionHelper {
         val manager = createManager(module, translationSpec.translationDependencyScope, true) ?: return emptyList()
         val uiTextKeys = uiTextKeys(module, translationSpec.translationDependencyScope)
         val elements = manager.allTranslations()
-            .map { createExistingTranslationLookupElement(TranslationLookupObject(it, module, uiTextKeys?.contains(it.key()) != false), translationSpec) }
+            .map<LookupElement> { createExistingTranslationLookupElement(TranslationLookupObject(it, module, uiTextKeys?.contains(it.key()) != false), translationSpec) }
             .collect(toList())
         createNewTranslationLookupElement(element, translationSpec)?.let { elements.add(0, it) }
         return elements
     }
 
-    private fun createNewTranslationLookupElement(psiElement: PsiElement, translationSpec: TranslationLanguageSpec): LookupElementBuilder? {
+    private fun createNewTranslationLookupElement(psiElement: PsiElement, translationSpec: TranslationLanguageSpec): LookupElement? {
         val key = translationSpec.resolveTranslationKey()
             ?.let { removeDummyIdentifier(it) }
             ?.takeIf { Strings.hasText(it) }
             ?: return null
-        val builder = LookupElementBuilder.create(NewTranslationLookupObject(psiElement, key), message("new.translation") + "...")
+        val element = LookupElementBuilder.create(NewTranslationLookupObject(psiElement, key), message("new.translation") + "...")
             .withCaseSensitivity(false)
-            .withInsertHandler { _, element -> openTranslationNewDialog(element) }
+            .withInsertHandler { _, item -> openTranslationNewDialog(item) }
             .withLookupStrings(listOf(translationSpec.decorateTranslationKey(key)))
             .withIcon(AllIcons.General.Add)
-        builder.withAutoCompletionPolicy(AutoCompletionPolicy.NEVER_AUTOCOMPLETE)
-        builder.putUserData(CodeCompletionHandlerBase.DIRECT_INSERTION, true)
-        return builder
+            .withAutoCompletionPolicy(AutoCompletionPolicy.NEVER_AUTOCOMPLETE)
+        element.putUserData(CodeCompletionHandlerBase.DIRECT_INSERTION, true)
+        return element
     }
 
     private fun removeDummyIdentifier(s: String) = Strings.replaceEach(

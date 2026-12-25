@@ -13,7 +13,10 @@
  */
 package org.eclipse.scout.sdk.s2i.nls
 
+import com.intellij.openapi.progress.ProcessCanceledException
 import com.intellij.testFramework.IndexingTestUtil
+import com.intellij.testFramework.PlatformTestUtil
+import com.intellij.util.ui.EDT
 import org.eclipse.scout.sdk.core.java.model.api.IType
 import org.eclipse.scout.sdk.core.s.environment.IEnvironment
 import org.eclipse.scout.sdk.core.s.environment.IProgress
@@ -23,6 +26,8 @@ import org.eclipse.scout.sdk.core.s.nls.Translations
 import org.eclipse.scout.sdk.core.s.nls.Translations.DependencyScope
 import org.eclipse.scout.sdk.s2i.AbstractTestCaseWithRunningClasspathModule
 import org.eclipse.scout.sdk.s2i.nls.TranslationManagerLoader.createManager
+import org.eclipse.scout.sdk.s2i.refreshTempDir
+import java.nio.file.Files
 import java.nio.file.Path
 import java.util.*
 import java.util.stream.Stream
@@ -51,6 +56,57 @@ class TranslationManagerLoaderTest : AbstractTestCaseWithRunningClasspathModule(
             assertNull(createManager(module, DependencyScope.JAVA, useCache))
         }
         assertSuccessfulResultIsCached()
+    }
+
+    fun testExternalChangesClearCache() {
+        val dir = Files.createDirectories(Path.of(myFixture.tempDirPath, "texts"))
+        val file = dir.resolve("Texts.properties")
+        assertCacheClearedBy { Files.writeString(file, "key=value") }
+        assertCacheClearedBy { Files.writeString(file, "key=changed value") }
+        assertCacheClearedBy { Files.move(dir, dir.resolveSibling("renamed")) }
+        assertCacheClearedBy { dir.resolveSibling("renamed").toFile().deleteRecursively() }
+    }
+
+    fun testModalLoaderCallsErrorHandler() {
+        m_supplier.error = IllegalStateException("expected by test")
+        assertEquals(listOf("error: expected by test"), callbacksOfModalLoader())
+    }
+
+    fun testModalLoaderCallsCancelHandler() {
+        m_supplier.error = ProcessCanceledException()
+        assertEquals(listOf("canceled"), callbacksOfModalLoader())
+    }
+
+    private fun callbacksOfModalLoader(): List<String> {
+        val callbacks = ArrayList<String>()
+        TranslationManagerLoader.createModalLoader(module, DependencyScope.JAVA)
+            .withManagerCreatedHandler { callbacks.add("created") }
+            .withErrorHandler { callbacks.add("error: ${it.message}") }
+            .withCancelHandler { callbacks.add("canceled") }
+            .queue()
+        PlatformTestUtil.dispatchAllInvocationEventsInIdeEventQueue()
+        return callbacks
+    }
+
+    fun testModalLoaderCallsHandlerInUiThread() {
+        val calledInUiThread = ArrayList<Boolean>()
+        TranslationManagerLoader.createModalLoader(module, DependencyScope.JAVA)
+            .withManagerCreatedHandler { calledInUiThread.add(EDT.isCurrentThreadEdt()) }
+            .queue()
+        PlatformTestUtil.dispatchAllInvocationEventsInIdeEventQueue()
+        assertEquals(listOf(true), calledInUiThread)
+    }
+
+    private fun assertCacheClearedBy(externalChange: () -> Unit) {
+        createManager(module, DependencyScope.JAVA, true)
+        val callsBefore = m_supplier.calls
+        createManager(module, DependencyScope.JAVA, true)
+        assertEquals(callsBefore, m_supplier.calls)
+
+        externalChange()
+        refreshTempDir(myFixture)
+        createManager(module, DependencyScope.JAVA, true)
+        assertEquals(callsBefore + 1, m_supplier.calls)
     }
 
     private fun assertSuccessfulResultIsCached() {

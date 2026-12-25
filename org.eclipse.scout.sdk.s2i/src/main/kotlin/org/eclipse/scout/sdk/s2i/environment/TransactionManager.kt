@@ -23,7 +23,6 @@ import com.intellij.openapi.vfs.ReadonlyStatusHandler
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.psi.PsiDocumentManager
 import org.eclipse.scout.sdk.core.log.SdkLog
-import org.eclipse.scout.sdk.core.log.SdkLog.onTrace
 import org.eclipse.scout.sdk.core.util.CoreUtils
 import org.eclipse.scout.sdk.core.util.Ensure
 import org.eclipse.scout.sdk.core.util.FinalValue
@@ -132,35 +131,34 @@ class TransactionManager(val project: Project, val transactionName: String? = nu
         }
 
         private fun <T> repeatUntilPassesWithIndex(project: Project, callable: () -> T): T {
+            if (ApplicationManager.getApplication().isReadAccessAllowed) {
+                // dumb mode cannot end while waiting here: let the caller handle a possible IndexNotReadyException
+                ensureProjectReady(project)
+                return callable()
+            }
+
             val dumbService = DumbService.getInstance(project)
-            val readAccessAllowed = ApplicationManager.getApplication().isReadAccessAllowed
             while (true) {
                 try {
+                    ensureProjectReady(project)
+                    dumbService.waitForSmartMode()
                     ProgressManager.checkCanceled()
-                    if (!project.isInitialized) { // includes disposed | !open
-                        throw ProcessCanceledException()
-                    }
-                    return if (readAccessAllowed) {
-                        // we can't wait for smart mode to begin (it would result in a deadlock)
-                        // so let's just pretend it's already smart and fail with IndexNotReadyException if not
-                        callable()
-                    } else {
-                        dumbService.waitForSmartMode()
-                        ProgressManager.checkCanceled()
-                        callable()
-                    }
+                    return callable()
                 } catch (e: RuntimeException) {
                     val rootException = CoreUtils.getRootCause(e)
                     if (rootException is IndexNotReadyException) {
-                        SdkLog.debug("Project entered dumb mode unexpectedly. Retrying task.", onTrace(e))
-                        if (readAccessAllowed) {
-                            // as there is no "waitForSmartMode" when holding the readLock already: quickly wait before retry
-                            Thread.sleep(500)
-                        }
+                        SdkLog.debug("Project entered dumb mode unexpectedly. Retrying task.")
                     } else {
                         throw e
                     }
                 }
+            }
+        }
+
+        private fun ensureProjectReady(project: Project) {
+            ProgressManager.checkCanceled()
+            if (!project.isInitialized) { // includes disposed | !open
+                throw ProcessCanceledException()
             }
         }
     }
@@ -269,7 +267,7 @@ class TransactionManager(val project: Project, val transactionName: String? = nu
         // make file writable
         val status = ReadonlyStatusHandler.getInstance(project).ensureFilesWritable(files.values.filterNotNull())
         if (status.hasReadonlyFiles()) {
-            SdkLog.info("Unable to make all resources writable. Transaction will be discarded. Message: ${status.readonlyFilesMessage}")
+            SdkLog.warning("Unable to make all resources writable. Transaction will be discarded. Message: ${status.readonlyFilesMessage}")
             return false
         }
         progress.worked(workForEnsureWritable)

@@ -59,13 +59,26 @@ import java.util.regex.Pattern
 object WidgetMapUpdater {
 
     fun update(file: VirtualFile, project: Project) {
+        val updateInfo = createUpdateInfo(file, project) ?: return
+        writeUpdate(updateInfo, project)
+    }
+
+    fun updateAsync(file: VirtualFile, project: Project) {
+        object : Task.Backgroundable(project, message("update.widgetMap.in.scope"), true) {
+            override fun run(indicator: ProgressIndicator) {
+                val updateInfo = IdeaEnvironment.computeInReadAction(project, progress = indicator) { createUpdateInfo(file, project) } ?: return
+                writeUpdates(listOf(updateInfo), project, IdeaProgress(indicator))
+            }
+        }.queue()
+    }
+
+    private fun createUpdateInfo(file: VirtualFile, project: Project): WidgetMapUpdateInfo? {
         val filePair = file
             .takeIf { it.isValid && it.isInLocalFileSystem }
             ?.let { findFilePair(it, project) }
-            ?: return
-        val module = filePair.first.containingModule(false) ?: return
-        val updateInfo = getWidgetMapUpdatesForModule(module, listOf(filePair)).firstOrNull() ?: return
-        writeUpdate(updateInfo, project)
+            ?: return null
+        val module = filePair.first.containingModule(false) ?: return null
+        return getWidgetMapUpdatesForModule(module, listOf(filePair)).firstOrNull()
     }
 
     fun updateAsync(scope: SearchScope, project: Project) {

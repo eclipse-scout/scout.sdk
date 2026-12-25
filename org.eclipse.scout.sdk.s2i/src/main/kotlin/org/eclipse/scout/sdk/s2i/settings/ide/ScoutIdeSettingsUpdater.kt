@@ -19,6 +19,7 @@ import com.intellij.openapi.util.Disposer
 import com.intellij.openapi.vfs.encoding.EncodingProjectManager
 import org.eclipse.scout.sdk.core.log.SdkLog
 import org.eclipse.scout.sdk.core.s.java.apidef.IScoutApi
+import org.eclipse.scout.sdk.core.util.Ensure.newFail
 import org.eclipse.scout.sdk.core.util.Strings
 import org.eclipse.scout.sdk.s2i.environment.IdeaEnvironment
 import org.eclipse.scout.sdk.s2i.environment.IdeaProgress
@@ -30,6 +31,8 @@ import java.nio.charset.StandardCharsets
 import java.nio.file.Files
 import java.nio.file.Path
 import java.nio.file.Paths
+import java.nio.file.StandardCopyOption
+import java.util.UUID
 
 /**
  * Applies IDE settings required for Scout. Only active if Scout is found in the project.
@@ -116,12 +119,17 @@ class ScoutIdeSettingsUpdater(val mavenManager: MavenProjectsManager) : MavenPro
     private fun getEcjPathFor(scoutApi: IScoutApi, project: Project): String {
         val fileName = "ecj-${scoutApi.ecjVersion()}.jar"
         val dest = getEcjDir(project).resolve(fileName)
-        if (!Files.isRegularFile(dest)) {
+        val content = this::class.java.classLoader.getResourceAsStream("ecj/$fileName")?.use { it.readAllBytes() }
+            ?: throw newFail("ECJ '{}' is not part of the plugin.", fileName)
+        val isComplete = Files.isRegularFile(dest) && Files.size(dest) == content.size.toLong()
+        if (!isComplete) {
             Files.createDirectories(dest.parent)
-            this::class.java.classLoader.getResourceAsStream("ecj/$fileName").use { input ->
-                Files.newOutputStream(dest).buffered().use {
-                    input?.transferTo(it)
-                }
+            val tempFile = dest.resolveSibling("$fileName.${UUID.randomUUID()}.tmp")
+            try {
+                Files.write(tempFile, content)
+                Files.move(tempFile, dest, StandardCopyOption.REPLACE_EXISTING)
+            } finally {
+                Files.deleteIfExists(tempFile)
             }
         }
         return dest.toString().replace('\\', '/') // replace windows path separator as IJ path substitution only works on Unix file separators.

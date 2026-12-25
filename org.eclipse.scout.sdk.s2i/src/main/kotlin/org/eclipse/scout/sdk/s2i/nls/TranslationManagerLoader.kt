@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2025 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -16,6 +16,8 @@ import com.intellij.openapi.project.IndexNotReadyException
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.vfs.VirtualFile
 import org.eclipse.scout.sdk.core.log.SdkLog
+import org.eclipse.scout.sdk.core.s.environment.IEnvironment
+import org.eclipse.scout.sdk.core.s.nls.ITranslation
 import org.eclipse.scout.sdk.core.s.nls.ITranslationStore
 import org.eclipse.scout.sdk.core.s.nls.NlsFile
 import org.eclipse.scout.sdk.core.s.nls.Translations
@@ -25,11 +27,11 @@ import org.eclipse.scout.sdk.core.s.nls.manager.TranslationManager
 import org.eclipse.scout.sdk.core.util.Ensure.newFail
 import org.eclipse.scout.sdk.s2i.EclipseScoutBundle.message
 import org.eclipse.scout.sdk.s2i.EclipseScoutBundle.translationStoreManagerCache
-import org.eclipse.scout.sdk.s2i.containingModule
 import org.eclipse.scout.sdk.s2i.environment.IdeaEnvironment
 import org.eclipse.scout.sdk.s2i.environment.IdeaEnvironment.Factory.callInIdeaEnvironmentSync
 import org.eclipse.scout.sdk.s2i.environment.IdeaEnvironment.Factory.computeInReadAction
 import org.eclipse.scout.sdk.s2i.environment.IdeaProgress
+import org.eclipse.scout.sdk.s2i.environment.TransactionManager
 import org.eclipse.scout.sdk.s2i.moduleDirPath
 import org.eclipse.scout.sdk.s2i.resolveLocalPath
 import org.eclipse.scout.sdk.s2i.toScoutProgress
@@ -39,28 +41,51 @@ object TranslationManagerLoader {
 
     data class TranslationManagerLoaderResult(val manager: TranslationManager, val primaryStore: ITranslationStore?, val nlsFile: VirtualFile?, val module: Module)
 
-    class ModalLoader(val nlsFile: VirtualFile, project: Project, val scope: DependencyScope?, title: String?) : Task.Modal(project, title ?: message("loading.translations"), true) {
+    class ModalLoader(val module: Module, val scope: DependencyScope?, val nlsFile: VirtualFile?, title: String?) : Task.Modal(module.project, title ?: message("loading.translations"), true) {
 
         private var m_errorHandler: ((Throwable) -> Unit)? = null
         private var m_managerCreatedHandler: ((TranslationManagerLoaderResult?) -> Unit)? = null
+        private var m_cancelHandler: (() -> Unit)? = null
+        private var m_result: TranslationManagerLoaderResult? = null
 
+        /**
+         * @param handler Called in the UI thread if the load fails.
+         */
         fun withErrorHandler(handler: ((Throwable) -> Unit)?): ModalLoader {
             m_errorHandler = handler
             return this
         }
 
+        /**
+         * @param handler Called in the UI thread after the progress dialog has been closed. The result is null if no manager could be created. Not called if the load is canceled.
+         */
         fun withManagerCreatedHandler(handler: ((TranslationManagerLoaderResult?) -> Unit)?): ModalLoader {
             m_managerCreatedHandler = handler
             return this
         }
 
+        /**
+         * @param handler Called in the UI thread if the user canceled the load.
+         */
+        fun withCancelHandler(handler: (() -> Unit)?): ModalLoader {
+            m_cancelHandler = handler
+            return this
+        }
+
         override fun run(indicator: ProgressIndicator) {
-            val module = nlsFile.containingModule(project) ?: throw newFail("Module of file '{}' not found.", nlsFile)
-            m_managerCreatedHandler?.invoke(createManager(module, scope, false, nlsFile))
+            m_result = computeManager(module.project, module.moduleDirPath(), scope)?.let { toResult(it, nlsFile, module) }
+        }
+
+        override fun onCancel() {
+            m_cancelHandler?.invoke()
+        }
+
+        override fun onSuccess() {
+            m_managerCreatedHandler?.invoke(m_result)
         }
 
         override fun onThrowable(error: Throwable) {
-            val handler = m_errorHandler ?: { SdkLog.error("Error computing texts for file '{}'.", nlsFile, it) }
+            val handler = m_errorHandler ?: { SdkLog.error("Error computing texts for module '{}'.", module.name, it) }
             handler(error)
         }
     }
@@ -70,13 +95,13 @@ object TranslationManagerLoader {
      * Use [ModalLoader.withManagerCreatedHandler] and [ModalLoader.withErrorHandler] to register callbacks to be executed when the load finishes.
      * [ModalLoader.queue] starts the computation. During the computation a modal progress indicator is displayed to the user.
      *
-     * @param nlsFile The *.nls file that should be loaded
-     * @param project The [Project] in which it should be loaded
+     * @param module The [Module] for which the manager should be created.
      * @param scope The [DependencyScope] to consider when resolving the visible [ITranslationStore] instances. The resulting [TranslationManager] contains the stores as found according to the scope given. If null, all scopes are searched.
+     * @param nlsFile An optional *.nls file used to calculate the primary store of the manager.
      * @param title An optional title to display in the modal progress bar
      */
-    fun createModalLoader(nlsFile: VirtualFile, project: Project, scope: DependencyScope?, title: String? = null): ModalLoader {
-        return ModalLoader(nlsFile, project, scope, title)
+    fun createModalLoader(module: Module, scope: DependencyScope?, nlsFile: VirtualFile? = null, title: String? = null): ModalLoader {
+        return ModalLoader(module, scope, nlsFile, title)
     }
 
     /**
@@ -113,9 +138,11 @@ object TranslationManagerLoader {
                 computeManager(project, modulePath, scope).also { cache.putManager(modulePath, scope, it) }
             }
         } ?: return null
-        val primaryStore = findPrimaryStore(nlsFile, createdManager)
-        return TranslationManagerLoaderResult(createdManager, primaryStore, nlsFile, module)
+        return toResult(createdManager, nlsFile, module)
     }
+
+    private fun toResult(manager: TranslationManager, nlsFile: VirtualFile?, module: Module) =
+        TranslationManagerLoaderResult(manager, findPrimaryStore(nlsFile, manager), nlsFile, module)
 
     /**
      * Creates a modal loader and asynchronously reloads the [TranslationManager] given under the progress of the modal loader.
@@ -194,4 +221,14 @@ object TranslationManagerLoader {
         }
         return fallback
     }
+}
+
+/**
+ * Writes the changes of this [TranslationManager] and commits the current transaction. Throws an exception containing the texts of the [translation] if this fails.
+ */
+fun TranslationManager.flushAndCommit(env: IEnvironment, progress: IdeaProgress, translation: ITranslation) {
+    flush(env, progress)
+    progress.indicator.checkCanceled()
+    if (TransactionManager.current().checkpoint(null)) return
+    throw newFail("Translation '{}' could not be saved. Texts: {}", translation.key(), translation.texts())
 }

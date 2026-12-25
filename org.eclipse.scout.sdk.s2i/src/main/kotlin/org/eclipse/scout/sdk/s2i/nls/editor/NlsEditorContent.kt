@@ -42,6 +42,7 @@ import org.eclipse.scout.sdk.core.s.nls.manager.TranslationManager
 import org.eclipse.scout.sdk.core.util.Strings
 import org.eclipse.scout.sdk.s2i.EclipseScoutBundle.message
 import org.eclipse.scout.sdk.s2i.environment.OperationTask
+import org.eclipse.scout.sdk.s2i.environment.reportErrors
 import org.eclipse.scout.sdk.s2i.nls.TranslationManagerLoader
 import org.eclipse.scout.sdk.s2i.resolveLocalPath
 import org.eclipse.scout.sdk.s2i.resolveProperty
@@ -451,7 +452,7 @@ class NlsEditorContent(val project: Project, val translationManager: Translation
             if (!file.name.endsWith(suffix)) {
                 file = File(file.parent, file.name + suffix)
             }
-            OperationTask(message("export.translations"), project) { doExport(tableData, file) }.schedule()
+            OperationTask(message("export.translations"), project) { doExport(tableData, file) }.schedule().reportErrors(message("error.exporting.translations"))
         }
 
         private fun doExport(tableData: List<List<String>>, file: File) {

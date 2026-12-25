@@ -23,6 +23,7 @@ import org.eclipse.scout.sdk.core.util.EventListenerList
 import org.eclipse.scout.sdk.core.util.Strings
 import org.eclipse.scout.sdk.s2i.EclipseScoutBundle
 import org.eclipse.scout.sdk.s2i.environment.IdeaEnvironment.Factory.callInIdeaEnvironment
+import org.eclipse.scout.sdk.s2i.environment.reportErrors
 import java.util.Collections.singleton
 import java.util.stream.Collectors.toList
 import java.util.stream.Stream
@@ -218,7 +219,7 @@ class NlsTableModel(val translationManager: TranslationManager, val project: Pro
 
         private fun saveManager() = callInIdeaEnvironment(project, EclipseScoutBundle.message("saving.translations")) { env, progress ->
             translationManager.flush(env, progress)
-        }
+        }.reportErrors(EclipseScoutBundle.message("error.saving.translations"))
 
         /**
          * Updates the view model with the events given

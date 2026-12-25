@@ -26,6 +26,7 @@ import org.eclipse.scout.sdk.s2i.environment.IdeaEnvironment.Factory.callInIdeaE
 import org.eclipse.scout.sdk.s2i.environment.IdeaEnvironment.Factory.computeInReadAction
 import org.eclipse.scout.sdk.s2i.environment.IdeaProgress
 import org.eclipse.scout.sdk.s2i.environment.TransactionManager
+import org.eclipse.scout.sdk.s2i.environment.reportErrors
 import org.eclipse.scout.sdk.s2i.findTypesByName
 import org.eclipse.scout.sdk.s2i.newSubTypeHierarchy
 import org.eclipse.scout.sdk.s2i.toIdea
@@ -42,7 +43,7 @@ class DataObjectManagerImpl(val project: Project) : DataObjectManager {
         } catch (t: Throwable) {
             SdkLog.warning("DataObject convenience methods update failed.", t)
         }
-    }
+    }.reportErrors(message("error.updating.do.convenience.methods"))
 
     private fun updateConvenienceMethods(scope: SearchScope, env: IdeaEnvironment, progress: IdeaProgress) {
         val totalWork = 200

@@ -28,7 +28,7 @@ class UpdateWidgetMapInFileMenu : AnAction() {
     override fun actionPerformed(event: AnActionEvent) {
         val file = getActiveFile(event) ?: return
         FileDocumentManager.getInstance().saveAllDocuments() // save all documents so that the update can see the latest changes
-        WidgetMapUpdater.update(file.virtualFile, file.project)
+        WidgetMapUpdater.updateAsync(file.virtualFile, file.project)
     }
 
     private fun getActiveFile(event: AnActionEvent): JSFile? {

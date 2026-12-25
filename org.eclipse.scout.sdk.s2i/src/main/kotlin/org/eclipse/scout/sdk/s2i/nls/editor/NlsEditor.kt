@@ -23,15 +23,18 @@ import com.intellij.openapi.vfs.AsyncFileListener
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.openapi.vfs.VirtualFileManager
 import com.intellij.openapi.vfs.newvfs.events.VFileEvent
+import com.intellij.ui.components.ActionLink
 import com.intellij.ui.components.JBLabel
 import com.intellij.ui.components.JBPanel
 import com.intellij.util.concurrency.AppExecutorUtil
+import org.eclipse.scout.sdk.core.log.SdkLog
 import org.eclipse.scout.sdk.core.s.nls.ITranslationStore
 import org.eclipse.scout.sdk.core.s.nls.TextProviderService
 import org.eclipse.scout.sdk.core.s.nls.Translations
 import org.eclipse.scout.sdk.core.s.nls.manager.TranslationManager
 import org.eclipse.scout.sdk.core.s.nls.manager.TranslationManagerEvent
 import org.eclipse.scout.sdk.core.s.nls.properties.AbstractTranslationPropertiesFile
+import org.eclipse.scout.sdk.core.util.Ensure.newFail
 import org.eclipse.scout.sdk.core.util.Strings
 import org.eclipse.scout.sdk.s2i.EclipseScoutBundle.message
 import org.eclipse.scout.sdk.s2i.containingModule
@@ -57,6 +60,8 @@ class NlsEditor(val project: Project, private val m_virtualFile: VirtualFile) : 
     @Volatile
     private var m_scheduledReload: ScheduledFuture<*>? = null
 
+    private var m_reloadQuestionOpen = false // only accessed in the UI thread
+
     private lateinit var m_manager: TranslationManager
 
     inner class RootPanel : JBPanel<RootPanel>(BorderLayout()) {
@@ -66,13 +71,7 @@ class NlsEditor(val project: Project, private val m_virtualFile: VirtualFile) : 
             if (m_first) {
                 m_first = false
                 // do not schedule directly. instead, schedule after this paint. Otherwise, there might be ArrayIndexOutOfBoundsExceptions in swing.
-                ApplicationManager.getApplication().invokeLater {
-                    FileDocumentManager.getInstance().saveAllDocuments() // ensures all changes are visible to the loader.
-                    TranslationManagerLoader.createModalLoader(m_virtualFile, project, Translations.DependencyScope.ALL)
-                        .withErrorHandler { onLoadError(it) }
-                        .withManagerCreatedHandler { onManagerCreated(it) }
-                        .queue()
-                }
+                ApplicationManager.getApplication().invokeLater { loadManager() }
             }
             super.paint(g)
         }
@@ -80,21 +79,45 @@ class NlsEditor(val project: Project, private val m_virtualFile: VirtualFile) : 
 
     private var m_content: NlsEditorContent? = null
 
+    private fun loadManager() {
+        FileDocumentManager.getInstance().saveAllDocuments() // ensures all changes are visible to the loader.
+        val module = m_virtualFile.containingModule(project)
+        if (module == null) {
+            onLoadError(newFail("Module of file '{}' not found.", m_virtualFile))
+            return
+        }
+        TranslationManagerLoader.createModalLoader(module, Translations.DependencyScope.ALL, m_virtualFile)
+            .withErrorHandler { onLoadError(it) }
+            .withManagerCreatedHandler { onManagerCreated(it) }
+            .withCancelHandler { onLoadCanceled() }
+            .queue()
+    }
+
+    private fun onLoadCanceled() {
+        val loadAgainLink = ActionLink(message("loading.translations.canceled")) {
+            m_root.removeAll()
+            m_root.repaint()
+            loadManager()
+        }
+        m_root.add(loadAgainLink, BorderLayout.NORTH)
+        m_root.revalidate()
+    }
+
     private fun onManagerCreated(result: TranslationManagerLoader.TranslationManagerLoaderResult?) {
         if (result?.primaryStore == null) {
-            ApplicationManager.getApplication().invokeLater { m_root.add(JBLabel(message("no.translations.found"))) }
+            m_root.add(JBLabel(message("no.translations.found")))
+            m_root.revalidate()
             return
         }
         setReloadCheckNecessary(false) // it was just created
-        VirtualFileManager.getInstance().addAsyncFileListener(VfsListener(), this)
         m_manager = result.manager
         m_manager.addListener(this::onManagerChanged)
-        ApplicationManager.getApplication().invokeLater {
-            val content = NlsEditorContent(project, m_manager, result.primaryStore)
-            m_content = content
-            m_root.add(content)
-            content.textFilterField().requestFocus()
-        }
+        VirtualFileManager.getInstance().addAsyncFileListener(VfsListener(), this)
+        val content = NlsEditorContent(project, m_manager, result.primaryStore)
+        m_content = content
+        m_root.add(content)
+        m_root.revalidate()
+        content.textFilterField().requestFocus()
     }
 
     private fun onManagerChanged(events: Stream<TranslationManagerEvent>) {
@@ -120,27 +143,45 @@ class NlsEditor(val project: Project, private val m_virtualFile: VirtualFile) : 
     }
 
     private fun onLoadError(e: Throwable) = ApplicationManager.getApplication().invokeLater {
+        SdkLog.warning("Error loading translations for '{}'.", m_virtualFile, e)
         val msg = Strings.escapeHtml(e.message)
         val stackTrace = Strings.fromThrowable(e).replace("\r", "").replace("\n", "<br>")
         val labelString = "<html>$msg<br>$stackTrace</html>"
         m_root.add(JBLabel(labelString))
+        m_root.revalidate()
     }
 
-    private fun doReloadCheck() = IdeaEnvironment.computeInReadActionAsync(project) {
+    private fun doReloadCheck() {
+        setReloadCheckNecessary(false) // changes from now on require a new check
+        IdeaEnvironment.computeInReadActionAsync(project) { compareWithFileSystem() }
+    }
+
+    private fun compareWithFileSystem() {
         val newManager = m_virtualFile.containingModule(project)
             ?.let { TranslationManagerLoader.createManager(it, Translations.DependencyScope.ALL, false, null) }
-            ?.manager ?: return@computeInReadActionAsync
+            ?.manager ?: return
         if (!newManager.contentEquals(m_manager)) {
             showPropertiesFilesChangedOutsideEditorMessage()
         }
     }
 
     private fun showPropertiesFilesChangedOutsideEditorMessage() = ApplicationManager.getApplication().invokeLater {
+        if (m_reloadQuestionOpen || project.isDisposed || !isValid) return@invokeLater
+        if (!isEditorActive()) {
+            setReloadCheckNecessary(true) // check again as soon as the editor is selected
+            return@invokeLater
+        }
+
         val parent = m_content
         val message = message("translations.changed.reload.question")
         val title = m_virtualFile.name
         val icon = Messages.getQuestionIcon()
-        val result = if (parent == null) Messages.showYesNoDialog(project, message, title, icon) else Messages.showYesNoDialog(parent, message, title, icon)
+        m_reloadQuestionOpen = true
+        val result = try {
+            if (parent == null) Messages.showYesNoDialog(project, message, title, icon) else Messages.showYesNoDialog(parent, message, title, icon)
+        } finally {
+            m_reloadQuestionOpen = false
+        }
         setReloadCheckNecessary(false) // reload will be scheduled just afterward or user not interested in the changes
         if (result != Messages.YES) return@invokeLater
 
@@ -162,7 +203,7 @@ class NlsEditor(val project: Project, private val m_virtualFile: VirtualFile) : 
                 m_scheduledReload?.cancel(true)
                 m_scheduledReload = AppExecutorUtil.getAppScheduledExecutorService().schedule({
                     m_scheduledReload = null
-                    doReloadCheck()
+                    if (isEditorActive()) doReloadCheck() // otherwise it is checked as soon as the editor is selected
                 }, 2, TimeUnit.SECONDS)
             }
             return null
@@ -211,5 +252,7 @@ class NlsEditor(val project: Project, private val m_virtualFile: VirtualFile) : 
 
     override fun dispose() {
         Disposer.dispose(this)
+        m_editorActive = false
+        m_scheduledReload?.cancel(false)
     }
 }

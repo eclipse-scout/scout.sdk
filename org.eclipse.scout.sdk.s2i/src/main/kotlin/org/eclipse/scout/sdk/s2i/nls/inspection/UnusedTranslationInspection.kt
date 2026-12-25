@@ -12,6 +12,7 @@ package org.eclipse.scout.sdk.s2i.nls.inspection
 import com.intellij.analysis.AnalysisScope
 import com.intellij.codeInspection.*
 import com.intellij.codeInspection.ex.GlobalInspectionContextUtil
+import com.intellij.openapi.application.ReadAction
 import com.intellij.openapi.progress.ProgressManager
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.vfs.VirtualFile
@@ -30,6 +31,7 @@ import org.eclipse.scout.sdk.s2i.*
 import org.eclipse.scout.sdk.s2i.EclipseScoutBundle.message
 import org.eclipse.scout.sdk.s2i.environment.IdeaEnvironment
 import org.eclipse.scout.sdk.s2i.environment.IdeaEnvironment.Factory.callInIdeaEnvironmentSync
+import org.eclipse.scout.sdk.s2i.environment.IdeaEnvironment.Factory.computeInReadAction
 import org.eclipse.scout.sdk.s2i.environment.IdeaProgress
 import java.nio.file.Path
 import java.nio.file.Paths
@@ -41,7 +43,7 @@ open class UnusedTranslationInspection : GlobalInspectionTool() {
     override fun runInspection(scope: AnalysisScope, manager: InspectionManager, globalContext: GlobalInspectionContext, problemDescriptionsProcessor: ProblemDescriptionsProcessor) {
         try {
             val project = manager.project
-            val unusedKeys = getAllTranslationKeysIn(scope.toSearchScope(), project)
+            val unusedKeys = computeInReadAction(project) { getAllTranslationKeysIn(scope.toSearchScope(), project) }
             val modulePath = Paths.get("") // the module path is not used
             AnalysisScope(project).accept { removeKeysFoundIn(it, modulePath, unusedKeys) } // always search the whole project for keys of selected scope
             if (unusedKeys.isNotEmpty()) {
@@ -54,6 +56,7 @@ open class UnusedTranslationInspection : GlobalInspectionTool() {
     }
 
     private fun removeKeysFoundIn(file: VirtualFile, modulePaths: Path, unusedKeys: MutableMap<String, ITranslationStore>): Boolean {
+        ProgressManager.checkCanceled()
         if (file.isDirectory) return true
         if (!file.isValid || !file.isInLocalFileSystem) return true
         if (!TranslationKeysQuery.acceptFileExtension(file.extension)) return true
@@ -70,7 +73,10 @@ open class UnusedTranslationInspection : GlobalInspectionTool() {
     }
 
     protected fun createProblems(store: ITranslationStore, unusedKeys: List<String>, psiManager: PsiManager, inspectionManager: InspectionManager, context: GlobalInspectionContext, processor: ProblemDescriptionsProcessor) =
-        unusedKeys.forEach { createProblems(store, it, psiManager, inspectionManager, context, processor) }
+        unusedKeys.forEach {
+            ProgressManager.checkCanceled()
+            ReadAction.runBlocking<RuntimeException> { createProblems(store, it, psiManager, inspectionManager, context, processor) } // short read action for each key
+        }
 
     protected fun createProblems(store: ITranslationStore, unusedKey: String, psiManager: PsiManager, inspectionManager: InspectionManager, context: GlobalInspectionContext, processor: ProblemDescriptionsProcessor) {
         val lang = store.get(unusedKey).get().languages().sorted().findFirst().getOrNull() ?: Language.LANGUAGE_DEFAULT
@@ -101,4 +107,6 @@ open class UnusedTranslationInspection : GlobalInspectionTool() {
             .toMap(HashMap<String, ITranslationStore>())
 
     override fun isGraphNeeded() = false
+
+    override fun isReadActionNeeded() = false // the whole project is searched: use short read actions instead
 }

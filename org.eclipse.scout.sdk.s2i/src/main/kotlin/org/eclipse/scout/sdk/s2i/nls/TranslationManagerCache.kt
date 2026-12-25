@@ -11,14 +11,13 @@ package org.eclipse.scout.sdk.s2i.nls
 
 import com.intellij.openapi.Disposable
 import com.intellij.openapi.components.Service
-import com.intellij.openapi.editor.Document
-import com.intellij.openapi.fileEditor.FileDocumentManager
-import com.intellij.openapi.fileEditor.FileDocumentManagerListener
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.Disposer
-import com.intellij.openapi.vfs.VirtualFile
+import com.intellij.openapi.vfs.AsyncFileListener
+import com.intellij.openapi.vfs.VirtualFileManager
+import com.intellij.openapi.vfs.newvfs.events.VFileEvent
+import com.intellij.openapi.vfs.newvfs.events.VFilePropertyChangeEvent
 import com.intellij.util.concurrency.AppExecutorUtil
-import com.intellij.util.messages.MessageBusConnection
 import org.eclipse.scout.sdk.core.s.nls.TextProviderService
 import org.eclipse.scout.sdk.core.s.nls.Translations.DependencyScope
 import org.eclipse.scout.sdk.core.s.nls.UiTextContributor
@@ -28,6 +27,9 @@ import org.eclipse.scout.sdk.core.util.TtlCache
 import org.eclipse.scout.sdk.s2i.environment.IdeaEnvironment.Factory.computeInReadAction
 import org.eclipse.scout.sdk.s2i.nls.TranslationManagerLoader.computeManager
 import org.eclipse.scout.sdk.s2i.nls.TranslationManagerLoader.computeUiTextKeys
+import org.eclipse.scout.sdk.s2i.util.isDirectoryEvent
+import org.eclipse.scout.sdk.s2i.util.isInContentOf
+import org.eclipse.scout.sdk.s2i.util.isStructureChange
 import java.nio.file.Path
 import java.util.concurrent.TimeUnit
 
@@ -44,11 +46,9 @@ class TranslationManagerCache(val project: Project) : Disposable {
 
     private val m_cache = TtlCache<Pair<Path, DependencyScope?>, TranslationManager>(2, TimeUnit.HOURS, AppExecutorUtil.getAppScheduledExecutorService())
     private val m_uiTextKeysCache = TtlCache<Path, Set<String>>(2, TimeUnit.HOURS, AppExecutorUtil.getAppScheduledExecutorService())
-    private var m_busConnection: MessageBusConnection? = null
 
     init {
-        m_busConnection = project.messageBus.connect()
-        m_busConnection?.subscribe(FileDocumentManagerListener.TOPIC, DocumentSyncListener())
+        VirtualFileManager.getInstance().addAsyncFileListener(TranslationFileListener(), this)
     }
 
     /**
@@ -106,25 +106,28 @@ class TranslationManagerCache(val project: Project) : Disposable {
 
     override fun dispose() {
         Disposer.dispose(this)
-        m_busConnection?.disconnect()
-        m_busConnection = null
         clear()
     }
 
-    private inner class DocumentSyncListener : FileDocumentManagerListener {
-        override fun fileContentReloaded(file: VirtualFile, document: Document) {
-            val path = file.path
-            if (path.endsWith(AbstractTranslationPropertiesFile.FILE_SUFFIX)
-                || path.endsWith(TextProviderService.TEXT_SERVICE_FILE_SUFFIX)
-                || path.endsWith(UiTextContributor.UI_TEXT_CONTRIBUTOR_FILE_SUFFIX)
-            ) {
-                clear()
+    /**
+     * Clears the cache if files containing translations change on the file system. This includes saved documents and external changes.
+     */
+    private inner class TranslationFileListener : AsyncFileListener {
+        override fun prepareChange(events: List<VFileEvent>): AsyncFileListener.ChangeApplier? {
+            if (events.none { isRelevant(it) }) return null
+            return object : AsyncFileListener.ChangeApplier {
+                override fun afterVfsChange() = clear()
             }
         }
 
-        override fun beforeDocumentSaving(document: Document) {
-            val file = FileDocumentManager.getInstance().getFile(document) ?: return
-            fileContentReloaded(file, document)
-        }
+        private fun isRelevant(event: VFileEvent) = (isTranslationFile(event) || isDirectoryStructureChange(event)) && event.isInContentOf(project)
+
+        private fun isDirectoryStructureChange(event: VFileEvent) = event.isStructureChange() && event.isDirectoryEvent()
+
+        private fun isTranslationFile(event: VFileEvent) = isTranslationFile(event.path) || (event is VFilePropertyChangeEvent && isTranslationFile(event.newPath))
+
+        private fun isTranslationFile(path: String) = path.endsWith(AbstractTranslationPropertiesFile.FILE_SUFFIX)
+                || path.endsWith(TextProviderService.TEXT_SERVICE_FILE_SUFFIX)
+                || path.endsWith(UiTextContributor.UI_TEXT_CONTRIBUTOR_FILE_SUFFIX)
     }
 }

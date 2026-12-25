@@ -13,6 +13,7 @@ import com.intellij.codeInsight.template.postfix.settings.PostfixTemplateStorage
 import com.intellij.codeInsight.template.postfix.templates.LanguagePostfixTemplate
 import com.intellij.codeInsight.template.postfix.templates.PostfixTemplateProvider
 import com.intellij.codeInsight.template.postfix.templates.editable.JavaEditablePostfixTemplate
+import com.intellij.ide.util.PropertiesComponent
 import com.intellij.lang.java.JavaLanguage
 import com.intellij.openapi.project.DumbAware
 import com.intellij.openapi.project.Project
@@ -22,6 +23,9 @@ import org.eclipse.scout.sdk.core.s.java.apidef.ScoutApi
 
 class PostfixCompletionInstaller : ProjectActivity, DumbAware {
     override suspend fun execute(project: Project) {
+        val properties = PropertiesComponent.getInstance()
+        if (properties.getBoolean(KEY_INSTALLED)) return // the user may have deleted it since
+
         val beansGetPostfixId = "${EclipseScoutBundle.ID}.beans"
         val storage = PostfixTemplateStorage.getInstance() // already get instance here so that the storage is initialized
         val javaPostfixTemplateProvider = LanguagePostfixTemplate.EP_NAME.extensionList
@@ -29,7 +33,10 @@ class PostfixCompletionInstaller : ProjectActivity, DumbAware {
             ?.instance as? PostfixTemplateProvider ?: return
         val existingTemplates = storage.getTemplates(javaPostfixTemplateProvider)
         val exists = existingTemplates.any { it.id == beansGetPostfixId }
-        if (exists) return
+        if (exists) {
+            properties.setValue(KEY_INSTALLED, true)
+            return
+        }
 
         val beansApi = ScoutApi.latest().BEANS()
         val latestBeansFqn = beansApi.fqn()
@@ -40,5 +47,10 @@ class PostfixCompletionInstaller : ProjectActivity, DumbAware {
         )
         existingTemplates.add(template)
         storage.setTemplates(javaPostfixTemplateProvider, existingTemplates)
+        properties.setValue(KEY_INSTALLED, true)
+    }
+
+    private companion object {
+        const val KEY_INSTALLED = "${EclipseScoutBundle.ID}.beansPostfixTemplateInstalled"
     }
 }

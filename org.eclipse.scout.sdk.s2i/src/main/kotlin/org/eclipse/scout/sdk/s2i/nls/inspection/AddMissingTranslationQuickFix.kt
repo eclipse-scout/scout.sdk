@@ -36,10 +36,12 @@ import org.eclipse.scout.sdk.s2i.environment.IdeaEnvironment.Factory.callInIdeaE
 import org.eclipse.scout.sdk.s2i.environment.IdeaProgress
 import org.eclipse.scout.sdk.s2i.environment.TransactionManager
 import org.eclipse.scout.sdk.s2i.environment.TransactionMember
+import org.eclipse.scout.sdk.s2i.environment.reportErrors
 import org.eclipse.scout.sdk.s2i.nls.TranslationLanguageSpec
 import org.eclipse.scout.sdk.s2i.nls.TranslationLanguageSpec.Companion.translationSpec
 import org.eclipse.scout.sdk.s2i.nls.TranslationManagerLoader
 import org.eclipse.scout.sdk.s2i.nls.editor.TranslationNewDialog
+import org.eclipse.scout.sdk.s2i.nls.flushAndCommit
 import org.eclipse.scout.sdk.s2i.resolveLocalPath
 import java.nio.file.Path
 import java.util.stream.Collectors.toList
@@ -57,8 +59,11 @@ class AddMissingTranslationQuickFix(val key: String) : LocalQuickFix {
     fun applyFix(psiElement: PsiElement) {
         val module = psiElement.containingModule() ?: return
         val spec = psiElement.translationSpec() ?: return
-        val manager = TranslationManagerLoader.createManager(module, spec.translationDependencyScope)
-        ApplicationManager.getApplication().invokeLater { showStoreChooser(module, spec, manager) }
+        ApplicationManager.getApplication().invokeLater {
+            TranslationManagerLoader.createModalLoader(module, spec.translationDependencyScope)
+                .withManagerCreatedHandler { showStoreChooser(module, spec, it?.manager) }
+                .queue()
+        }
     }
 
     override fun generatePreview(project: Project, previewDescriptor: ProblemDescriptor): IntentionPreviewInfo = IntentionPreviewInfo.EMPTY
@@ -101,9 +106,9 @@ class AddMissingTranslationQuickFix(val key: String) : LocalQuickFix {
         val created = dialog.createdTranslation() ?: return
 
         callInIdeaEnvironment(project, message("store.new.translation")) { env, progress ->
-            manager.flush(env, progress)
             updateTranslationKey(project, key, created, spec)
-        }
+            manager.flushAndCommit(env, progress, created)
+        }.reportErrors(message("error.saving.translations"))
     }
 
     private fun updateTranslationKey(project: Project, existingKey: String, createdNlsEntry: ITranslation, translationSpec: TranslationLanguageSpec) {

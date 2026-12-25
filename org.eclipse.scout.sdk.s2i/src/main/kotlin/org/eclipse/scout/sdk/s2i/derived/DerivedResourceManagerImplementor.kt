@@ -35,6 +35,7 @@ import org.eclipse.scout.sdk.s2i.environment.IdeaEnvironment.Factory.computeInRe
 import org.eclipse.scout.sdk.s2i.environment.IdeaProgress
 import org.eclipse.scout.sdk.s2i.environment.TransactionManager
 import org.eclipse.scout.sdk.s2i.environment.TransactionManager.Companion.callInExistingTransaction
+import org.eclipse.scout.sdk.s2i.environment.reportErrors
 import org.eclipse.scout.sdk.s2i.settings.ScoutSettings
 import org.eclipse.scout.sdk.s2i.settings.ScoutSettingsHelper
 import org.eclipse.scout.sdk.s2i.settings.SettingsChangedListener
@@ -116,7 +117,7 @@ class DerivedResourceManagerImplementor(val project: Project) : DerivedResourceM
         } catch (e: Throwable) {
             SdkLog.warning("Derived resource update for scope '{}' failed.", scope, e)
         }
-    }
+    }.reportErrors(message("error.updating.derived.resources"))
 
     private fun performUpdateAsync(scope: SearchScope, env: IdeaEnvironment, progress: IdeaProgress) = synchronized(m_updateHandlerFactories) /* only one at a time */ {
         SdkLog.debug("Check for derived resource updates in scope $scope")

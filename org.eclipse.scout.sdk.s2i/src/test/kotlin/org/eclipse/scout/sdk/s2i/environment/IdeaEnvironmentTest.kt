@@ -27,4 +27,16 @@ class IdeaEnvironmentTest : AbstractTestCaseWithRunningClasspathModule() {
             assertEquals(1, TransactionManager.current().size()) // written compilation unit is registered in transaction of main thread
         }.awaitDoneThrowingOnError()
     }
+
+    fun testDeleteOfAlreadyDeletedFile() {
+        val virtualFile = myFixture.addFileToProject("a.txt", "content").virtualFile
+        val file = virtualFile.toNioPath()
+        val success = callInIdeaEnvironment(project, "Test") { env, progress ->
+            env.deleteIfExists(file)
+            env.deleteIfExists(file)
+            TransactionManager.current().checkpoint(progress)
+        }.awaitDoneThrowingOnError().result()
+        assertTrue(success)
+        assertFalse(virtualFile.isValid)
+    }
 }

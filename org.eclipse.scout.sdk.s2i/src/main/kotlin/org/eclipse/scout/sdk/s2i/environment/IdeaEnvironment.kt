@@ -211,7 +211,7 @@ open class IdeaEnvironment private constructor(val project: Project) : AbstractE
             override fun file() = file
 
             override fun commit(progress: IdeaProgress): Boolean {
-                toDelete.delete(this@IdeaEnvironment)
+                if (toDelete.isValid) toDelete.delete(this@IdeaEnvironment)
                 return true
             }
         })

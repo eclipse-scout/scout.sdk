@@ -15,14 +15,13 @@ import com.intellij.lang.folding.FoldingDescriptor
 import com.intellij.openapi.editor.Document
 import com.intellij.openapi.module.Module
 import com.intellij.openapi.progress.ProcessCanceledException
+import com.intellij.openapi.progress.ProgressManager
 import com.intellij.psi.CommonClassNames
 import com.intellij.psi.PsiElement
 import com.intellij.psi.PsiMethodCallExpression
-import com.intellij.psi.PsiType
-import com.intellij.psi.search.GlobalSearchScope.allScope
+import com.intellij.util.ConcurrencyUtil
 import com.intellij.util.concurrency.AppExecutorUtil
 import org.eclipse.scout.sdk.core.log.SdkLog
-import org.eclipse.scout.sdk.core.s.nls.Language
 import org.eclipse.scout.sdk.core.s.nls.Translations.DependencyScope
 import org.eclipse.scout.sdk.core.s.nls.manager.TranslationManager
 import org.eclipse.scout.sdk.core.util.SdkException
@@ -52,9 +51,6 @@ abstract class AbstractNlsFoldingBuilder : FoldingBuilderEx() {
         private val PLACEHOLDER_PATTERN = Pattern.compile("\\{(\\d){1,9}}")
     }
 
-    private var m_javaLangStringType: PsiType? = null
-    private var m_requestedLanguage: Language? = null
-
     override fun buildFoldRegions(root: PsiElement, document: Document, quick: Boolean): Array<FoldingDescriptor> {
         if (quick || !isFoldingOn()) {
             return emptyArray()
@@ -62,10 +58,7 @@ abstract class AbstractNlsFoldingBuilder : FoldingBuilderEx() {
         val start = System.currentTimeMillis()
         val scope = root.translationDependencyScope() ?: return emptyArray()
         val module = root.containingModule() ?: return emptyArray()
-        val project = root.project
         val manager = getOrCreateManager(module, scope) ?: return emptyArray()
-        m_javaLangStringType = PsiType.getTypeByName(CommonClassNames.JAVA_LANG_STRING, project, allScope(project))
-        m_requestedLanguage = ScoutSettingsHelper.getTranslationLanguage(project)
         val result = buildFoldRegions(root, manager).toTypedArray()
         SdkLog.debug("Folding region creation took {}ms.", System.currentTimeMillis() - start)
         return result
@@ -83,7 +76,9 @@ abstract class AbstractNlsFoldingBuilder : FoldingBuilderEx() {
         }, 0, TimeUnit.MILLISECONDS)
 
         return try {
-            future.get(2, TimeUnit.SECONDS)
+            awaitCancelable(future)
+        } catch (e: ProcessCanceledException) {
+            throw e // folding computation canceled
         } catch (e: ExecutionException) {
             if (e.cause is ProcessCanceledException) return null
             throw SdkException("Error loading translations for module '{}'.", module.name, e)
@@ -96,6 +91,21 @@ abstract class AbstractNlsFoldingBuilder : FoldingBuilderEx() {
         }
     }
 
+    /**
+     * Waits up to 2 seconds. Stops waiting as soon as the current folding computation is canceled (e.g. by a write action).
+     */
+    private fun awaitCancelable(future: Future<TranslationManager?>): TranslationManager? {
+        val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(2)
+        while (true) {
+            ProgressManager.checkCanceled()
+            try {
+                return future.get(ConcurrencyUtil.DEFAULT_TIMEOUT_MS, TimeUnit.MILLISECONDS)
+            } catch (e: TimeoutException) {
+                if (System.nanoTime() >= deadline) throw e
+            }
+        }
+    }
+
     abstract fun buildFoldRegions(root: PsiElement, manager: TranslationManager): List<FoldingDescriptor>
 
     override fun getPlaceholderText(node: ASTNode): String? = null
@@ -104,11 +114,11 @@ abstract class AbstractNlsFoldingBuilder : FoldingBuilderEx() {
 
     protected open fun createFoldingDescriptor(element: PsiElement, key: String, manager: TranslationManager): FoldingDescriptor? {
         val translation = manager.translation(key).orElse(null) ?: return null
-        var text = translation.bestText(m_requestedLanguage).orElse(null) ?: return null
+        var text = translation.bestText(ScoutSettingsHelper.getTranslationLanguage(element.project)).orElse(null) ?: return null
 
         if (element is PsiMethodCallExpression) {
             val textArgs = element.argumentList.expressions
-                .filter { it.type == m_javaLangStringType }
+                .filter { it.type?.equalsToText(CommonClassNames.JAVA_LANG_STRING) == true }
                 .drop(1)
                 .map { it.text }
                 .map { PLACEHOLDER_START_CHAR + limitLength(it, PLACEHOLDER_MAX_LEN) + PLACEHOLDER_END_CHAR }

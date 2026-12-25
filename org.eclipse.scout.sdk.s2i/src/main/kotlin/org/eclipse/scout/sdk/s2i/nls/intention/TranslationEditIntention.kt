@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2023 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -14,13 +14,16 @@ import com.intellij.openapi.editor.Editor
 import com.intellij.openapi.project.Project
 import com.intellij.psi.PsiElement
 import org.eclipse.scout.sdk.core.log.SdkLog
+import org.eclipse.scout.sdk.core.s.nls.manager.TranslationManager
 import org.eclipse.scout.sdk.s2i.EclipseScoutBundle.message
 import org.eclipse.scout.sdk.s2i.containingModule
 import org.eclipse.scout.sdk.s2i.environment.IdeaEnvironment.Factory.callInIdeaEnvironment
+import org.eclipse.scout.sdk.s2i.environment.reportErrors
 import org.eclipse.scout.sdk.s2i.nls.TranslationLanguageSpec.Companion.translationSpec
 import org.eclipse.scout.sdk.s2i.nls.TranslationManagerLoader
 import org.eclipse.scout.sdk.s2i.nls.editor.TranslationEditDialog
 import org.eclipse.scout.sdk.s2i.nls.editor.TranslationNewDialog
+import org.eclipse.scout.sdk.s2i.nls.flushAndCommit
 
 class TranslationEditIntention : PsiElementBaseIntentionAction() {
 
@@ -30,7 +33,12 @@ class TranslationEditIntention : PsiElementBaseIntentionAction() {
         val spec = resolveTranslationSpec(element) ?: return
         val module = element.containingModule() ?: return
         val key = spec.resolveTranslationKey() ?: return
-        val manager = TranslationManagerLoader.createManager(module, spec.translationDependencyScope) ?: return
+        TranslationManagerLoader.createModalLoader(module, spec.translationDependencyScope)
+            .withManagerCreatedHandler { result -> result?.let { editTranslation(project, it.manager, key) } }
+            .queue()
+    }
+
+    private fun editTranslation(project: Project, manager: TranslationManager, key: String) {
         val translationToEdit = manager.translation(key).orElse(null) ?: return
         if (!manager.isEditable) {
             SdkLog.warning("Translation '{}' cannot be edited because it is read-only.", translationToEdit.key())
@@ -45,8 +53,8 @@ class TranslationEditIntention : PsiElementBaseIntentionAction() {
         val ok = dialog.showAndGet()
         if (ok) {
             callInIdeaEnvironment(project, message("edit.translation.x", key)) { env, progress ->
-                manager.flush(env, progress)
-            }
+                manager.flushAndCommit(env, progress, manager.translation(key).orElse(null) ?: translationToEdit)
+            }.reportErrors(message("error.saving.translations"))
         }
     }
 

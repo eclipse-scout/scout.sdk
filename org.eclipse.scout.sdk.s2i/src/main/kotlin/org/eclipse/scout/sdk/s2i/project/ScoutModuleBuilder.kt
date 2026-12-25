@@ -34,6 +34,7 @@ import org.eclipse.scout.sdk.s2i.EclipseScoutBundle.message
 import org.eclipse.scout.sdk.s2i.EclipseScoutBundle.scoutIcon
 import org.eclipse.scout.sdk.s2i.environment.IdeaEnvironment.Factory.callInIdeaEnvironment
 import org.eclipse.scout.sdk.s2i.environment.IdeaEnvironment.Factory.computeInReadAction
+import org.eclipse.scout.sdk.s2i.environment.reportErrors
 import org.jetbrains.idea.maven.project.MavenProjectsManager
 import org.jetbrains.idea.maven.utils.MavenUtil
 import java.nio.charset.StandardCharsets
@@ -67,7 +68,7 @@ class ScoutModuleBuilder : ModuleBuilder() {
     private fun createFromArchetype(project: Project, path: Path) {
         callInIdeaEnvironment(project, message("create.new.scout.modules")) { env, p ->
             createProject(path, groupId, artifactId, displayName, !useJavaUiLang, javaVersion?.toString(), scoutVersion, env, p)
-        }.thenAccept {
+        }.reportErrors(message("error.creating.scout.modules")).thenAccept {
             importModules(project, path)
         }
     }

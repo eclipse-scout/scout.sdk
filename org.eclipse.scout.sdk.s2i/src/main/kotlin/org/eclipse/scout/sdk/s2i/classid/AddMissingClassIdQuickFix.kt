@@ -33,15 +33,22 @@ open class AddMissingClassIdQuickFix : LocalQuickFix {
     override fun applyFix(project: Project, descriptor: ProblemDescriptor) {
         val psiClass = PsiTreeUtil.getParentOfType(descriptor.psiElement, PsiClass::class.java)
             ?: throw Ensure.newFail("No class found to add @ClassId. Element: '{}'.", descriptor.psiElement)
-        val classId = psiClass.requireScoutApi().ClassId()
+        val scoutApi = psiClass.requireScoutApi()
+        val classId = scoutApi.ClassId()
         val classIdFqn = classId.fqn()
-        if (psiClass.hasAnnotation(classIdFqn)) {
+        val existingAnnotation = ClassIdAnnotation.of(psiClass, project, scoutApi)
+        if (existingAnnotation?.hasValue() == true) {
             return // nothing to do
         }
         val psiElementFactory = JavaPsiFacade.getElementFactory(project)
         val javaAnnotationSupport = LanguageAnnotationSupport.INSTANCE.forLanguage(psiClass.language)
         val classIdValue = ClassIds.next(psiClass.qualifiedName)
         val psiLiteral = javaAnnotationSupport.createLiteralValue(classIdValue, psiClass)
+        if (existingAnnotation != null) {
+            existingAnnotation.psiAnnotation.setDeclaredAttributeValue(classId.valueElementName(), psiLiteral)
+            return
+        }
+
         val anchor = findAnchor(psiClass, classIdValue, classIdFqn)
         val classIdAnnotation = psiElementFactory.createAnnotationFromText("@$classIdFqn", psiClass)
         classIdAnnotation.setDeclaredAttributeValue(classId.valueElementName(), psiLiteral)
