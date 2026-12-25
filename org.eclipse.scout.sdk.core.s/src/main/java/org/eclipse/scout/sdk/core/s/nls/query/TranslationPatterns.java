@@ -88,13 +88,17 @@ public final class TranslationPatterns {
     protected static FileRange toFileRange(MatchResult match, FileQueryInput fileQueryInput, int keyGroup) {
       var startIndex = match.start(keyGroup);
       var endIndex = match.end(keyGroup);
-      var key = CharBuffer.wrap(fileQueryInput.fileContent(), startIndex, endIndex);
+      var key = fileQueryInput.fileContent().subSequence(startIndex, endIndex).toString(); // copy so that the range does not reference the full content
       return new FileRange(fileQueryInput.file(), fileQueryInput.module(), key, startIndex, endIndex);
     }
 
     protected static boolean lineEndsWithIgnoreMarker(CharSequence content, int offset) {
-      var lineEnd = nextLineEnd(content, offset); // because of the regex patterns the full content cannot be shorter than the ignore marker -> no need to check for the bounds
-      var end = CharBuffer.wrap(content, lineEnd - IGNORE_MARKER.length(), lineEnd);
+      var lineEnd = nextLineEnd(content, offset);
+      var markerStart = lineEnd - IGNORE_MARKER.length();
+      if (markerStart < 0) {
+        return false;
+      }
+      var end = CharBuffer.wrap(content, markerStart, lineEnd);
       return Strings.equals(IGNORE_MARKER, end, false);
     }
 

@@ -14,21 +14,26 @@ import static java.util.Collections.unmodifiableMap;
 import static java.util.Collections.unmodifiableSet;
 import static java.util.stream.Collectors.toMap;
 import static java.util.stream.Collectors.toSet;
+import static java.util.stream.Collectors.toUnmodifiableSet;
 import static org.eclipse.scout.sdk.core.s.nls.TranslationValidator.isForbidden;
 import static org.eclipse.scout.sdk.core.s.nls.TranslationValidator.validateDefaultText;
 import static org.eclipse.scout.sdk.core.s.nls.TranslationValidator.validateKey;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.IntStream;
+import java.util.stream.Stream;
 
 import org.eclipse.scout.sdk.core.s.nls.ITranslation;
 import org.eclipse.scout.sdk.core.s.nls.ITranslationImportInfo;
@@ -39,6 +44,12 @@ import org.eclipse.scout.sdk.core.util.Ensure;
 import org.eclipse.scout.sdk.core.util.Strings;
 
 public class TranslationImporter implements ITranslationImportInfo {
+
+  private static final Set<String> KNOWN_LANGUAGES = Stream.concat(
+      Arrays.stream(Locale.getISOLanguages()),
+      Locale.availableLocales().map(Locale::getLanguage))
+      .filter(Strings::hasText)
+      .collect(toUnmodifiableSet());
 
   // input
   private final TranslationManager m_manager;
@@ -143,7 +154,7 @@ public class TranslationImporter implements ITranslationImportInfo {
       return null;
     }
     var defaultLangText = row.get(defaultLanguageColumnIndex());
-    if (isForbidden(validateDefaultText(defaultLangText, key, translationManager(), null))) {
+    if (isForbidden(validateDefaultText(defaultLangText, key, translationManager(), targetStoreFor(key)))) {
       m_invalidRows.add(rowIndex);
       return null;
     }
@@ -153,6 +164,20 @@ public class TranslationImporter implements ITranslationImportInfo {
     t.putText(Language.LANGUAGE_DEFAULT, defaultLangText);
     m_columnMapping.forEach((index, language) -> appendText(t, language, row, index));
     return t;
+  }
+
+  /**
+   * @return The store to which new texts for the key given are written or {@code null} if the current stores of the
+   *         translation are used.
+   */
+  protected ITranslationStore targetStoreFor(String key) {
+    var manager = translationManager();
+    if (manager.translation(key).filter(IStackedTranslation::hasEditableStores).isPresent()) {
+      return null;
+    }
+    return Optional.ofNullable(storeForNewTranslations())
+        .or(manager::primaryEditableStore)
+        .orElse(null);
   }
 
   protected static boolean isEmptyRow(Collection<String> row) {
@@ -180,7 +205,7 @@ public class TranslationImporter implements ITranslationImportInfo {
   }
 
   protected void parseHeader(List<String> headerRow) {
-    Map<Integer, Language> columnMapping = HashMap.newHashMap(headerRow.size() - 1);
+    Map<Integer, Language> columnMapping = new HashMap<>();
     Map<Integer, String> unmappedColumns = new LinkedHashMap<>();
     var keyColumnIndex = -1;
     var defaultLanguageColumnIndex = -1;
@@ -201,7 +226,7 @@ public class TranslationImporter implements ITranslationImportInfo {
         defaultLanguageColumnIndex = i;
       }
       else {
-        var language = Language.parse(cell);
+        var language = parseLanguage(cell);
         if (language.isPresent()) {
           columnMapping.put(i, language.orElseThrow());
         }
@@ -217,6 +242,15 @@ public class TranslationImporter implements ITranslationImportInfo {
       m_keyColumnIndex = keyColumnIndex;
       m_defaultLanguageColumnIndex = defaultLanguageColumnIndex;
     }
+  }
+
+  /**
+   * @return The {@link Language} if the column name is a language already used by the manager or known by Java.
+   */
+  protected Optional<Language> parseLanguage(CharSequence columnName) {
+    return Language.parse(columnName)
+        .filter(language -> KNOWN_LANGUAGES.contains(language.locale().getLanguage())
+            || translationManager().allLanguages().anyMatch(language::equals));
   }
 
   @Override

@@ -92,7 +92,8 @@ public interface ITranslationPropertiesFile {
   boolean removeTranslation(String key);
 
   /**
-   * Flushes the current content of this file to the underlying {@code .properties} file.
+   * Flushes the current content of this file to the underlying {@code .properties} file. Nothing is written if the
+   * entries have not been changed since the last {@link #load(IProgress)} or flush.
    *
    * @param env
    *          The {@link IEnvironment} to use.

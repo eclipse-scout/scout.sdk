@@ -17,8 +17,15 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.spy;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
 
 import org.eclipse.scout.rt.security.ScoutSecurityTextProviderService;
+import org.eclipse.scout.sdk.core.generator.properties.PropertiesGenerator;
 import org.eclipse.scout.sdk.core.java.testing.context.ExtendWithJavaEnvironmentFactory;
 import org.eclipse.scout.sdk.core.s.environment.NullProgress;
 import org.eclipse.scout.sdk.core.s.nls.ITranslation;
@@ -93,6 +100,47 @@ public class PropertiesTranslationStoreTest {
     assertEquals("new de", store.get("added", de).orElseThrow());
     assertEquals(5, store.languages().count());
     assertEquals(3, store.entries().count());
+  }
+
+  @Test
+  public void testFlushWritesOnlyChangedFiles(TestingEnvironment env) {
+    var key = TranslationStoreSupplierExtension.TRANSLATION_KEY_1;
+    var store = testingStore(env);
+    var defaultFile = (EditableTranslationFile) store.files().get(Language.LANGUAGE_DEFAULT);
+    var enFile = (EditableTranslationFile) store.files().get(TranslationStoreSupplierExtension.EN);
+    var envSpy = spy(env);
+
+    var changed = new Translation(store.get(key).orElseThrow());
+    changed.putText(Language.LANGUAGE_DEFAULT, "changed");
+    store.setTranslation(changed);
+    store.flush(envSpy, new NullProgress());
+    verify(envSpy).writeResource(any(PropertiesGenerator.class), eq(defaultFile.path()), any());
+    verify(envSpy, never()).writeResource(any(PropertiesGenerator.class), eq(enFile.path()), any());
+
+    // same texts again
+    store.setTranslation(changed);
+    store.flush(envSpy, new NullProgress());
+    verify(envSpy).writeResource(any(PropertiesGenerator.class), eq(defaultFile.path()), any());
+
+    store.reload(new NullProgress());
+    assertEquals(changed.texts(), store.get(key).orElseThrow().texts());
+
+    // remove the last text of a language
+    store.removeTranslation(key);
+    store.removeTranslation(TranslationStoreSupplierExtension.TRANSLATION_KEY_3);
+    store.flush(envSpy, new NullProgress());
+    verify(envSpy).deleteIfExists(enFile.path());
+  }
+
+  @Test
+  public void testUpdateWritesEachTextOnce(TestingEnvironment env) {
+    var store = testingStore(env);
+    var defaultFile = spy(store.files().get(Language.LANGUAGE_DEFAULT));
+    store.translationFiles().put(Language.LANGUAGE_DEFAULT, defaultFile);
+    var changed = new Translation(TranslationStoreSupplierExtension.TRANSLATION_KEY_1);
+    changed.putText(Language.LANGUAGE_DEFAULT, "changed");
+    store.setTranslation(changed);
+    verify(defaultFile, times(1)).setTranslation(changed.key(), "changed");
   }
 
   @Test

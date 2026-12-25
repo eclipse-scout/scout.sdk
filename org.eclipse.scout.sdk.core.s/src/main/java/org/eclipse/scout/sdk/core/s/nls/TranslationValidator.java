@@ -144,7 +144,10 @@ public final class TranslationValidator {
     }
     var targetStore = target;
     if (targetStore == null) {
-      targetStore = current.primaryEditableStore().orElseThrow();
+      targetStore = current.primaryEditableStore().orElse(null);
+    }
+    if (targetStore == null) {
+      return false;
     }
     return current.isOverriding(language, targetStore);
   }

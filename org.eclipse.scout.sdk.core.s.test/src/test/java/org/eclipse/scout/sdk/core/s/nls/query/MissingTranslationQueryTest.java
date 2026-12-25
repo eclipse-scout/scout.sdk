@@ -15,6 +15,7 @@ import static org.eclipse.scout.sdk.core.s.nls.TranslationTestsHelper.createStor
 import static org.eclipse.scout.sdk.core.s.nls.query.TranslationKeysQueryTest.searchIn;
 import static org.eclipse.scout.sdk.core.s.nls.query.TranslationPatterns.HtmlScoutMessagePattern.textToNextNewLine;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doReturn;
@@ -201,6 +202,20 @@ public class MissingTranslationQueryTest {
             .map(Path::toString)
             .sorted()
             .toList());
+  }
+
+  @Test
+  public void testShortFirstLine() {
+    var query = createQueryWithKeys(new String[]{});
+    searchIn(query, "test.js", "${textKey:a\n}"); // first line is shorter than the ignore marker
+    assertEquals(0, query.result().count()); // because not in a string
+  }
+
+  @Test
+  public void testMatchDoesNotReferenceFileContent() {
+    var query = createQueryWithKeys(new String[]{});
+    searchIn(query, "test.js", "abc session.text('aa') def");
+    assertEquals("aa", assertInstanceOf(String.class, query.result().findAny().orElseThrow().text()));
   }
 
   @Test

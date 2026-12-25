@@ -17,6 +17,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.when;
 
+import java.util.List;
 import java.util.Map;
 import java.util.stream.Stream;
 
@@ -92,6 +93,19 @@ public class StackedTranslationTest {
     assertTrue(entry03.entry(LANGUAGE_DE).isEmpty());
     assertEquals(STORE_C_NAME, entry03.entry(LANGUAGE_FR).orElseThrow().store().service().type().elementName());
     assertEquals(STORE_B_NAME, entry03.entry(LANGUAGE_ES).orElseThrow().store().service().type().elementName());
+  }
+
+  @Test
+  public void testIsOverriding() {
+    var de = Map.of(LANGUAGE_DE, "de");
+    var defaultAndDe = Map.of(Language.LANGUAGE_DEFAULT, "def", LANGUAGE_DE, "de");
+    var overriding = createStore("own", 100.0, Map.of(KEY_01, defaultAndDe));
+    var inherited = createStore("inherited", 200.0, Map.of(KEY_01, de, KEY_02, defaultAndDe));
+    var translation = new StackedTranslation(List.of(overriding.get(KEY_01).orElseThrow(), inherited.get(KEY_01).orElseThrow()));
+
+    assertTrue(translation.isOverriding(LANGUAGE_DE, overriding));
+    assertFalse(translation.isOverriding(Language.LANGUAGE_DEFAULT, overriding)); // the inherited entry has no default text
+    assertFalse(translation.isOverriding(LANGUAGE_DE, inherited));
   }
 
   protected static StackedTranslation createStackedTranslation(String key) {

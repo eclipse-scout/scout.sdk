@@ -21,7 +21,6 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.AbstractMap.SimpleImmutableEntry;
 import java.util.Collection;
-import java.util.Locale;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.stream.Stream;
@@ -86,13 +85,13 @@ public final class WebModuleTranslationStores {
         .flatMap(targetModulePath -> Translations.storesForModule(targetModulePath, env, progress, DependencyScope.JAVA));
   }
 
-  static Path findIncludedModuleByNamingConvention(Path sourceModulePath, String sourceModuleSuffix, String targetModuleSuffix) {
+  static Path findIncludedModuleByNamingConvention(Path sourceModulePath, CharSequence sourceModuleSuffix, String targetModuleSuffix) {
     var fileName = sourceModulePath.getFileName();
     if (fileName == null) {
       return null;
     }
-    var sourceModuleFolderName = fileName.toString().toLowerCase(Locale.US);
-    if (!sourceModuleFolderName.endsWith(sourceModuleSuffix)) {
+    var sourceModuleFolderName = fileName.toString();
+    if (!Strings.endsWith(sourceModuleFolderName, sourceModuleSuffix, false)) {
       return null;
     }
     var targetModuleName = sourceModuleFolderName.substring(0, sourceModuleFolderName.length() - sourceModuleSuffix.length()) + targetModuleSuffix;

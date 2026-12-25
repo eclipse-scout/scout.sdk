@@ -27,6 +27,7 @@ import org.eclipse.scout.sdk.core.s.nls.Language;
 import org.eclipse.scout.sdk.core.s.nls.Translation;
 import org.eclipse.scout.sdk.core.s.nls.TranslationStoreComparator;
 import org.eclipse.scout.sdk.core.util.Ensure;
+import org.eclipse.scout.sdk.core.util.Strings;
 
 public class StackedTranslation extends Translation implements IStackedTranslation {
 
@@ -84,8 +85,9 @@ public class StackedTranslation extends Translation implements IStackedTranslati
       return false;
     }
     var order = store.service().order();
-    return m_entries.keySet().stream()
-        .anyMatch(s -> s.service().order() > order);
+    return m_entries.entrySet().stream()
+        .filter(entry -> entry.getKey().service().order() > order)
+        .anyMatch(entry -> Strings.hasText(entry.getValue().texts().get(language)));
   }
 
   @Override

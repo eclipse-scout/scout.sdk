@@ -158,11 +158,6 @@ public class PropertiesTranslationStore implements IEditableTranslationStore {
     // add new entry
     var newEntry = new TranslationEntry(newTranslation, this);
     addTranslationEntry(newEntry);
-
-    // add new texts to files
-    for (var newTranslations : newEntry.texts().entrySet()) {
-      translationFiles().get(newTranslations.getKey()).setTranslation(key, newTranslations.getValue());
-    }
     return newEntry;
   }
 

@@ -73,7 +73,7 @@ public class TranslationManager {
   private final DependencyScope[] m_dependencyScopes;
 
   private final EventListenerList m_listeners;
-  private final List<TranslationManagerEvent> m_eventBuffer;
+  private final List<TranslationManagerEvent> m_eventBuffer; // also used as lock for m_changing
 
   private int m_changing;
 
@@ -167,22 +167,20 @@ public class TranslationManager {
       return "";
     }
 
-    // camel case multiple words
+    // a key must start with a letter
+    var hasMultipleWords = cleaned.strip().indexOf(' ') >= 0;
+    var startingWithLetter = Pattern.compile("^[^A-Za-z]+").matcher(cleaned).replaceFirst("");
+    if (startingWithLetter.isEmpty()) {
+      return "";
+    }
+
     var segments = Pattern.compile(" ")
-        .splitAsStream(cleaned)
+        .splitAsStream(startingWithLetter)
         .filter(Strings::hasText)
         .toArray(String[]::new);
 
-    // remove not allowed characters from the first segment
-    var firstSegment = new StringBuilder(segments[0]);
-    //noinspection CharacterComparison
-    while (!firstSegment.isEmpty() && !((firstSegment.charAt(0) >= 'a' && firstSegment.charAt(0) <= 'z') || (firstSegment.charAt(0) >= 'A' && firstSegment.charAt(0) <= 'Z'))) {
-      firstSegment.deleteCharAt(0);
-    }
-    segments[0] = firstSegment.toString();
-
     // remove not allowed characters from the last segment
-    if (segments.length > 1) {
+    if (hasMultipleWords) {
       var lastSegment = new StringBuilder(segments[segments.length - 1]);
       while (!lastSegment.isEmpty() && (lastSegment.charAt(lastSegment.length() - 1) == '.' || lastSegment.charAt(lastSegment.length() - 1) == '-')) {
         lastSegment.deleteCharAt(lastSegment.length() - 1);
@@ -191,10 +189,11 @@ public class TranslationManager {
     }
 
     String keyCandidate;
-    if (segments.length < 2) {
-      keyCandidate = segments[0]; // do not capitalize if only one segment
+    if (!hasMultipleWords) {
+      keyCandidate = segments[0]; // do not capitalize if only one word
     }
     else {
+      // camel case multiple words
       keyCandidate = Arrays.stream(segments)
           .map(Strings::capitalize)
           .collect(joining());
@@ -730,15 +729,21 @@ public class TranslationManager {
    *          {@code true} if it is changing, {@code false} otherwise.
    */
   public void setChanging(boolean changing) {
-    if (changing) {
-      m_changing++;
-    }
-    else {
-      m_changing--;
-      if (!isChanging()) {
-        fireBufferedEvents();
+    List<TranslationManagerEvent> eventsToFire;
+    synchronized (m_eventBuffer) {
+      if (changing) {
+        m_changing++;
+        return;
       }
+
+      m_changing--;
+      if (isChanging() || m_eventBuffer.isEmpty()) {
+        return;
+      }
+      eventsToFire = new ArrayList<>(m_eventBuffer);
+      m_eventBuffer.clear();
     }
+    fireManagerChanged(eventsToFire); // without holding the lock
   }
 
   /**
@@ -746,7 +751,9 @@ public class TranslationManager {
    *         otherwise.
    */
   public boolean isChanging() {
-    return m_changing > 0;
+    synchronized (m_eventBuffer) {
+      return m_changing > 0;
+    }
   }
 
   protected void runAndFireChanged(Supplier<TranslationManagerEvent> callable) {
@@ -807,25 +814,6 @@ public class TranslationManager {
     return Arrays.copyOf(m_dependencyScopes, m_dependencyScopes.length);
   }
 
-  protected synchronized void fireBufferedEvents() {
-    if (m_eventBuffer.isEmpty()) {
-      return;
-    }
-
-    try {
-      if (m_listeners.isEmpty()) {
-        return;
-      }
-
-      // copy buffer because if a listener evaluates its events (the stream) asynchronously,
-      // the underlying collection might already have been cleared in the finally-block. Then the stream is empty.
-      fireManagerChanged(new ArrayList<>(m_eventBuffer));
-    }
-    finally {
-      m_eventBuffer.clear();
-    }
-  }
-
   protected void fireManagerChanged(Collection<TranslationManagerEvent> eventsToFire) {
     var listeners = m_listeners.get(ITranslationManagerListener.class);
     for (var l : listeners) {
@@ -833,13 +821,15 @@ public class TranslationManager {
     }
   }
 
-  protected synchronized void fireManagerChanged(TranslationManagerEvent event) {
+  protected void fireManagerChanged(TranslationManagerEvent event) {
     if (event == null) {
       return;
     }
-    if (isChanging()) {
-      m_eventBuffer.add(event);
-      return;
+    synchronized (m_eventBuffer) {
+      if (isChanging()) {
+        m_eventBuffer.add(event);
+        return;
+      }
     }
     fireManagerChanged(singleton(event));
   }

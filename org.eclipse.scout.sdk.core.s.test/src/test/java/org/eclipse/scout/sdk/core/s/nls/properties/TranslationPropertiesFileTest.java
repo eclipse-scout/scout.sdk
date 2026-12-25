@@ -20,8 +20,11 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.io.ByteArrayInputStream;
+import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 import java.util.Locale;
+import java.util.Map;
 
 import org.eclipse.scout.sdk.core.java.testing.context.ExtendWithJavaEnvironmentFactory;
 import org.eclipse.scout.sdk.core.s.environment.NullProgress;
@@ -97,12 +100,32 @@ public class TranslationPropertiesFileTest {
   }
 
   @Test
+  public void testFileNameOfDefaultLanguage() {
+    assertEquals("Texts.properties", getPropertiesFileName("Texts", Language.LANGUAGE_DEFAULT));
+    assertEquals("Texts_de.properties", getPropertiesFileName("Texts", Language.parseThrowingOnError("de")));
+  }
+
+  @Test
+  public void testLoadUnchangedFileWithInvalidKey() {
+    var content = "valid=a\n1invalid=b\n".getBytes(StandardCharsets.UTF_8);
+    var file = new ReadOnlyTranslationFile(() -> new ByteArrayInputStream(content), StandardCharsets.UTF_8, Language.LANGUAGE_DEFAULT);
+    assertTrue(file.load(new NullProgress()));
+    assertFalse(file.load(new NullProgress()));
+    assertEquals(Map.of("valid", "a"), file.allEntries());
+  }
+
+  @Test
   public void testParse() {
     assertSame(Language.LANGUAGE_DEFAULT, parseLanguageFromFileName("prefix.properties", "prefix").orElseThrow());
     assertEquals(new Language(Locale.of("test")), parseLanguageFromFileName("prefix_test.properties", "prefix").orElseThrow());
     assertEquals(new Language(Locale.of("de", "FR", "xx")), parseLanguageFromFileName("prefix_de_FR_xx.properties", "prefix").orElseThrow());
     assertEquals(new Language(Locale.of("de", "FR")), parseLanguageFromFileName("prefix_de_FR.properties", "prefix").orElseThrow());
     assertEquals(new Language(Locale.of("de")), parseLanguageFromFileName("prefix_de.properties", "prefix").orElseThrow());
+    assertSame(Language.LANGUAGE_DEFAULT, parseLanguageFromFileName("My_Texts.properties", "My_Texts").orElseThrow());
+    assertEquals(new Language(Locale.of("de")), parseLanguageFromFileName("My_Texts_de.properties", "My_Texts").orElseThrow());
+    assertEquals(new Language(Locale.of("de")), parseLanguageFromFileName("any_de.properties", null).orElseThrow());
+    assertFalse(parseLanguageFromFileName("prefixOther.properties", "prefix").isPresent());
+    assertFalse(parseLanguageFromFileName("prefixOther_de.properties", "prefix").isPresent());
     assertFalse(parseLanguageFromFileName("abc", "abc").isPresent());
     assertFalse(parseLanguageFromFileName(null, "").isPresent());
     assertFalse(parseLanguageFromFileName("prefix_test.properties", "text").isPresent());

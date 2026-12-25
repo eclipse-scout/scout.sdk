@@ -12,7 +12,11 @@ package org.eclipse.scout.sdk.core.s.nls;
 import static java.util.Arrays.asList;
 import static java.util.stream.Collectors.toSet;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.HashSet;
 
 import org.eclipse.scout.sdk.core.java.testing.context.ExtendWithJavaEnvironmentFactory;
@@ -23,6 +27,7 @@ import org.eclipse.scout.sdk.core.s.testing.context.ExtendWithTestingEnvironment
 import org.eclipse.scout.sdk.core.s.testing.context.TestingEnvironment;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.api.io.TempDir;
 
 @ExtendWith(TranslationStoreSupplierExtension.class)
 @ExtendWithTestingEnvironment(primary = @ExtendWithJavaEnvironmentFactory(ScoutSharedJavaEnvironmentFactory.class))
@@ -38,6 +43,14 @@ public class WebModuleTranslationStoresTest {
         TranslationStoreSupplierExtension.TRANSLATION_KEY_1,
         TranslationStoreSupplierExtension.TRANSLATION_KEY_2,
         TranslationStoreSupplierExtension.TRANSLATION_KEY_3)), keysVisibleForJs);
+  }
+
+  @Test
+  public void testFindIncludedModuleWithUpperCaseName(@TempDir Path root) throws IOException {
+    var source = Files.createDirectory(root.resolve("MyApp.Ui"));
+    var target = Files.createDirectory(root.resolve("MyApp.app"));
+    assertEquals(target, WebModuleTranslationStores.findIncludedModuleByNamingConvention(source, ".ui", ".app"));
+    assertNull(WebModuleTranslationStores.findIncludedModuleByNamingConvention(source, ".ui.html", ".app"));
   }
 
   @Test

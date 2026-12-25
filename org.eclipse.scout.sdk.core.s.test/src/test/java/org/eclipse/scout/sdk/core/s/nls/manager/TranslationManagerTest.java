@@ -21,10 +21,12 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -90,6 +92,11 @@ public class TranslationManagerTest {
     assertEquals("", manager.generateNewKey("  ??? "));
     assertEquals("AbcTest", manager.generateNewKey("  \t\n\r,/(*0abc test- "));
     assertEquals("Key10", manager.generateNewKey("*key 1"));
+    assertEquals("", manager.generateNewKey("123 456"));
+    assertEquals("Items", manager.generateNewKey("100 5 Items"));
+    assertEquals("Items", manager.generateNewKey("5 items"));
+    assertEquals("NewItems", manager.generateNewKey("_1. new items."));
+    assertEquals("items", manager.generateNewKey(" 5items "));
     assertEquals("key10", manager.generateNewKey(TranslationStoreSupplierExtension.TRANSLATION_KEY_1));
   }
 
@@ -362,6 +369,43 @@ public class TranslationManagerTest {
   }
 
   @Test
+  public void testListenerModifyingManager() {
+    var manager = new TranslationManager(Stream.of(createStore("a", 100.00d, emptyMap())));
+    List<String> keys = new ArrayList<>();
+    manager.addListener(events -> events
+        .flatMap(event -> event.translation().stream())
+        .map(ITranslation::key)
+        .forEach(key -> {
+          keys.add(key);
+          if ("first".equals(key)) {
+            manager.setTranslation(createTranslation("second"));
+          }
+        }));
+    manager.setTranslation(createTranslation("first"));
+    assertEquals(List.of("first", "second"), keys);
+  }
+
+  @Test
+  public void testListenerIsCalledWithoutLock() {
+    var manager = new TranslationManager(Stream.of(createStore("a", 100.00d, emptyMap())));
+    var numCalls = new AtomicInteger();
+    manager.addListener(events -> {
+      if (numCalls.incrementAndGet() == 1) {
+        // an other thread must be able to use the manager while a listener is running
+        assertTimeoutPreemptively(Duration.ofSeconds(10), () -> manager.setTranslation(createTranslation("second")));
+      }
+    });
+    manager.setTranslation(createTranslation("first"));
+    assertEquals(2, numCalls.get());
+  }
+
+  private static Translation createTranslation(String key) {
+    var translation = new Translation(key);
+    translation.putText(Language.LANGUAGE_DEFAULT, "text");
+    return translation;
+  }
+
+  @Test
   public void testKeyChangeOfOverriddenTranslation() {
     var key = "testKey";
     var newKey = "newKey";
@@ -417,6 +461,50 @@ public class TranslationManagerTest {
         asList("", "esp", "xx"));
     var info4 = manager.importTranslations(data4, keyColumnName, null);
     assertEquals(ITranslationImportInfo.NO_DATA, info4.result());
+  }
+
+  @Test
+  public void testImportWithInheritedDefaultText() {
+    var es = Language.parseThrowingOnError("es");
+    var own = createStore("own", 100.00d, "ownKey");
+    var readOnly = createStore("inherited", 200.00d, false, Map.of(
+        "inherited", Map.of(Language.LANGUAGE_DEFAULT, "def"),
+        "withoutDefault", Map.of(Language.parseThrowingOnError("de"), "de")));
+    var data = asList(
+        asList("key", Language.LANGUAGE_DEFAULT.displayName(), "es"),
+        asList("inherited", "", "es1"),
+        asList("withoutDefault", "", "es2"),
+        asList("ownKey", "changed", "es3"));
+
+    for (var target : asList(own, null)) {
+      var manager = new TranslationManager(Stream.of(own, readOnly));
+      var info = manager.importTranslations(data, "key", target);
+      assertEquals(2, info.result());
+      assertEquals(singletonList(2), info.invalidRowIndices());
+      assertEquals(Map.of(es, "es1"), own.get("inherited").orElseThrow().texts());
+      assertEquals(Map.of(Language.LANGUAGE_DEFAULT, "def", es, "es1"), manager.translation("inherited").orElseThrow().texts());
+    }
+  }
+
+  @Test
+  public void testImportHeader() {
+    var custom = Language.parseThrowingOnError("custom");
+    var manager = new TranslationManager(Stream.of(createStore("a", 100.00d, emptyMap())));
+    var existing = createTranslation("existing");
+    existing.putText(custom, "text");
+    manager.setTranslation(existing);
+    var info = manager.importTranslations(asList(
+        emptyList(), // leading empty row
+        asList("key", Language.LANGUAGE_DEFAULT.displayName(), "Comment", "ES", "pt_BR", "custom"),
+        asList("new", "def", "a comment", "es", "br", "changed")), "key", null);
+
+    assertEquals(1, info.result());
+    assertEquals(Map.of(2, "Comment"), info.ignoredColumns());
+    assertEquals(Map.of(
+        Language.LANGUAGE_DEFAULT, "def",
+        Language.parseThrowingOnError("es"), "es",
+        Language.parseThrowingOnError("pt_BR"), "br",
+        custom, "changed"), manager.translation("new").orElseThrow().texts());
   }
 
   @Test

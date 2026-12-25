@@ -53,6 +53,27 @@ public class TranslationValidatorTest {
   }
 
   @Test
+  public void testValidateDefaultTextWithoutEditableStore() {
+    var key = "key";
+    var manager = TranslationManager.create(Paths.get(""), Stream.of(
+        createStore("a", 100.00d, false, Map.of(key, Map.of(Language.LANGUAGE_DEFAULT, "text_def")))))
+        .orElseThrow();
+    assertEquals(TranslationValidator.DEFAULT_TRANSLATION_MISSING_ERROR, validateDefaultText(null, key, manager, null));
+    assertEquals(TranslationValidator.OK, validateText(null, manager.translation(key).orElseThrow(), Language.LANGUAGE_DEFAULT));
+  }
+
+  @Test
+  public void testValidateDefaultTextNotInherited() {
+    var key = "key";
+    var de = Language.parseThrowingOnError("de");
+    var manager = TranslationManager.create(Paths.get(""), Stream.of(
+        createStore("a", 100.00d, Map.of(key, Map.of(Language.LANGUAGE_DEFAULT, "text_def", de, "text_de"))),
+        createStore("b", 200.00d, false, Map.of(key, Map.of(de, "inherited_de")))))
+        .orElseThrow();
+    assertEquals(TranslationValidator.DEFAULT_TRANSLATION_MISSING_ERROR, validateDefaultText(null, key, manager, null));
+  }
+
+  @Test
   public void testValidateText() {
     var key1 = "key1";
     var entries01 = Map.of(key1, Map.of(Language.LANGUAGE_DEFAULT, "text_def"));

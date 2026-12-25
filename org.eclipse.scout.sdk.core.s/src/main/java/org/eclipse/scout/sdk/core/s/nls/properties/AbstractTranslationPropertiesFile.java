@@ -17,11 +17,13 @@ import static org.eclipse.scout.sdk.core.util.Ensure.newFail;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.Charset;
+import java.util.HashMap;
 import java.util.Map;
 import java.util.Map.Entry;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.function.Supplier;
+import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
@@ -44,11 +46,14 @@ public abstract class AbstractTranslationPropertiesFile implements ITranslationP
   public static final String FILE_SUFFIX = ".properties";
   public static final Pattern FILE_PATTERN = Pattern.compile("^[^_]+(?:_(" + Language.LANGUAGE_REGEX + "))?\\" + FILE_SUFFIX + "$");
 
+  private static final Pattern LANGUAGE_SUFFIX_PATTERN = Pattern.compile("(?:_(" + Language.LANGUAGE_REGEX + "))?\\" + FILE_SUFFIX);
+
   private final Language m_language;
   private final Supplier<InputStream> m_inputSupplier;
   private final Charset m_encoding; // may be null
 
   private PropertiesGenerator m_fileContent;
+  private Map<String, String> m_storedEntries; // entries at the last load or flush. Is null for read-only files.
 
   protected AbstractTranslationPropertiesFile(Language language, Charset encoding, Supplier<InputStream> contentSupplier) {
     m_language = Ensure.notNull(language);
@@ -91,12 +96,15 @@ public abstract class AbstractTranslationPropertiesFile implements ITranslationP
   @Override
   public boolean load(IProgress progress) {
     var newContent = readEntries();
+    removeInvalidEntries(newContent.properties().entrySet());
+    if (isEditable()) {
+      m_storedEntries = new HashMap<>(newContent.properties());
+    }
     if (Objects.equals(m_fileContent, newContent)) {
       return false;
     }
 
     m_fileContent = newContent;
-    removeInvalidEntries(newContent.properties().entrySet());
     return true;
   }
 
@@ -143,7 +151,11 @@ public abstract class AbstractTranslationPropertiesFile implements ITranslationP
   @Override
   public void flush(IEnvironment env, IProgress progress) {
     throwIfReadOnly();
+    if (entries().equals(m_storedEntries)) {
+      return;
+    }
     writeEntries(m_fileContent, env, progress);
+    m_storedEntries = new HashMap<>(entries());
   }
 
   protected void throwIfReadOnly() {
@@ -174,11 +186,17 @@ public abstract class AbstractTranslationPropertiesFile implements ITranslationP
     if (Strings.isBlank(fileName)) {
       return Optional.empty();
     }
-    if (Strings.hasText(prefix) && !fileName.startsWith(prefix)) {
-      return Optional.empty();
-    }
 
-    var matcher = FILE_PATTERN.matcher(fileName);
+    Matcher matcher;
+    if (Strings.hasText(prefix)) {
+      if (!fileName.startsWith(prefix)) {
+        return Optional.empty();
+      }
+      matcher = LANGUAGE_SUFFIX_PATTERN.matcher(fileName.substring(prefix.length()));
+    }
+    else {
+      matcher = FILE_PATTERN.matcher(fileName);
+    }
     if (!matcher.matches()) {
       return Optional.empty();
     }
@@ -201,6 +219,9 @@ public abstract class AbstractTranslationPropertiesFile implements ITranslationP
    * @return The file name.
    */
   public static String getPropertiesFileName(String prefix, Language language) {
+    if (Language.LANGUAGE_DEFAULT.equals(language)) {
+      return prefix + FILE_SUFFIX;
+    }
     return prefix + '_' + language.locale() + FILE_SUFFIX;
   }
 }
