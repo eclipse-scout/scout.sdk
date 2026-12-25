@@ -167,9 +167,7 @@ public class WidgetMapCreateOperation {
     return modelName.endsWith(ScoutJsCoreConstants.CLASS_NAME_PAGE)
         || modelName.endsWith(ScoutJsCoreConstants.CLASS_NAME_PAGE + ScoutJsCoreConstants.MODEL_SUFFIX)
         || modelName.contains("PageWithTable")
-        || modelName.contains("PageWithNodes")
-        || modelName.endsWith("TablePage" + ScoutJsCoreConstants.MODEL_SUFFIX)
-        || modelName.endsWith("NodePage" + ScoutJsCoreConstants.MODEL_SUFFIX);
+        || modelName.contains("PageWithNodes");
   }
 
   public IObjectLiteral literal() {

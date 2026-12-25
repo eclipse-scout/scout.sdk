@@ -11,6 +11,7 @@ package org.eclipse.scout.sdk.core.s.nls;
 
 import static java.util.Collections.singleton;
 
+import java.util.Arrays;
 import java.util.Collection;
 
 import org.eclipse.scout.sdk.core.s.nls.manager.IStackedTranslation;
@@ -237,14 +238,13 @@ public final class TranslationValidator {
       return OK; // no more validation possible without manager
     }
 
-    var hasStoresWithKeyOverridden = manager.allStores()
+    var targetOrder = target.service().order();
+    var ordersOfStoresWithKey = manager.allStores()
         .filter(store -> store.containsKey(keyToValidate))
-        .anyMatch(store -> store.service().order() > target.service().order());
-
-    // the stores that override me
-    var hasStoresOverridingKey = manager.allStores()
-        .filter(store -> store.containsKey(keyToValidate))
-        .anyMatch(store -> store.service().order() < target.service().order());
+        .mapToDouble(store -> store.service().order())
+        .toArray();
+    var hasStoresWithKeyOverridden = Arrays.stream(ordersOfStoresWithKey).anyMatch(order -> order > targetOrder);
+    var hasStoresOverridingKey = Arrays.stream(ordersOfStoresWithKey).anyMatch(order -> order < targetOrder);
 
     if (hasStoresWithKeyOverridden && hasStoresOverridingKey) {
       return KEY_OVERRIDES_AND_IS_OVERRIDDEN_WARNING;
