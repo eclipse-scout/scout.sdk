@@ -44,6 +44,16 @@ public class OrderAnnotationTest {
   }
 
   @Test
+  public void testConvertToJavaSource() {
+    Assertions.assertEquals("1000", OrderAnnotation.convertToJavaSource(1000));
+    Assertions.assertEquals("-1000", OrderAnnotation.convertToJavaSource(-1000));
+    Assertions.assertEquals("1.5", OrderAnnotation.convertToJavaSource(1.5));
+    Assertions.assertEquals("1.00025", OrderAnnotation.convertToJavaSource(OrderAnnotation.getOrderValueInBetween(1, 1.0005)));
+    Assertions.assertEquals("0.3", OrderAnnotation.convertToJavaSource(0.1 + 0.2));
+    Assertions.assertEquals("99382716061728384d", OrderAnnotation.convertToJavaSource(99382716061728384.0d));
+  }
+
+  @Test
   public void testValueInBetween() {
     Assertions.assertEquals(1500, OrderAnnotation.getOrderValueInBetween(1000, 2000), DELTA);
     Assertions.assertEquals(1000, OrderAnnotation.getOrderValueInBetween(0, 2000), DELTA);

@@ -37,9 +37,8 @@ public abstract class AbstractDerivedResourceHandler implements IDerivedResource
 
   @Override
   public final Collection<? extends IFuture<?>> apply(IEnvironment env, IProgress progress) {
-    var backup = CoreUtils.getUsername();
+    var backup = CoreUtils.setUsernameForThread("Scout robot");
     try {
-      CoreUtils.setUsernameForThread("Scout robot");
       return execute(env, progress);
     }
     catch (MissingTypeException mte) {

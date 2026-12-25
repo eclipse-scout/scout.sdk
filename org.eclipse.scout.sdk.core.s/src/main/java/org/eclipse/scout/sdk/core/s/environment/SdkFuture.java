@@ -16,6 +16,7 @@ import static org.eclipse.scout.sdk.core.log.SdkLog.onTrace;
 
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Objects;
 import java.util.concurrent.CancellationException;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
@@ -24,7 +25,6 @@ import java.util.function.Supplier;
 
 import org.eclipse.scout.sdk.core.log.SdkLog;
 import org.eclipse.scout.sdk.core.util.FinalValue;
-import org.eclipse.scout.sdk.core.util.Strings;
 
 /**
  * <h3>{@link SdkFuture}</h3>
@@ -99,7 +99,7 @@ public class SdkFuture<V> extends CompletableFuture<Supplier<V>> implements IFut
         future.join();
       }
       catch (CompletionException e) {
-        errors.add(e.getCause());
+        errors.add(Objects.requireNonNullElse(e.getCause(), e));
       }
       catch (CancellationException e) {
         SdkLog.debug("Cancellation silently ignored", onTrace(e));
@@ -136,19 +136,15 @@ public class SdkFuture<V> extends CompletableFuture<Supplier<V>> implements IFut
     private final Collection<Throwable> m_throwables;
 
     public CompositeException(Collection<Throwable> throwables) {
-      super("Composite exception was thrown with embedded exceptions (see details before)");
+      super(throwables.stream()
+          .map(Throwable::toString)
+          .collect(joining(lineSeparator(), "Composite exception was thrown with embedded exceptions:" + lineSeparator(), "")));
       m_throwables = new ArrayList<>(throwables);
+      m_throwables.forEach(this::addSuppressed);
     }
 
     public Collection<Throwable> exceptions() {
       return unmodifiableCollection(m_throwables);
-    }
-
-    @Override
-    public String toString() {
-      return m_throwables.stream()
-          .map(throwable -> throwable.toString() + Strings.fromThrowable(throwable) + lineSeparator())
-          .collect(joining("", "Nested Exception: [" + lineSeparator(), ']' + lineSeparator() + super.toString()));
     }
   }
 

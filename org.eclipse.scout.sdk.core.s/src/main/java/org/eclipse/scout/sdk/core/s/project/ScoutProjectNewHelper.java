@@ -234,9 +234,9 @@ public final class ScoutProjectNewHelper {
   }
 
   private static String getContainingJavaKeyWord(String s) {
-    return JavaTypes.getJavaKeyWords().stream()
-        .filter(keyWord -> s.startsWith(keyWord + JavaTypes.C_DOT) || s.endsWith(JavaTypes.C_DOT + keyWord) || s.contains(JavaTypes.C_DOT + keyWord + JavaTypes.C_DOT))
-        .findAny()
+    return Arrays.stream(s.split("\\."))
+        .filter(JavaTypes.getJavaKeyWords()::contains)
+        .findFirst()
         .orElse(null);
   }
 
@@ -305,6 +305,6 @@ public final class ScoutProjectNewHelper {
     }
     return candidate[1] != 1 // it's an X.2 release (LTS) -> always accept
         || (candidate[0] == newestStableMajorMinor[0] && candidate[1] == newestStableMajorMinor[1]) // it's the newest release (which might be an X.1) -> always accept
-        || candidate[0] >= newestStableMajorMinor[0]; // it's newer than the newest release (e.g. X.2 is the newest stable, than X+1.1-beta.0 needs to be accepted)
+        || candidate[0] > newestStableMajorMinor[0]; // it's newer than the newest release (e.g. X.2 is the newest stable, than X+1.1-beta.0 needs to be accepted)
   }
 }

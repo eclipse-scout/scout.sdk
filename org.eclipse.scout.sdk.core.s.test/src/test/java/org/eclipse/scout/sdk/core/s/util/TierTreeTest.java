@@ -13,12 +13,17 @@ import static org.eclipse.scout.rt.platform.util.CollectionUtility.arrayList;
 import static org.eclipse.scout.rt.platform.util.CollectionUtility.lastElement;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.time.Duration;
 import java.util.List;
+import java.util.Optional;
 
+import org.eclipse.scout.sdk.core.java.apidef.IApiSpecification;
 import org.eclipse.scout.sdk.core.java.testing.context.ExtendWithJavaEnvironmentFactory;
 import org.eclipse.scout.sdk.core.s.java.apidef.IScoutApi;
+import org.eclipse.scout.sdk.core.s.java.apidef.ScoutApi;
 import org.eclipse.scout.sdk.core.s.testing.ScoutFixtureHelper.ScoutFullJavaEnvironmentFactory;
 import org.eclipse.scout.sdk.core.s.testing.ScoutFixtureHelper.ScoutSharedJavaEnvironmentFactory;
 import org.eclipse.scout.sdk.core.s.testing.context.ExtendWithTestingEnvironment;
@@ -229,6 +234,27 @@ public class TierTreeTest {
     testTierOf(TestTier.A1_AA2_AAA6, "AAA6", env);
     testTierOf(TestTier.A1_AA3, "AA3", env);
     testTierOf(TestTier.A1, "A1", env);
+  }
+
+  @Test
+  public void testTierOfUsesInsertionOrder() {
+    assertEquals(TestTier.A1_AA1_AAA1, m_tierTree.tierOfImpl(fqn -> true, TierTreeTest::latestApi).orElseThrow());
+    assertEquals(TestTier.B1_BB1_BBB2, m_tierTree.tierOfImpl(List.of("BBB3", "CCC1", "BBB2")::contains, TierTreeTest::latestApi).orElseThrow());
+    assertTrue(TierTree.create().tierOfImpl(fqn -> true, TierTreeTest::latestApi).isEmpty());
+  }
+
+  @Test
+  public void testTierOfCallsLookupWithoutLock() {
+    var tier = m_tierTree.tierOfImpl(fqn -> {
+      // an other thread must be able to use the tree while the lookup is running
+      assertTimeoutPreemptively(Duration.ofSeconds(10), () -> m_tierTree.isAvailableImpl(TestTier.A1, TestTier.Root));
+      return true;
+    }, TierTreeTest::latestApi);
+    assertTrue(tier.isPresent());
+  }
+
+  private static <A extends IApiSpecification> Optional<A> latestApi(Class<A> apiClass) {
+    return Optional.of(apiClass.cast(ScoutApi.latest()));
   }
 
   private void testTierOf(ITier<?> expected, String fqn, TestingEnvironment env) {

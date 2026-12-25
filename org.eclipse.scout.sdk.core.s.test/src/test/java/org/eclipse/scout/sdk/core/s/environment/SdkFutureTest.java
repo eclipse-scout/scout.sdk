@@ -9,6 +9,7 @@
  */
 package org.eclipse.scout.sdk.core.s.environment;
 
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -17,6 +18,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.Arrays;
+import java.util.List;
 import java.util.concurrent.CompletionException;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
@@ -24,6 +26,7 @@ import java.util.concurrent.TimeoutException;
 import java.util.function.Supplier;
 
 import org.eclipse.scout.sdk.core.s.environment.SdkFuture.CompositeException;
+import org.eclipse.scout.sdk.core.util.Strings;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -95,9 +98,19 @@ public class SdkFutureTest {
     var nested = new IllegalStateException("nested");
     var b = new IllegalArgumentException("second", nested);
 
-    var exceptionText = new CompositeException(Arrays.asList(a, b)).toString();
-    assertTrue(exceptionText.contains(a.getMessage()));
-    assertTrue(exceptionText.contains(b.getMessage()));
-    assertTrue(exceptionText.contains(nested.getMessage()));
+    var exception = new CompositeException(Arrays.asList(a, b));
+    assertArrayEquals(new Throwable[]{a, b}, exception.getSuppressed());
+    assertTrue(exception.getMessage().contains(a.getMessage()));
+    assertTrue(exception.getMessage().contains(b.getMessage()));
+    assertTrue(Strings.fromThrowable(exception).contains(nested.getMessage()));
+  }
+
+  @Test
+  public void testAwaitAllWithCompletionExceptionWithoutCause() {
+    var a = new RuntimeException("first exception");
+    var withoutCause = new CompletionException(null);
+    var futures = List.of(SdkFuture.completed(null, a), SdkFuture.completed("ok"), SdkFuture.completed(null, withoutCause));
+    var exception = assertThrows(CompositeException.class, () -> SdkFuture.awaitAll(futures));
+    assertEquals(List.of(a, withoutCause), List.copyOf(exception.exceptions()));
   }
 }

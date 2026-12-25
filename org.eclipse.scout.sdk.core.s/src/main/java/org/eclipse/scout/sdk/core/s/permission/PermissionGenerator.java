@@ -43,8 +43,10 @@ public class PermissionGenerator extends PrimaryTypeGenerator<PermissionGenerato
         withIdRef(ID_FIELD_NAME);
       }
     });
+    if (superClassFunc().isEmpty()) {
+      withSuperClassFrom(IScoutApi.class, api -> api.AbstractPermission().fqn());
+    }
     withField(FieldGenerator.createSerialVersionUid())
-        .withSuperClassFrom(IScoutApi.class, api -> api.AbstractPermission().fqn())
         .withMethod(createConstructor());
   }
 

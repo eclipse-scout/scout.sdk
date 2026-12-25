@@ -9,16 +9,20 @@
  */
 package org.eclipse.scout.sdk.core.s.project;
 
+import static org.eclipse.scout.sdk.core.s.project.ScoutProjectNewHelper.getMavenGroupIdErrorMessage;
 import static org.eclipse.scout.sdk.core.s.project.ScoutProjectNewHelper.getSupportedArchetypeVersions;
 import static org.eclipse.scout.sdk.core.s.project.ScoutProjectNewHelper.getSupportedJavaVersions;
 import static org.eclipse.scout.sdk.core.s.project.ScoutProjectNewHelper.limitToLtsOrNewest;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
 import java.util.List;
+import java.util.Optional;
+import java.util.stream.Stream;
 
 import org.eclipse.scout.sdk.core.java.apidef.ApiVersion;
 import org.eclipse.scout.sdk.core.s.java.apidef.ScoutApi;
@@ -57,6 +61,25 @@ public class ScoutProjectNewHelperTest {
     assertTrue(javaRelease.stream().anyMatch(v -> v.startsWith("26.")));
     assertTrue(javaPreview.stream().anyMatch(v -> v.startsWith("26.")));
     assertTrue(javaScriptPreview.stream().anyMatch(v -> v.startsWith("26.")));
+  }
+
+  @Test
+  public void testMavenNameWithJavaKeyword() {
+    assertNull(getMavenGroupIdErrorMessage("org.eclipse.scout"));
+    assertNull(getMavenGroupIdErrorMessage("news.classic"));
+    for (var invalid : List.of("class", "class.abc", "abc.class", "abc.class.def")) {
+      assertEquals("The Group Id must not contain the Java keyword 'class'.", getMavenGroupIdErrorMessage(invalid));
+    }
+  }
+
+  @Test
+  public void testLimitToLtsOrNewestWithOlderReleaseOfSameYear() {
+    assertEquals(List.of("26.2.1", "25.2.3"), limitToLtsOrNewest(Stream.of("26.2.1", "26.1.5", "26.1.0-beta.1", "25.2.3", "25.1.2")
+        .map(ApiVersion::parse)
+        .flatMap(Optional::stream)
+        .toList())
+        .map(ApiVersion::asString)
+        .toList());
   }
 
   @Test

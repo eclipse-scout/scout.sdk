@@ -190,7 +190,9 @@ public class ServiceNewOperation implements BiConsumer<IEnvironment, IProgress> 
     var baseName = JavaTypes.simpleName(getCreatedServiceImplFqn());
     var elementName = baseName + ISdkConstants.SUFFIX_TEST;
 
-    var existingServiceTest = testSourceFolder.javaEnvironment().findType(serverPackage + JavaTypes.C_DOT + elementName);
+    setCreatedServiceTestFqn(serverPackage + JavaTypes.C_DOT + elementName);
+
+    var existingServiceTest = testSourceFolder.javaEnvironment().findType(getCreatedServiceTestFqn());
     if (existingServiceTest.isPresent()) {
       // service test class already exists
       return SdkFuture.completed(existingServiceTest.orElseThrow());
@@ -206,7 +208,6 @@ public class ServiceNewOperation implements BiConsumer<IEnvironment, IProgress> 
       testBuilder.withSession(getServerSession());
     }
 
-    setCreatedServiceTestFqn(testBuilder.fullyQualifiedName());
     return env.writeCompilationUnitAsync(testBuilder, testSourceFolder, progress);
   }
 

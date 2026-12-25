@@ -9,6 +9,7 @@
  */
 package org.eclipse.scout.sdk.core.s.page;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 
 import java.util.concurrent.atomic.AtomicInteger;
@@ -22,6 +23,7 @@ import org.eclipse.scout.sdk.core.s.testing.ScoutFixtureHelper.ScoutSharedJavaEn
 import org.eclipse.scout.sdk.core.s.testing.context.ExtendWithTestingEnvironment;
 import org.eclipse.scout.sdk.core.s.testing.context.TestingEnvironment;
 import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ArgumentsSource;
 
@@ -36,6 +38,22 @@ import org.junit.jupiter.params.provider.ArgumentsSource;
 public class PageNewOperationTest {
 
   private static final AtomicInteger PAGE_COUNTER = new AtomicInteger();
+
+  @Test
+  public void testServiceBaseName() {
+    assertEquals("Person", serviceBaseNameOf("PersonTablePage"));
+    assertEquals("Person", serviceBaseNameOf("PersonNodePage"));
+    assertEquals("Person", serviceBaseNameOf("PersonPage"));
+    assertEquals("Person", serviceBaseNameOf("Person"));
+    assertEquals("PersonPage", serviceBaseNameOf("PersonPageTablePage"));
+    assertEquals("PersonTablePage", serviceBaseNameOf("PersonTablePageNodePage"));
+  }
+
+  private static String serviceBaseNameOf(String pageName) {
+    var op = new PageNewOperation();
+    op.setPageName(pageName);
+    return op.getServiceBaseName();
+  }
 
   @DisplayName("Test Page Creation")
   @ArgumentsSource(BooleanPermutationArgumentsProvider.class)

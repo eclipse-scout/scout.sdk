@@ -41,7 +41,7 @@ import org.w3c.dom.Node;
 public final class MavenArtifactVersions {
 
   @SuppressWarnings("StaticCollection")
-  private static final Map<Path, Optional<ApiVersion>> VERSION_CACHE = new ConcurrentHashMap<>();
+  private static final Map<Path, Optional<ApiVersion>> JAR_VERSION_CACHE = new ConcurrentHashMap<>();
 
   private MavenArtifactVersions() {
   }
@@ -112,14 +112,10 @@ public final class MavenArtifactVersions {
   }
 
   static Optional<ApiVersion> version(Path pathToModule) {
-    return VERSION_CACHE.computeIfAbsent(pathToModule, MavenArtifactVersions::detectVersion);
-  }
-
-  static Optional<ApiVersion> detectVersion(Path pathToModule) {
     if (Files.isRegularFile(pathToModule)) {
-      return versionOfJar(pathToModule);
+      return JAR_VERSION_CACHE.computeIfAbsent(pathToModule, MavenArtifactVersions::versionOfJar);
     }
-    return versionOfSourceFolder(pathToModule);
+    return versionOfSourceFolder(pathToModule); // not cached: the version in the pom.xml may change
   }
 
   static Optional<ApiVersion> versionOfSourceFolder(Path sourceFolder) {

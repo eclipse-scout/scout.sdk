@@ -11,6 +11,7 @@ package org.eclipse.scout.sdk.core.s.page;
 
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
+import java.util.stream.Stream;
 
 import org.eclipse.scout.sdk.core.java.JavaTypes;
 import org.eclipse.scout.sdk.core.java.builder.comment.IJavaElementCommentBuilder;
@@ -190,11 +191,11 @@ public class PageNewOperation implements BiConsumer<IEnvironment, IProgress> {
 
   protected String calcPageBaseName() {
     var name = getPageName();
-    var suffixes = new String[]{ISdkConstants.SUFFIX_PAGE_WITH_NODES, ISdkConstants.SUFFIX_PAGE_WITH_TABLE, ISdkConstants.SUFFIX_OUTLINE_PAGE};
-    for (var suffix : suffixes) {
-      name = Strings.removeSuffix(name, suffix, false);
-    }
-    return name;
+    return Stream.of(ISdkConstants.SUFFIX_PAGE_WITH_NODES, ISdkConstants.SUFFIX_PAGE_WITH_TABLE, ISdkConstants.SUFFIX_OUTLINE_PAGE)
+        .filter(suffix -> Strings.endsWith(name, suffix, false))
+        .findFirst()
+        .map(suffix -> Strings.removeSuffix(name, suffix, false))
+        .orElse(name);
   }
 
   public String getServiceBaseName() {

@@ -46,6 +46,15 @@ public class TableFieldExtensionTest {
     createFormDataAssertNoCompileErrors("formdata.client.extensions.SimpleTableFormExtensionWithTable", TableFieldExtensionTest::testApiOfSimpleTableFormExtensionWithTableData);
   }
 
+  @Test
+  public void testTableExtensionInNestedCompositeFieldExtension() {
+    createFormDataAssertNoCompileErrors("formdata.client.extensions.NestedTableExtension", dto -> {
+      assertEquals(1, dto.innerTypes().stream().count());
+      var rowData = assertTypeExists(dto, "NestedTestTableExtensionRowData");
+      assertMethodExist(rowData, "getContributed");
+    });
+  }
+
   /**
    * @Generated with org.eclipse.scout.sdk.core.java.testing.ApiTestGenerator
    */

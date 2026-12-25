@@ -36,6 +36,7 @@ public class CompositeFormDataGenerator<TYPE extends CompositeFormDataGenerator<
   @Override
   protected void setupBuilder() {
     processInnerTypes(modelType());
+    processTableExtensions(modelType());
     super.setupBuilder();
   }
 
@@ -57,9 +58,14 @@ public class CompositeFormDataGenerator<TYPE extends CompositeFormDataGenerator<
     compositeType.innerTypes()
         .withInstanceOf(scoutApi.ICompositeFieldExtension()).stream()
         .forEach(this::processInnerTypes);
+  }
 
-    // step into inner table extensions of table-fields
-    compositeType.innerTypes()
+  /**
+   * Processes all table extensions of table-fields on any level below the type given.
+   */
+  protected void processTableExtensions(IType type) {
+    var scoutApi = scoutApi();
+    type.innerTypes()
         .withRecursiveInnerTypes(true)
         .withInstanceOf(scoutApi.ITableExtension()).stream()
         .forEach(this::processTableExtension);

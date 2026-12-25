@@ -9,6 +9,7 @@
  */
 package org.eclipse.scout.sdk.core.s.util.maven;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -16,7 +17,10 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 
 import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.util.List;
 
 import org.eclipse.scout.sdk.core.java.ISourceFolders;
 import org.eclipse.scout.sdk.core.java.ecj.FileSystemWithOverride;
@@ -30,6 +34,7 @@ import org.eclipse.scout.sdk.core.s.project.ScoutProjectNewHelper;
 import org.eclipse.scout.sdk.core.s.testing.ScoutFixtureHelper.ScoutSharedJavaEnvironmentFactory;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 import org.mockito.Mockito;
 
 @ExtendWithJavaEnvironmentFactory(ScoutSharedJavaEnvironmentFactory.class)
@@ -59,6 +64,15 @@ public class MavenArtifactVersionsTest {
         .withSourcesIncluded(false)
         .call(e -> MavenArtifactVersions.usedIn(modulePath.getFileName().toString(), e));
     assertNotNull(version.orElseThrow());
+  }
+
+  @Test
+  public void testVersionChangeOfSourceFolder(@TempDir Path module) throws IOException {
+    var sourceFolder = Files.createDirectories(module.resolve(ISourceFolders.MAIN_JAVA_SOURCE_FOLDER));
+    for (var version : List.of("26.1.0", "26.2.0")) {
+      Files.writeString(module.resolve(IMavenConstants.POM), "<project><version>" + version + "</version></project>");
+      assertEquals(version, MavenArtifactVersions.version(sourceFolder).orElseThrow().asString());
+    }
   }
 
   @Test

@@ -34,6 +34,7 @@ import org.eclipse.scout.sdk.core.util.Strings;
 public class OrderAnnotation extends AbstractManagedAnnotation {
 
   protected static final ApiFunction<?, ITypeNameSupplier> TYPE_NAME = new ApiFunction<>(IScoutApi.class, IScoutApi::Order);
+  private static final int MAX_FRACTION_DIGITS = 10;
 
   public static double valueOf(IAnnotatable owner, boolean isBean) {
     var first = owner.annotations()
@@ -204,6 +205,7 @@ public class OrderAnnotation extends AbstractManagedAnnotation {
   public static String convertToJavaSource(double order) {
     var f = NumberFormat.getNumberInstance(Locale.US);
     f.setGroupingUsed(false);
+    f.setMaximumFractionDigits(MAX_FRACTION_DIGITS);
     var newOrderStr = Strings.removeSuffix(f.format(order), JavaTypes.C_DOT + "0");
     if (order > Integer.MAX_VALUE && newOrderStr.indexOf(JavaTypes.C_DOT) < 0) {
       // we must specify the double data type because we do not have a decimal separator, and we do not fit into an integer literal.

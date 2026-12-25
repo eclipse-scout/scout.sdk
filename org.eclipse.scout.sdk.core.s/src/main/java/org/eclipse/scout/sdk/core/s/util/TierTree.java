@@ -15,11 +15,10 @@ import static java.util.Collections.unmodifiableList;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
-import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Predicate;
 import java.util.stream.Stream;
 
@@ -36,6 +35,7 @@ public final class TierTree {
 
   private TierNode m_root;
   private final Map<ITier<?>, TierNode> m_tiers = new HashMap<>();
+  private volatile List<ITier<?>> m_tiersBottomUp = emptyList(); // immutable snapshot: children before their parents
 
   static {
     ScoutTier.initTierTree();
@@ -70,7 +70,21 @@ public final class TierTree {
       m_root = dependencyNode;
     }
 
-    return dependencyNode.addChildren(tierNode);
+    var added = dependencyNode.addChildren(tierNode);
+    m_tiersBottomUp = computeTiersBottomUp();
+    return added;
+  }
+
+  private List<ITier<?>> computeTiersBottomUp() {
+    List<ITier<?>> result = new ArrayList<>(m_tiers.size());
+    TreeTraversals.create(new DefaultDepthFirstVisitor<>() {
+      @Override
+      public boolean postVisit(TierNode tierNode, int level, int index) {
+        result.add(tierNode.getTier());
+        return true;
+      }
+    }, TierNode::children).traverse(m_root);
+    return unmodifiableList(result);
   }
 
   synchronized boolean hasDependencyImpl(ITier<?> tier, ITier<?> dependency) {
@@ -155,26 +169,19 @@ public final class TierTree {
     return INSTANCE.tierOfImpl(typeLookupStrategy, optApiFunction);
   }
 
-  synchronized Optional<ITier<?>> tierOfImpl(Predicate<String> typeLookupStrategy, OptApiFunction optApiFunction) {
-    var tier = new AtomicReference<ITier<?>>();
-    TreeTraversals.create(new DefaultDepthFirstVisitor<>() {
-      @Override
-      public boolean postVisit(TierNode tierNode, int level, int index) {
-        if (typeLookupStrategy.test(tierNode.getTier().getLookupFqn(optApiFunction))) {
-          tier.set(tierNode.getTier());
-          return false;
-        }
-        return true;
+  Optional<ITier<?>> tierOfImpl(Predicate<String> typeLookupStrategy, OptApiFunction optApiFunction) {
+    for (var tier : m_tiersBottomUp) {
+      if (typeLookupStrategy.test(tier.getLookupFqn(optApiFunction))) { // no lock may be held while calling the strategy
+        return Optional.of(tier);
       }
-    }, TierNode::children).traverse(m_root);
-
-    return Optional.ofNullable(tier.get());
+    }
+    return Optional.empty();
   }
 
   private static final class TierNode {
     private final ITier<?> m_tier;
     private TierNode m_parent;
-    private final Collection<TierNode> m_children = new HashSet<>();
+    private final Collection<TierNode> m_children = new LinkedHashSet<>();
 
     private TierNode(ITier<?> tier) {
       m_tier = Ensure.notNull(tier, "tier is null");

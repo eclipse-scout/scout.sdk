@@ -78,10 +78,13 @@ public final class CoreUtils {
    * Sets the username that should be returned by {@link CoreUtils#getUsername()} for the current thread.
    *
    * @param newUsernameForCurrentThread
-   *     the new username
+   *     the new username or {@code null} to remove the username from the current thread.
+   * @return the username previously set for the current thread or {@code null} if there was none.
    */
-  public static void setUsernameForThread(String newUsernameForCurrentThread) {
+  public static String setUsernameForThread(String newUsernameForCurrentThread) {
+    var previousUsername = CURRENT_USER_NAME.get();
     setThreadLocal(CURRENT_USER_NAME, newUsernameForCurrentThread);
+    return previousUsername;
   }
 
   /**

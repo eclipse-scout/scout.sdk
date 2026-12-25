@@ -11,6 +11,8 @@ package org.eclipse.scout.sdk.core.s.util;
 
 import java.util.Optional;
 import java.util.function.Predicate;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 import org.eclipse.scout.sdk.core.java.apidef.IApiSpecification;
 import org.eclipse.scout.sdk.core.java.apidef.OptApiFunction;
@@ -111,7 +113,7 @@ public interface ITier<A extends IApiSpecification> extends Predicate<IJavaEleme
 
   /**
    * Converts the given {@link String} from the {@link #tierName()} of this {@link ITier} to the {@link #tierName()} of
-   * the given {@link ITier}.<br>
+   * the given {@link ITier}. Only complete name segments are converted.<br>
    * <br>
    * <b>Example :</b><br>
    * {@code ScoutTier.Client.convert(ScoutTier.Server, "org.eclipse.scout.client.test.app")} ->
@@ -130,6 +132,8 @@ public interface ITier<A extends IApiSpecification> extends Predicate<IJavaEleme
     if (to == this) {
       return name;
     }
-    return Strings.replace(name, '.' + tierName(), '.' + to.tierName()).toString();
+    return Pattern.compile("\\." + Pattern.quote(tierName()) + "(?!\\p{javaJavaIdentifierPart})")
+        .matcher(name)
+        .replaceAll(Matcher.quoteReplacement('.' + to.tierName()));
   }
 }

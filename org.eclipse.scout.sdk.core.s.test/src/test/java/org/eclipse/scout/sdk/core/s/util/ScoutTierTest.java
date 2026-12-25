@@ -68,6 +68,10 @@ public class ScoutTierTest {
     assertEquals("my.test.shared.whatever", ScoutTier.Shared.convert(ScoutTier.Shared, "my.test.shared.whatever"));
     assertEquals("my.test.ui.html.whatever", ScoutTier.Shared.convert(ScoutTier.HtmlUi, "my.test.shared.whatever"));
     assertEquals("my.test.server.whatever", ScoutTier.HtmlUi.convert(ScoutTier.Server, "my.test.ui.html.whatever"));
+    assertEquals("my.test.server", ScoutTier.Client.convert(ScoutTier.Server, "my.test.client"));
+    assertEquals("my.server-app", ScoutTier.Client.convert(ScoutTier.Server, "my.client-app"));
+    assertEquals("my.shared.clientnotification", ScoutTier.Client.convert(ScoutTier.Shared, "my.client.clientnotification"));
+    assertEquals("my.clients.test", ScoutTier.Client.convert(ScoutTier.Shared, "my.clients.test"));
   }
 
   @Test
