@@ -104,12 +104,15 @@ object TranslationManagerLoader {
     fun createManager(module: Module, scope: DependencyScope?, useCache: Boolean = false, nlsFile: VirtualFile? = null): TranslationManagerLoaderResult? {
         val project = module.project
         val modulePath = module.moduleDirPath()
-        val manager = createManager(project, modulePath, scope, useCache)
-        if (!useCache) {
-            // it is a newly created manager (or null). remember it in cache for future cached requests
-            translationStoreManagerCache(project).putManager(modulePath, scope, manager)
-        }
-        val createdManager = manager ?: return null
+        val cache = translationStoreManagerCache(project)
+        val createdManager = nullOnError(modulePath) {
+            if (useCache) {
+                cache.getOrCreateManager(modulePath, scope)
+            } else {
+                // remember the new manager (or null) in cache for future cached requests
+                computeManager(project, modulePath, scope).also { cache.putManager(modulePath, scope, it) }
+            }
+        } ?: return null
         val primaryStore = findPrimaryStore(nlsFile, createdManager)
         return TranslationManagerLoaderResult(createdManager, primaryStore, nlsFile, module)
     }
@@ -137,20 +140,17 @@ object TranslationManagerLoader {
      */
     fun uiTextKeys(module: Module, scope: DependencyScope?): Set<String>? {
         if (scope != DependencyScope.NODE) return null
-        return translationStoreManagerCache(module.project).getOrCreateUiTextKeys(module.moduleDirPath())
+        val modulePath = module.moduleDirPath()
+        return nullOnError(modulePath) { translationStoreManagerCache(module.project).getOrCreateUiTextKeys(modulePath) }
     }
 
-    internal fun createManager(project: Project, modulePath: Path, scope: DependencyScope?, useCache: Boolean = false): TranslationManager? {
-        if (useCache) {
-            return translationStoreManagerCache(project).getOrCreateManager(modulePath, scope)
-        }
-        return computeForModule(project, modulePath) { e, p -> Translations.createManager(modulePath, e, p, scope).orElse(null) }
-    }
+    internal fun computeManager(project: Project, modulePath: Path, scope: DependencyScope?): TranslationManager? =
+        computeForModule(project, modulePath) { e, p -> Translations.createManager(modulePath, e, p, scope).orElse(null) }
 
-    internal fun createUiTextKeys(project: Project, modulePath: Path): Set<String>? =
+    internal fun computeUiTextKeys(project: Project, modulePath: Path): Set<String> =
         computeForModule(project, modulePath) { e, p -> UiTextKeys.forNodeModule(modulePath, e, p) }
 
-    private fun <T> computeForModule(project: Project, modulePath: Path, task: (IdeaEnvironment, IdeaProgress) -> T?): T? {
+    private fun <T> computeForModule(project: Project, modulePath: Path, task: (IdeaEnvironment, IdeaProgress) -> T): T {
         val start = System.currentTimeMillis()
         return try {
             callInIdeaEnvironmentSync(project, IdeaProgress.currentOrEmpty()) { e, p ->
@@ -158,6 +158,18 @@ object TranslationManagerLoader {
                     task(e, p)
                 }
             }
+        } finally {
+            SdkLog.debug("Computing texts for module '{}' took {}ms", modulePath, System.currentTimeMillis() - start)
+        }
+    }
+
+    /**
+     * Executes the [task] and logs its errors. Control flow exceptions (e.g. a cancellation) are rethrown by the logger.
+     * @return The result of the [task] or null if it failed.
+     */
+    private fun <T> nullOnError(modulePath: Path, task: () -> T?): T? =
+        try {
+            task()
         } catch (e: IndexNotReadyException) {
             // in case the current call is already in a read-action.
             // then the creator of the read-action must know that the index is not ready and may retry it afterward
@@ -165,10 +177,7 @@ object TranslationManagerLoader {
         } catch (e: RuntimeException) {
             SdkLog.error("Error computing texts for module '{}'.", modulePath, e)
             null
-        } finally {
-            SdkLog.debug("Computing texts for module '{}' took {}ms", modulePath, System.currentTimeMillis() - start)
         }
-    }
 
     private fun findPrimaryStore(nlsFile: VirtualFile?, manager: TranslationManager): ITranslationStore {
         val parsedNlsFile = nlsFile?.resolveLocalPath()?.let { NlsFile(it) }

@@ -14,6 +14,7 @@ import com.intellij.lang.folding.FoldingBuilderEx
 import com.intellij.lang.folding.FoldingDescriptor
 import com.intellij.openapi.editor.Document
 import com.intellij.openapi.module.Module
+import com.intellij.openapi.progress.ProcessCanceledException
 import com.intellij.psi.CommonClassNames
 import com.intellij.psi.PsiElement
 import com.intellij.psi.PsiMethodCallExpression
@@ -84,12 +85,13 @@ abstract class AbstractNlsFoldingBuilder : FoldingBuilderEx() {
         return try {
             future.get(2, TimeUnit.SECONDS)
         } catch (e: ExecutionException) {
+            if (e.cause is ProcessCanceledException) return null
             throw SdkException("Error loading translations for module '{}'.", module.name, e)
-        } catch (e: CancellationException) {
+        } catch (_: CancellationException) {
             null
-        } catch (e: InterruptedException) {
+        } catch (_: InterruptedException) {
             null
-        } catch (e: TimeoutException) {
+        } catch (_: TimeoutException) {
             null
         }
     }

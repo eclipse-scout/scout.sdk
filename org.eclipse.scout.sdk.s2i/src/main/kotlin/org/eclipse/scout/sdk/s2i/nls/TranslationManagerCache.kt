@@ -26,8 +26,8 @@ import org.eclipse.scout.sdk.core.s.nls.manager.TranslationManager
 import org.eclipse.scout.sdk.core.s.nls.properties.AbstractTranslationPropertiesFile
 import org.eclipse.scout.sdk.core.util.TtlCache
 import org.eclipse.scout.sdk.s2i.environment.IdeaEnvironment.Factory.computeInReadAction
-import org.eclipse.scout.sdk.s2i.nls.TranslationManagerLoader.createManager
-import org.eclipse.scout.sdk.s2i.nls.TranslationManagerLoader.createUiTextKeys
+import org.eclipse.scout.sdk.s2i.nls.TranslationManagerLoader.computeManager
+import org.eclipse.scout.sdk.s2i.nls.TranslationManagerLoader.computeUiTextKeys
 import java.nio.file.Path
 import java.util.concurrent.TimeUnit
 
@@ -52,13 +52,15 @@ class TranslationManagerCache(val project: Project) : Disposable {
     }
 
     /**
+     * If the computation fails or is canceled, the exception is thrown and nothing is cached.
+     *
      * @param modulePath The [Path] to the root of the module (the directory where the pom.xml of the module can be found).
      * @param scope An optional [DependencyScope] for which the cache should be created. If it is null, [DependencyScope.ALL] is used.
      * @return The [TranslationManager] for the module and scope given or null if no manager can be created for the module given (e.g. if it is no Scout module).
      */
     fun getOrCreateManager(modulePath: Path, scope: DependencyScope?): TranslationManager? = computeInReadAction(project) {
         m_cache.computeIfAbsent(createCacheKey(modulePath, scope)) {
-            createManager(project, modulePath, scope, false)
+            computeManager(project, modulePath, scope)
         }
     }
 
@@ -83,12 +85,14 @@ class TranslationManagerCache(val project: Project) : Disposable {
         m_cache.put(createCacheKey(modulePath, scope), manager)
 
     /**
+     * If the computation fails or is canceled, the exception is thrown and nothing is cached.
+     *
      * @param modulePath The [Path] to the root of the Node module (the directory where the package.json of the module can be found).
-     * @return The translation keys available in the browser for the module given or null if they cannot be computed.
+     * @return The translation keys available in the browser for the module given.
      */
-    fun getOrCreateUiTextKeys(modulePath: Path): Set<String>? = computeInReadAction(project) {
+    fun getOrCreateUiTextKeys(modulePath: Path): Set<String> = computeInReadAction(project) {
         m_uiTextKeysCache.computeIfAbsent(modulePath) {
-            createUiTextKeys(project, modulePath)
+            computeUiTextKeys(project, modulePath)
         }
     }
 
