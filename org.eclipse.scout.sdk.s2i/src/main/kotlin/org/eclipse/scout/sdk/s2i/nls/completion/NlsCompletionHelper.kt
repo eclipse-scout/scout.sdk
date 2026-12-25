@@ -26,6 +26,7 @@ import org.eclipse.scout.sdk.s2i.EclipseScoutBundle.message
 import org.eclipse.scout.sdk.s2i.nls.TranslationLanguageSpec
 import org.eclipse.scout.sdk.s2i.nls.TranslationLanguageSpec.Companion.translationSpec
 import org.eclipse.scout.sdk.s2i.nls.TranslationManagerLoader.createManager
+import org.eclipse.scout.sdk.s2i.nls.TranslationManagerLoader.uiTextKeys
 import org.eclipse.scout.sdk.s2i.nls.inspection.AddMissingTranslationQuickFix
 import org.eclipse.scout.sdk.s2i.settings.ScoutSettingsHelper
 import java.util.stream.Collectors.toList
@@ -44,8 +45,9 @@ object NlsCompletionHelper {
         val element = psiFile.findElementAt(psiElement.textRange.startOffset)?.parent ?: return emptyList()
         val translationSpec = element.translationSpec() ?: return emptyList()
         val manager = createManager(module, translationSpec.translationDependencyScope, true) ?: return emptyList()
+        val uiTextKeys = uiTextKeys(module, translationSpec.translationDependencyScope)
         val elements = manager.allTranslations()
-            .map { createExistingTranslationLookupElement(it, module, translationSpec) }
+            .map { createExistingTranslationLookupElement(TranslationLookupObject(it, module, uiTextKeys?.contains(it.key()) != false), translationSpec) }
             .collect(toList())
         createNewTranslationLookupElement(element, translationSpec)?.let { elements.add(0, it) }
         return elements
@@ -78,9 +80,8 @@ object NlsCompletionHelper {
             .applyFix(lookupObj.psiElement)
     }
 
-    private fun createExistingTranslationLookupElement(translation: IStackedTranslation, module: Module, translationSpec: TranslationLanguageSpec): LookupElementBuilder {
-        val translationLookupObject = TranslationLookupObject(translation, module)
-        val lookupElement = LookupElementBuilder.create(translationLookupObject, translationSpec.decorateTranslationKey(translation.key()))
+    private fun createExistingTranslationLookupElement(lookupObject: TranslationLookupObject, translationSpec: TranslationLanguageSpec): LookupElementBuilder {
+        val lookupElement = LookupElementBuilder.create(lookupObject, translationSpec.decorateTranslationKey(lookupObject.translation.key()))
             .withCaseSensitivity(true)
             .withInsertHandler { context, item -> insertTranslationKey(context, item, translationSpec) }
             .withRenderer(RENDERER)
@@ -115,11 +116,14 @@ object NlsCompletionHelper {
         presentation.itemText = translation.key()
         presentation.isItemTextItalic = !isInProject
         presentation.icon = AllIcons.Nodes.ResourceBundle
+        if (!lookupObj.isAvailableInUi) {
+            presentation.appendTailText(" (" + message("not.in.ui.text.contributor") + ")", true)
+        }
         translation.bestText(language).ifPresent { presentation.appendTailText("=$it", true) }
         presentation.typeText = primaryStoreName
     }
 
     data class NewTranslationLookupObject(val psiElement: PsiElement, val key: String)
 
-    data class TranslationLookupObject(val translation: IStackedTranslation, val module: Module)
+    data class TranslationLookupObject(val translation: IStackedTranslation, val module: Module, val isAvailableInUi: Boolean)
 }

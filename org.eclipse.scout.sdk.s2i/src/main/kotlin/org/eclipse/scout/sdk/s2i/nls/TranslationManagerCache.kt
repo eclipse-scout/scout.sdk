@@ -21,11 +21,13 @@ import com.intellij.util.concurrency.AppExecutorUtil
 import com.intellij.util.messages.MessageBusConnection
 import org.eclipse.scout.sdk.core.s.nls.TextProviderService
 import org.eclipse.scout.sdk.core.s.nls.Translations.DependencyScope
+import org.eclipse.scout.sdk.core.s.nls.UiTextContributor
 import org.eclipse.scout.sdk.core.s.nls.manager.TranslationManager
 import org.eclipse.scout.sdk.core.s.nls.properties.AbstractTranslationPropertiesFile
 import org.eclipse.scout.sdk.core.util.TtlCache
 import org.eclipse.scout.sdk.s2i.environment.IdeaEnvironment.Factory.computeInReadAction
 import org.eclipse.scout.sdk.s2i.nls.TranslationManagerLoader.createManager
+import org.eclipse.scout.sdk.s2i.nls.TranslationManagerLoader.createUiTextKeys
 import java.nio.file.Path
 import java.util.concurrent.TimeUnit
 
@@ -41,6 +43,7 @@ class TranslationManagerCache(val project: Project) : Disposable {
     }
 
     private val m_cache = TtlCache<Pair<Path, DependencyScope?>, TranslationManager>(2, TimeUnit.HOURS, AppExecutorUtil.getAppScheduledExecutorService())
+    private val m_uiTextKeysCache = TtlCache<Path, Set<String>>(2, TimeUnit.HOURS, AppExecutorUtil.getAppScheduledExecutorService())
     private var m_busConnection: MessageBusConnection? = null
 
     init {
@@ -80,9 +83,22 @@ class TranslationManagerCache(val project: Project) : Disposable {
         m_cache.put(createCacheKey(modulePath, scope), manager)
 
     /**
-     * Removes all managers from the cache.
+     * @param modulePath The [Path] to the root of the Node module (the directory where the package.json of the module can be found).
+     * @return The translation keys available in the browser for the module given or null if they cannot be computed.
      */
-    fun clear() = m_cache.clear()
+    fun getOrCreateUiTextKeys(modulePath: Path): Set<String>? = computeInReadAction(project) {
+        m_uiTextKeysCache.computeIfAbsent(modulePath) {
+            createUiTextKeys(project, modulePath)
+        }
+    }
+
+    /**
+     * Removes all managers and text keys from the cache.
+     */
+    fun clear() {
+        m_cache.clear()
+        m_uiTextKeysCache.clear()
+    }
 
     override fun dispose() {
         Disposer.dispose(this)
@@ -94,7 +110,10 @@ class TranslationManagerCache(val project: Project) : Disposable {
     private inner class DocumentSyncListener : FileDocumentManagerListener {
         override fun fileContentReloaded(file: VirtualFile, document: Document) {
             val path = file.path
-            if (path.endsWith(AbstractTranslationPropertiesFile.FILE_SUFFIX) || path.endsWith(TextProviderService.TEXT_SERVICE_FILE_SUFFIX)) {
+            if (path.endsWith(AbstractTranslationPropertiesFile.FILE_SUFFIX)
+                || path.endsWith(TextProviderService.TEXT_SERVICE_FILE_SUFFIX)
+                || path.endsWith(UiTextContributor.UI_TEXT_CONTRIBUTOR_FILE_SUFFIX)
+            ) {
                 clear()
             }
         }

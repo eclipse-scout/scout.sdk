@@ -10,6 +10,8 @@
 package org.eclipse.scout.sdk.core.s.nls.query;
 
 import static java.util.Collections.emptyList;
+import static java.util.Collections.emptySet;
+import static org.eclipse.scout.sdk.core.s.nls.TranslationTestsHelper.createStore;
 import static org.eclipse.scout.sdk.core.s.nls.query.TranslationKeysQueryTest.searchIn;
 import static org.eclipse.scout.sdk.core.s.nls.query.TranslationPatterns.HtmlScoutMessagePattern.textToNextNewLine;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -22,6 +24,7 @@ import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.Arrays;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.logging.Level;
@@ -32,6 +35,7 @@ import org.eclipse.scout.sdk.core.s.environment.NullProgress;
 import org.eclipse.scout.sdk.core.s.nls.TranslationStoreSupplierExtension;
 import org.eclipse.scout.sdk.core.s.nls.Translations;
 import org.eclipse.scout.sdk.core.s.nls.Translations.DependencyScope;
+import org.eclipse.scout.sdk.core.s.nls.UiTextKeys;
 import org.eclipse.scout.sdk.core.s.testing.ScoutFixtureHelper;
 import org.eclipse.scout.sdk.core.s.testing.ScoutFixtureHelper.ScoutFullJavaEnvironmentFactory;
 import org.eclipse.scout.sdk.core.s.testing.context.ExtendWithTestingEnvironment;
@@ -165,6 +169,23 @@ public class MissingTranslationQueryTest {
   }
 
   @Test
+  public void testKeyNotAvailableInBrowser() {
+    var store = createStore("a", 100.00d, "available", "javaOnly");
+    var query = new MissingTranslationQuery((p, s) -> List.of(store), p -> Set.of("available", "withoutTranslation"));
+    searchIn(query, "test1.js", "session.text('available');");
+    searchIn(query, "test2.js", "session.text('javaOnly');");
+    searchIn(query, "test3.js", "session.text('withoutTranslation');");
+    searchIn(query, "test4.java", "TEXTS.get(\"javaOnly\")");
+
+    assertEquals(List.of("test2.js", "test3.js"),
+        query.result()
+            .map(FileRange::file)
+            .map(Path::toString)
+            .sorted()
+            .toList());
+  }
+
+  @Test
   public void testTemplateLiteralsAndRegex() {
     var query = createQueryWithKeys(new String[]{});
     searchIn(query, "code.ts", "let a = `<b>${this.session.text('aa')}</b>`;");
@@ -221,11 +242,11 @@ public class MissingTranslationQueryTest {
   }
 
   protected static MissingTranslationQuery createQuery(TestingEnvironment env) {
-    return new MissingTranslationQuery((p, s) -> Translations.storesForModule(p, env, new NullProgress(), s).toList());
+    return new MissingTranslationQuery((p, s) -> Translations.storesForModule(p, env, new NullProgress(), s).toList(), p -> UiTextKeys.forNodeModule(p, env, new NullProgress()));
   }
 
   protected static MissingTranslationQuery createQueryWithKeys(String[] javaKeys, String... nodeKeys) {
-    var spy = spy(new MissingTranslationQuery((p, s) -> emptyList()));
+    var spy = spy(new MissingTranslationQuery((p, s) -> emptyList(), p -> emptySet()));
     Set<String> existingJavaKeys = new HashSet<>(Arrays.asList(javaKeys));
     Set<String> existingNodeKeys = new HashSet<>(Arrays.asList(nodeKeys));
     doReturn(Optional.of(existingJavaKeys)).when(spy).accessibleKeysForModule(any(), eq(DependencyScope.JAVA));

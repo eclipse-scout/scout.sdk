@@ -19,6 +19,7 @@ import java.util.Set;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
+import org.eclipse.scout.sdk.core.java.JavaTypes;
 import org.eclipse.scout.sdk.core.java.JavaUtils;
 import org.eclipse.scout.sdk.core.java.model.api.IType;
 import org.eclipse.scout.sdk.core.log.SdkLog;
@@ -34,6 +35,11 @@ import org.eclipse.scout.sdk.core.util.Strings;
  * {@link String} literals or loaded using references TextProviderServices.
  */
 public class UiTextContributor {
+
+  /**
+   * Default file suffix for UiTextContributors
+   */
+  public static final String UI_TEXT_CONTRIBUTOR_FILE_SUFFIX = "UiTextContributor" + JavaTypes.JAVA_FILE_SUFFIX;
 
   private static final Pattern KEY_LITERAL_PAT = Pattern.compile("\"(" + ITranslation.KEY_REGEX.pattern() + ")\"");
   private static final Pattern TEXT_SERVICE_CLASS_LITERAL_PAT = Pattern.compile("([\\w.]+TextProviderService)\\.class");

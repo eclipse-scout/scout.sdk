@@ -10,6 +10,7 @@
 <html lang="en">
 <body>
 This inspection reports code which refers to not existing translation keys.<br/><br/>
-Missing means that the key is neither part of a Scout TextProviderService on the Java classpath of the module nor is it registered in a Scout UiTextContributor to be accessible in the JavaScript or TypeScript code.
+Missing means that the key is not part of a Scout TextProviderService accessible to the module.<br/><br/>
+For JavaScript and TypeScript code it also reports existing translation keys which are not registered in a Scout UiTextContributor and are therefore not available in the browser.
 </body>
 </html>

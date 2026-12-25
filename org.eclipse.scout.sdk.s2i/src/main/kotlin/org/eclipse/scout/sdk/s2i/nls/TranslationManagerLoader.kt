@@ -20,11 +20,13 @@ import org.eclipse.scout.sdk.core.s.nls.ITranslationStore
 import org.eclipse.scout.sdk.core.s.nls.NlsFile
 import org.eclipse.scout.sdk.core.s.nls.Translations
 import org.eclipse.scout.sdk.core.s.nls.Translations.DependencyScope
+import org.eclipse.scout.sdk.core.s.nls.UiTextKeys
 import org.eclipse.scout.sdk.core.s.nls.manager.TranslationManager
 import org.eclipse.scout.sdk.core.util.Ensure.newFail
 import org.eclipse.scout.sdk.s2i.EclipseScoutBundle.message
 import org.eclipse.scout.sdk.s2i.EclipseScoutBundle.translationStoreManagerCache
 import org.eclipse.scout.sdk.s2i.containingModule
+import org.eclipse.scout.sdk.s2i.environment.IdeaEnvironment
 import org.eclipse.scout.sdk.s2i.environment.IdeaEnvironment.Factory.callInIdeaEnvironmentSync
 import org.eclipse.scout.sdk.s2i.environment.IdeaEnvironment.Factory.computeInReadAction
 import org.eclipse.scout.sdk.s2i.environment.IdeaProgress
@@ -127,16 +129,33 @@ object TranslationManagerLoader {
         }.queue()
     }
 
+    /**
+     * Gets the translation keys available in the browser for the given [Module].
+     * @param module The module for which the keys should be returned.
+     * @param scope The [DependencyScope] of the file using the keys.
+     * @return The available keys or null if there is no restriction for the scope given or the keys cannot be computed.
+     */
+    fun uiTextKeys(module: Module, scope: DependencyScope?): Set<String>? {
+        if (scope != DependencyScope.NODE) return null
+        return translationStoreManagerCache(module.project).getOrCreateUiTextKeys(module.moduleDirPath())
+    }
+
     internal fun createManager(project: Project, modulePath: Path, scope: DependencyScope?, useCache: Boolean = false): TranslationManager? {
         if (useCache) {
             return translationStoreManagerCache(project).getOrCreateManager(modulePath, scope)
         }
+        return computeForModule(project, modulePath) { e, p -> Translations.createManager(modulePath, e, p, scope).orElse(null) }
+    }
 
+    internal fun createUiTextKeys(project: Project, modulePath: Path): Set<String>? =
+        computeForModule(project, modulePath) { e, p -> UiTextKeys.forNodeModule(modulePath, e, p) }
+
+    private fun <T> computeForModule(project: Project, modulePath: Path, task: (IdeaEnvironment, IdeaProgress) -> T?): T? {
         val start = System.currentTimeMillis()
         return try {
             callInIdeaEnvironmentSync(project, IdeaProgress.currentOrEmpty()) { e, p ->
                 computeInReadAction(project, progress = p.indicator) {
-                    Translations.createManager(modulePath, e, p, scope).orElse(null)
+                    task(e, p)
                 }
             }
         } catch (e: IndexNotReadyException) {
@@ -147,7 +166,7 @@ object TranslationManagerLoader {
             SdkLog.error("Error computing texts for module '{}'.", modulePath, e)
             null
         } finally {
-            SdkLog.debug("Translation manager creation took {}ms", System.currentTimeMillis() - start)
+            SdkLog.debug("Computing texts for module '{}' took {}ms", modulePath, System.currentTimeMillis() - start)
         }
     }
 

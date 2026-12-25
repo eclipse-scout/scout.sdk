@@ -373,29 +373,8 @@ public final class Translations {
   }
 
   static ITranslationStore mergeStores(ITranslationStore a, ITranslationStore b) {
-    var aIsFiltered = a instanceof FilteredTranslationStore;
-    var bIsFiltered = b instanceof FilteredTranslationStore;
-    if (!aIsFiltered && !bIsFiltered) {
-      // both are unfiltered. Usually they have the same content, so it doesn't matter which one to use
-      return a.size() >= b.size() ? a : b;
-    }
-    if (aIsFiltered && !bIsFiltered) {
-      // "b" is unfiltered. It contains all elements: use it
-      return b;
-    }
-    if (!aIsFiltered) {
-      // "a" is unfiltered. It contains all elements: use it
-      return a;
-    }
-    // here "a" and "b" are filtered. combine them to a new store holding the union of both filters
-    var filteredA = (FilteredTranslationStore) a;
-    var filteredB = (FilteredTranslationStore) b;
-    var filterA = filteredA.keysFilter();
-    var filterB = filteredB.keysFilter();
-    Set<String> newFilter = HashSet.newHashSet(filterA.size() + filterB.size());
-    newFilter.addAll(filterA);
-    newFilter.addAll(filterB);
-    return new FilteredTranslationStore(filteredA.nestedStore(), newFilter);
+    // Usually they have the same content, so it doesn't matter which one to use
+    return a.size() >= b.size() ? a : b;
   }
 
   static boolean isContentAvailable(ITranslationStore s) {

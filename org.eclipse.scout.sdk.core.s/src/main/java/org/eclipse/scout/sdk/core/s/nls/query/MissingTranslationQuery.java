@@ -13,7 +13,6 @@ import static java.util.Collections.emptySet;
 import static java.util.Collections.unmodifiableSet;
 import static java.util.concurrent.ConcurrentHashMap.newKeySet;
 import static java.util.stream.Collectors.groupingBy;
-import static java.util.stream.Collectors.toList;
 import static java.util.stream.Collectors.toSet;
 import static org.eclipse.scout.sdk.core.util.Ensure.newFail;
 
@@ -25,6 +24,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.BiFunction;
+import java.util.function.Function;
 import java.util.logging.Level;
 import java.util.regex.MatchResult;
 import java.util.regex.Pattern;
@@ -40,6 +40,7 @@ import org.eclipse.scout.sdk.core.s.nls.ITranslationStore;
 import org.eclipse.scout.sdk.core.s.nls.Translation;
 import org.eclipse.scout.sdk.core.s.nls.Translations;
 import org.eclipse.scout.sdk.core.s.nls.Translations.DependencyScope;
+import org.eclipse.scout.sdk.core.s.nls.UiTextKeys;
 import org.eclipse.scout.sdk.core.s.nls.query.TranslationPatterns.AbstractTranslationPattern;
 import org.eclipse.scout.sdk.core.s.util.search.FileQueryInput;
 import org.eclipse.scout.sdk.core.s.util.search.FileQueryMatch;
@@ -52,7 +53,8 @@ import org.eclipse.scout.sdk.core.util.Strings;
 /**
  * <h3>{@link MissingTranslationQuery}</h3>
  * <p>
- * Finds occurrences in the source which refer to {@link Translation} keys that cannot be found.
+ * Finds occurrences in the source which refer to {@link Translation} keys that cannot be found. For Node modules this
+ * handles existing keys which are not available in the browser (see {@link UiTextKeys}).
  * </p>
  *
  * @since 10.0.0
@@ -70,13 +72,21 @@ public class MissingTranslationQuery implements IFileQuery {
   private final Map<CompositeObject, Optional<Set<String>>> m_keysByModuleCache;
   private final Map<Path, Set<FileQueryMatch>> m_matches;
   private final BiFunction<Path, DependencyScope, List<ITranslationStore>> m_storeSupplier;
+  private final Function<Path, Set<String>> m_uiTextKeysSupplier;
 
   public MissingTranslationQuery(IEnvironment env, IProgress progress) {
-    this((p, s) -> Translations.storesForModule(p, env, progress, s).collect(toList()));
+    this((p, s) -> Translations.storesForModule(p, env, progress, s).toList(), p -> UiTextKeys.forNodeModule(p, env, progress));
   }
 
-  public MissingTranslationQuery(BiFunction<Path, DependencyScope, List<ITranslationStore>> storeSupplier) {
+  /**
+   * @param storeSupplier
+   *          Provides the stores accessible for the module and scope given. Must not be {@code null}.
+   * @param uiTextKeysSupplier
+   *          Provides the keys available in the browser for the Node module given. Must not be {@code null}.
+   */
+  public MissingTranslationQuery(BiFunction<Path, DependencyScope, List<ITranslationStore>> storeSupplier, Function<Path, Set<String>> uiTextKeysSupplier) {
     m_storeSupplier = Ensure.notNull(storeSupplier);
+    m_uiTextKeysSupplier = Ensure.notNull(uiTextKeysSupplier);
     m_keysByModuleCache = new ConcurrentHashMap<>();
     m_matches = new ConcurrentHashMap<>();
     m_searchPatterns = TranslationPatterns.all().collect(groupingBy(AbstractTranslationPattern::fileExtension));
@@ -202,9 +212,11 @@ public class MissingTranslationQuery implements IFileQuery {
     if (stores.isEmpty()) {
       return Optional.empty(); // no stores found: it is no scout module. This module will be ignored in the search (no missing translations).
     }
-    return Optional.of(stores.stream()
-        .flatMap(ITranslationStore::keys)
-        .collect(toSet()));
+    var keys = stores.stream().flatMap(ITranslationStore::keys);
+    if (scope == DependencyScope.NODE) {
+      keys = keys.filter(m_uiTextKeysSupplier.apply(modulePath)::contains);
+    }
+    return Optional.of(keys.collect(toSet()));
   }
 
   @Override

@@ -48,17 +48,19 @@ public final class WebModuleTranslationStores {
   }
 
   static Stream<ITranslationStore> resolveStoresReferencedInUiTextContributors(Path modulePath, IEnvironment env, IProgress progress) {
-    var textContributorTypes = Stream.of(
-        resolveTextContributorsReferencedInPom(modulePath, env, progress),
-        resolveTextContributorsReferencedInPackageJson(modulePath, env));
-    var textContributorsByModule = textContributorTypes
-        .flatMap(identity())
-        .filter(firstBy(IType::name))
-        .map(type -> createUiTextContributor(type, progress))
-        .collect(groupingBy(c -> moduleOfContributor(c, env)));
-    return textContributorsByModule
+    return resolveTextContributors(modulePath, env, progress)
+        .collect(groupingBy(c -> moduleOfContributor(c, env)))
         .entrySet().stream()
         .flatMap(entry -> resolveStoresProvidingTranslationsOfContributor(entry.getKey(), entry.getValue(), env, progress));
+  }
+
+  static Stream<UiTextContributor> resolveTextContributors(Path modulePath, IEnvironment env, IProgress progress) {
+    return Stream.of(
+        resolveTextContributorsReferencedInPom(modulePath, env, progress),
+        resolveTextContributorsReferencedInPackageJson(modulePath, env))
+        .flatMap(identity())
+        .filter(firstBy(IType::name))
+        .map(type -> createUiTextContributor(type, progress));
   }
 
   static Stream<IType> resolveTextContributorsReferencedInPom(Path modulePath, IEnvironment env, IProgress progress) {
@@ -110,7 +112,6 @@ public final class WebModuleTranslationStores {
   }
 
   static Stream<ITranslationStore> resolveStoresProvidingTranslationsOfContributor(Path modulePath, Collection<UiTextContributor> contributorsInModule, IEnvironment env, IProgress progress) {
-    // collect the visible keys once for all stores (faster filter)
     var keysOfContributor = contributorsInModule.stream()
         .flatMap(UiTextContributor::keys)
         .collect(toSet());
@@ -118,8 +119,7 @@ public final class WebModuleTranslationStores {
       return Stream.empty();
     }
     return Translations.storesForModule(modulePath, env, progress, DependencyScope.JAVA) // only calculate the visible text services once for each module.
-        .<ITranslationStore> map(store -> new FilteredTranslationStore(store, keysOfContributor))
-        .filter(store -> store.entries().findAny().isPresent()) // ignore stores that are not mentioned in the contributors
+        .filter(store -> store.keys().anyMatch(keysOfContributor::contains)) // ignore stores that are not mentioned in the contributors
         .map(store -> logStoreFound(store, modulePath));
   }
 
