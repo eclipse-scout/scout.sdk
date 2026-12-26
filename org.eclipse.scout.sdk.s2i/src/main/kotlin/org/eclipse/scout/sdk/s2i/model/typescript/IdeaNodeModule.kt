@@ -15,6 +15,7 @@ import com.intellij.lang.javascript.inspections.JSRecursiveWalkingElementSkippin
 import com.intellij.lang.javascript.psi.*
 import com.intellij.lang.javascript.psi.ecmal4.JSAttributeList
 import com.intellij.lang.javascript.psi.ecmal4.JSClass
+import com.intellij.openapi.progress.ProgressManager
 import com.intellij.openapi.vfs.VfsUtilCore
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.psi.PsiDocumentManager
@@ -230,7 +231,9 @@ class IdeaNodeModule(val moduleInventory: IdeaNodeModules, internal val nodeModu
 
     internal fun resolveReferenceTarget(element: JSElement?): JSElement? {
         var ref = element as? PsiReference ?: return element
-        while (true) {
+        val visited = HashSet<PsiReference>()
+        while (visited.add(ref)) {
+            ProgressManager.checkCanceled()
             var refTarget = ref.resolve()
             if (refTarget === ref) return ref as? JSElement // self-reference (e.g. 'undefined')
             if (refTarget is JSField) refTarget = refTarget.initializer
@@ -240,6 +243,7 @@ class IdeaNodeModule(val moduleInventory: IdeaNodeModules, internal val nodeModu
             if (refTarget !is PsiReference) return refTarget as? JSElement // last reference found
             ref = refTarget // resolve next reference
         }
+        return null // cyclic references
     }
 
     private fun getPsiForSpi(spi: NodeElementSpi): JSElement? {
@@ -305,7 +309,7 @@ class IdeaNodeModule(val moduleInventory: IdeaNodeModules, internal val nodeModu
             ?.let { PsiDocumentManager.getInstance(moduleInventory.project).getDocument(it) }
             ?.let {
                 val range = element.textRange
-                val elementSrc = CharBuffer.wrap(it.charsSequence, range.startOffset, range.endOffset)
+                val elementSrc = CharBuffer.wrap(it.immutableCharSequence, range.startOffset, range.endOffset)
                 SourceRange(elementSrc, range.startOffset)
             }
         return Optional.ofNullable(sourceRange)

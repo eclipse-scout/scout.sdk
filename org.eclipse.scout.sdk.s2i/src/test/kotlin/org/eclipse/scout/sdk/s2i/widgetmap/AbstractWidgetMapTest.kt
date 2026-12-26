@@ -57,8 +57,11 @@ abstract class AbstractWidgetMapTest(val modelPath: String, fixturePath: String 
     }
 
     override fun tearDown() {
-        NodeModulesProvider.removeProvider(myFixture.project)
-        super.tearDown()
+        try {
+            NodeModulesProvider.removeProvider(myFixture.project)
+        } finally {
+            super.tearDown()
+        }
     }
 
     fun testWidgetMap() {

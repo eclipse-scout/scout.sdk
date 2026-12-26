@@ -10,6 +10,8 @@
 package org.eclipse.scout.sdk.s2i.model.typescript
 
 import com.google.gson.JsonElement
+import com.google.gson.JsonObject
+import com.google.gson.JsonParseException
 import com.google.gson.JsonParser
 import com.intellij.openapi.vfs.VirtualFile
 import org.eclipse.scout.sdk.core.log.SdkLog
@@ -27,6 +29,7 @@ import org.eclipse.scout.sdk.s2i.model.typescript.util.NodeModuleUtils
 import org.eclipse.scout.sdk.s2i.resolveLocalPath
 import java.io.IOException
 import java.io.InputStreamReader
+import java.nio.charset.StandardCharsets
 import java.nio.file.Path
 import java.util.*
 import java.util.stream.StreamSupport
@@ -37,10 +40,15 @@ class IdeaPackageJson(private val m_ideaModule: IdeaNodeModule, private val m_mo
     private val m_packageJson = m_moduleDir.findChild(IPackageJson.FILE_NAME) ?: throw SdkException("Invalid Node module dir: '{}'. No {} found in this directory.", m_moduleDir, IPackageJson.FILE_NAME)
     private val m_root by lazy {
         try {
-            InputStreamReader(content()).use { JsonParser.parseReader(it) }.asJsonObject
+            val root = InputStreamReader(content(), StandardCharsets.UTF_8).use { JsonParser.parseReader(it) }
+            if (!root.isJsonObject) SdkLog.info("File '{}' does not contain a JSON object. Its content is ignored.", m_packageJson)
+            root as? JsonObject
         } catch (e: IOException) {
-            SdkLog.info("Unable to read file '{}'. Skipping module.", m_packageJson, e)
-            return@lazy null
+            SdkLog.info("Unable to read file '{}'. Its content is ignored.", m_packageJson, e)
+            null
+        } catch (e: JsonParseException) {
+            SdkLog.info("File '{}' is no valid JSON. Its content is ignored.", m_packageJson, e)
+            null
         }
     }
 

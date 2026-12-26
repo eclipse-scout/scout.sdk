@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2023 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -26,6 +26,7 @@ import org.eclipse.scout.sdk.s2i.model.typescript.util.FieldSpiUtils
 import org.eclipse.scout.sdk.s2i.model.typescript.util.exportType
 import org.eclipse.scout.sdk.s2i.model.typescript.util.toModifierType
 import org.eclipse.scout.sdk.s2i.resolveLocalPath
+import org.eclipse.scout.sdk.s2i.util.ES6ImportUtils
 import java.util.*
 import java.util.stream.Stream
 
@@ -56,7 +57,7 @@ open class IdeaJavaScriptClass(protected val ideaModule: IdeaNodeModule, interna
             .map { ideaModule.nodeElementFactory().createTypeParameter(it, this) }
     }
 
-    override fun name(): String = m_name.computeIfAbsentAndGet { javaScriptClass.name }
+    override fun name(): String = m_name.computeIfAbsentAndGet { javaScriptClass.name ?: ES6ImportUtils.DEFAULT_EXPORT_NAME /* anonymous default export */ }
 
     override fun hasModifier(modifier: Modifier?) = modifier != null && javaScriptClass.hasModifier(modifier.toModifierType())
 

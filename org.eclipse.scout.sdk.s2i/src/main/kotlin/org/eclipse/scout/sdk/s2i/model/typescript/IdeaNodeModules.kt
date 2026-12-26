@@ -16,6 +16,7 @@ import com.intellij.lang.javascript.psi.JSElement
 import com.intellij.lang.javascript.psi.JSField
 import com.intellij.lang.javascript.psi.ecmal4.JSClass
 import com.intellij.openapi.project.Project
+import com.intellij.openapi.util.io.FileUtil
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.psi.PsiElement
 import com.intellij.psi.PsiNamedElement
@@ -106,7 +107,7 @@ class IdeaNodeModules(val project: Project) {
 
     fun remove(changedPath: VirtualFile): Set<IdeaNodeModule> = synchronized(m_modules) {
         val modules = m_modules
-            .filter { changedPath.path.startsWith(it.key.path) }
+            .filter { FileUtil.startsWith(changedPath.path, it.key.path) }
             .map { it.value }
 
         if (modules.isEmpty()) return emptySet()
@@ -120,8 +121,9 @@ class IdeaNodeModules(val project: Project) {
         val dependentModules = collectDependentModules(modules)
 
         // remove everything that is mapped to a module contained in dependentModules
-        m_modules.values.removeIf { it in dependentModules }
-        m_packageJsonLocationByFile.entries.removeIf { !it.key.isValid || it.value?.isValid == false }
+        val removedDirs = m_modules.filterValues { it in dependentModules }.keys
+        m_modules.keys.removeAll(removedDirs)
+        m_packageJsonLocationByFile.entries.removeIf { !it.key.isValid || it.value?.takeIf { packageJson -> packageJson.isValid && packageJson.parent !in removedDirs } == null }
 
         return dependentModules
     }

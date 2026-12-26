@@ -29,6 +29,7 @@ import com.intellij.openapi.progress.ProgressIndicator
 import com.intellij.openapi.progress.Task
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.vfs.VirtualFile
+import com.intellij.openapi.vfs.findVirtualFileOrDirectory
 import com.intellij.psi.*
 import com.intellij.psi.search.FileTypeIndex
 import com.intellij.psi.search.GlobalSearchScope
@@ -232,7 +233,8 @@ object WidgetMapUpdater {
         val from = if (isFileExportedFromModule(module, modelFile)) module.packageJson().mainLocation().orElseThrow() else modelFile
         val importFrom = ES6ImportCollector.buildRelativeImportPath(consumerFile, from)
 
-        importsForConsumer.forEach { ES6ImportUtils.createOrUpdateImport(it.element.name(), it.alias, false, importFrom, consumer) }
+        val importedFile = modelFile.findVirtualFileOrDirectory()
+        importsForConsumer.forEach { ES6ImportUtils.createOrUpdateImport(it.element.name(), it.alias, false, importFrom, consumer, importedFile) }
     }
 
     private fun isFileExportedFromModule(module: INodeModule, modelFile: Path): Boolean {

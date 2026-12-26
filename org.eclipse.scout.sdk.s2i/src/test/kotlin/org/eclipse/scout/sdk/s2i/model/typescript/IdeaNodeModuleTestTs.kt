@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2023 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -9,6 +9,8 @@
  */
 package org.eclipse.scout.sdk.s2i.model.typescript
 
+import com.intellij.openapi.command.WriteCommandAction
+import com.intellij.openapi.fileEditor.FileDocumentManager
 import org.eclipse.scout.sdk.core.typescript.model.api.IES6Class
 import org.eclipse.scout.sdk.s2i.model.AbstractModelTest
 
@@ -57,6 +59,14 @@ class IdeaNodeModuleTestTs : AbstractModelTest("typescript/moduleWithExports") {
     fun testSourceOfInterface() {
         val namedInterfaceSourceRange = myIdeaNodeModule.export("NamedInterface").orElseThrow().source().orElseThrow()
         assertEquals("export interface NamedInterface {\n  myVar: boolean\n}", namedInterfaceSourceRange.asCharSequence().toString())
+    }
+
+    fun testSourceIsNotAffectedByLaterChanges() {
+        val source = myIdeaNodeModule.export("NamedInterface").orElseThrow().source().orElseThrow().asCharSequence()
+        val before = source.toString()
+        val document = FileDocumentManager.getInstance().getDocument(myFixture.findFileInTempDir("src/NamedExported.ts"))!!
+        WriteCommandAction.runWriteCommandAction(project) { document.insertString(0, "// comment\n") }
+        assertEquals(before, source.toString())
     }
 
     fun testSourceOfFunction() {

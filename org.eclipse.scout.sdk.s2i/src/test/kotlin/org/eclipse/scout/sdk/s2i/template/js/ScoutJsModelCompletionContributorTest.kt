@@ -27,4 +27,19 @@ class ScoutJsModelCompletionContributorTest : AbstractJsModelCompletionContribut
 
     override fun getValueCompletionEnumExpectedFileContents() =
         arrayOf("$STATE_PROPERTY_NAME: ${ScoutJsCoreConstants.CLASS_NAME_WIDGET}.$WIDGET_STATE_NAME.$WIDGET_STATE_B ", getImportFileContent(ScoutJsCoreConstants.CLASS_NAME_WIDGET, "../index"))
+
+    fun testPropertyDocumentation() {
+        val src = "import {StringField} from '../index';\nexport default () => ({objectType: StringField, visible: true, label: StringField.name});\n"
+        myFixture.openFileInEditor(myFixture.addFileToProject("$MODELS_DIR/Documentation.js", src).virtualFile)
+
+        fun documentationElementAt(text: String): String? {
+            val offset = src.lastIndexOf(text)
+            return JsModelPropertyDocumentationProvider().getCustomDocumentationElement(myFixture.editor, myFixture.file, myFixture.file.findElementAt(offset), offset)?.text
+        }
+
+        assertEquals("this.label", documentationElementAt("label:"))
+        assertEquals("this.visible", documentationElementAt("true"))
+        assertNull(documentationElementAt("StringField.name"))
+        assertNull(documentationElementAt("StringField,"))
+    }
 }
