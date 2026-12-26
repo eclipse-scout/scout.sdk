@@ -13,6 +13,7 @@ import static java.util.stream.Collectors.toList;
 import static org.eclipse.scout.sdk.core.s.dataobject.DoContextResolvers.selectNamespace;
 import static org.eclipse.scout.sdk.core.s.dataobject.DoContextResolvers.selectNewestTypeVersion;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
@@ -53,6 +54,8 @@ public class DoContextResolversTest {
   @Test
   public void testSelectNewestTypeVersion() {
     assertEquals("Sdk_22_0_1", selectNewestTypeVersion(createTypeWithNameMocks("", "Abc_Def", "Abc", "Sdk_11_0", "Sdk_2_1_0", "Sdk_22_0_0", "Sdk_22_0_1")).elementName());
+    assertEquals("Sdk_22_0_2__suffix_30", selectNewestTypeVersion(createTypeWithNameMocks("Sdk_22_0_1", "Sdk_22_0_2__suffix_30", "Sdk_23_", "Sdk_24_a")).elementName());
+    assertNull(selectNewestTypeVersion(createTypeWithNameMocks("Sdk", "_1", "Sdk_1_")));
   }
 
   protected static Stream<IType> createTypeWithPackageMocks(String... packageNames) {

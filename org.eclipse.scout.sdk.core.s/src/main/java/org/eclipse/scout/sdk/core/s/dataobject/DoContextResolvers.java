@@ -9,8 +9,6 @@
  */
 package org.eclipse.scout.sdk.core.s.dataobject;
 
-import static java.util.stream.Collectors.toList;
-
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.Objects;
@@ -60,7 +58,7 @@ public final class DoContextResolvers {
         .map(n -> n.javaEnvironment().requireApi(IScoutApi.class).ITypeVersion().fqn())
         .map(iTypeVersionFqn -> res.resolvePrimaryTypesInPackageOf(namespace)
             .flatMap(sibling -> resolveTypeVersionCandidates(iTypeVersionFqn, sibling))
-            .collect(toList()))
+            .toList())
         .orElseGet(Collections::emptyList);
     var typeVersion = selectNewestTypeVersion(typeVersionCandidates);
 
@@ -107,7 +105,7 @@ public final class DoContextResolvers {
   }
 
   static IType selectNewestTypeVersion(Iterable<IType> typeVersionCandidates) {
-    var pat = Pattern.compile("(\\w+?)_(\\d+(?:_\\d+)*)"); // must be the same as in org.eclipse.scout.rt.dataobject.AbstractTypeVersion
+    var pat = Pattern.compile("(\\w+?)_(\\d+(?:_\\d+)*)(?:__\\w+)?"); // must be the same as in org.eclipse.scout.rt.dataobject.AbstractTypeVersion
     var curVersion = new CompositeObject(-1);
     IType result = null;
     for (var candidate : typeVersionCandidates) {
