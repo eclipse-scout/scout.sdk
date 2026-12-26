@@ -107,7 +107,8 @@ class ScoutModuleBuilder : ModuleBuilder() {
         if (nameLocationSettings != null) {
             nameLocationSettings.moduleName = artifactId
         }
-        javaVersion = settingsStep.context.projectJdk.homePath?.let { JreInfo(Paths.get(it)).feature() }
+        val jdk = moduleJdk ?: settingsStep.context.projectJdk // the module JDK is only set if the module is added to an existing project
+        javaVersion = jdk?.homePath?.let { JreInfo(Paths.get(it)).feature() }
         return super.modifySettingsStep(settingsStep)
     }
 

@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2025 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -15,6 +15,7 @@ import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.application.ModalityState
 import com.intellij.openapi.module.Module
 import com.intellij.openapi.module.ModuleManager
+import com.intellij.openapi.roots.ui.componentsList.components.ScrollablePanel
 import com.intellij.openapi.ui.ComboBox
 import com.intellij.openapi.ui.ComponentValidator
 import com.intellij.openapi.ui.ValidationInfo
@@ -22,7 +23,9 @@ import com.intellij.ui.AnimatedIcon
 import com.intellij.ui.components.JBCheckBox
 import com.intellij.ui.components.JBLabel
 import com.intellij.ui.components.JBRadioButton
+import com.intellij.ui.components.JBTextArea
 import com.intellij.util.concurrency.AppExecutorUtil
+import com.intellij.util.ui.JBFont
 import com.intellij.util.ui.JBUI
 import org.eclipse.scout.sdk.core.java.apidef.ApiVersion
 import org.eclipse.scout.sdk.core.log.SdkLog
@@ -173,15 +176,25 @@ class ScoutModuleWizardStep(val wizardContext: WizardContext, val builder: Scout
             )
         )
         settingsPanel.add(
-            JBLabel(message("use.newest.recommendation")), GridBagConstraints(
+            createWrappingLabel(message("use.newest.recommendation")), GridBagConstraints(
                 1, 4, 1, 1, 1.0, 0.0, GridBagConstraints.LINE_END, GridBagConstraints.HORIZONTAL, JBUI.insets(4, 2, 0, 15), 0, 0
             )
         )
         return settingsPanel
     }
 
+    private fun createWrappingLabel(text: String) = JBTextArea(text).apply {
+        lineWrap = true
+        wrapStyleWord = true
+        isEditable = false
+        isFocusable = false
+        isOpaque = false
+        border = JBUI.Borders.empty()
+        font = JBFont.label()
+    }
+
     private fun createRootPanel(): JPanel {
-        val rootPanel = JPanel(GridBagLayout())
+        val rootPanel = ScrollablePanel(GridBagLayout()) // uses the width available in the dialog
         rootPanel.add(
             m_namePanel, GridBagConstraints(
                 0, 0, 1, 1, 1.0, 0.0, GridBagConstraints.LINE_START,
@@ -241,9 +254,11 @@ class ScoutModuleWizardStep(val wizardContext: WizardContext, val builder: Scout
 
     private fun updateVersionsAsync() {
         setLoading(true)
+        val isJavaUi = m_javaButton.isSelected
+        val showPreviewVersions = m_showPreviewVersionsCheckBox.isSelected
         AppExecutorUtil.getAppScheduledExecutorService().submit {
             try {
-                val supportedVersions = ScoutProjectNewHelper.getSupportedArchetypeVersions(m_javaButton.isSelected, m_showPreviewVersionsCheckBox.isSelected)
+                val supportedVersions: List<String> = ScoutProjectNewHelper.getSupportedArchetypeVersions(isJavaUi, showPreviewVersions)
                 if (supportedVersions.isEmpty()) {
                     resetVersionsToDefault()
                 } else {
