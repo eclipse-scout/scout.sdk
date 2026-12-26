@@ -18,6 +18,7 @@ import com.intellij.openapi.project.DumbAware
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.startup.ProjectActivity
 import com.intellij.openapi.util.text.StringUtil
+import com.intellij.openapi.vfs.findVirtualFileOrDirectory
 import com.intellij.psi.PsiManager
 import com.maddyhome.idea.copyright.pattern.EntityUtil
 import com.maddyhome.idea.copyright.pattern.VelocityHelper
@@ -97,7 +98,7 @@ open class IdeaSettingsCommentGenerator : IDefaultElementCommentGeneratorSpi, Pr
         }
 
         val project = module.project
-        val virtualFile = path.toVirtualFile() ?: return null
+        val virtualFile = path.findVirtualFileOrDirectory() ?: return null
         return computeInReadAction(project) {
             val psiFile = psiManager.findFile(virtualFile) ?: return@computeInReadAction null
             val notice = copyrightManager.getCopyrightOptions(psiFile)?.notice ?: return@computeInReadAction null

@@ -17,6 +17,8 @@ import com.intellij.openapi.progress.ProgressIndicator
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.roots.ProjectRootManager
 import com.intellij.openapi.vfs.VirtualFile
+import com.intellij.openapi.vfs.findVirtualFileOrDirectory
+import com.intellij.openapi.vfs.refreshAndFindVirtualFileOrDirectory
 import com.intellij.psi.search.GlobalSearchScope.allScope
 import com.intellij.util.concurrency.AppExecutorUtil
 import org.eclipse.scout.sdk.core.builder.BuilderContext
@@ -145,7 +147,7 @@ open class IdeaEnvironment private constructor(val project: Project) : AbstractE
         var path = root
         while (path != null) {
             val currentPath = path
-            val module = computeInReadAction(project) { currentPath.toVirtualFile()?.containingModule(project) }
+            val module = computeInReadAction(project) { currentPath.findVirtualFileOrDirectory()?.containingModule(project) }
             val env = module?.let { toScoutJavaEnvironment(it) }
             if (env != null) {
                 return Optional.of(env)
@@ -206,7 +208,7 @@ open class IdeaEnvironment private constructor(val project: Project) : AbstractE
     }
 
     override fun deleteIfExists(file: Path) {
-        val toDelete = file.toVirtualFile() ?: return
+        val toDelete = file.refreshAndFindVirtualFileOrDirectory() ?: return
         TransactionManager.current().register(object : TransactionMember {
             override fun file() = file
 

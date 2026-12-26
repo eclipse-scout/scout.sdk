@@ -27,9 +27,9 @@ import com.intellij.openapi.project.rootManager
 import com.intellij.openapi.projectRoots.JavaSdk
 import com.intellij.openapi.roots.ModuleRootManager
 import com.intellij.openapi.roots.ProjectFileIndex
-import com.intellij.openapi.vfs.VfsUtil
 import com.intellij.openapi.vfs.VfsUtilCore
 import com.intellij.openapi.vfs.VirtualFile
+import com.intellij.openapi.vfs.findVirtualFileOrDirectory
 import com.intellij.psi.*
 import com.intellij.psi.search.GlobalSearchScope
 import com.intellij.psi.search.GlobalSearchScope.moduleWithDependenciesAndLibrariesScope
@@ -263,12 +263,6 @@ fun PsiClass.newSubTypeHierarchy(scope: SearchScope, checkDeep: Boolean, include
 }
 
 /**
- * @return The [VirtualFile] that corresponds to this [Path].
- */
-fun Path.toVirtualFile() = VfsUtil.findFile(this, true)
-    ?.takeIf { it.isValid }
-
-/**
  * @param annotation The fully qualified name of the annotation the class must have.
  * @param scope The scope in which the classes should be searched.
  * @param indicator An optional indicator to report progress.
@@ -396,7 +390,7 @@ fun ITranslationStore.resolvePropertiesFile(language: Language, psiManager: PsiM
     val store = this as? PropertiesTranslationStore ?: return null
     val file = store.files()[language] ?: return null
     val virtualFile = when (file) {
-        is EditableTranslationFile -> file.path().toVirtualFile()
+        is EditableTranslationFile -> file.path().findVirtualFileOrDirectory()
         is ReadOnlyTranslationFile -> file.source() as? VirtualFile
         else -> null
     } ?: return null

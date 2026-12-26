@@ -21,6 +21,7 @@ import com.intellij.openapi.project.IndexNotReadyException
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.vfs.ReadonlyStatusHandler
 import com.intellij.openapi.vfs.VirtualFile
+import com.intellij.openapi.vfs.refreshAndFindVirtualFileOrDirectory
 import com.intellij.psi.PsiDocumentManager
 import org.eclipse.scout.sdk.core.log.SdkLog
 import org.eclipse.scout.sdk.core.util.CoreUtils
@@ -28,7 +29,6 @@ import org.eclipse.scout.sdk.core.util.Ensure
 import org.eclipse.scout.sdk.core.util.FinalValue
 import org.eclipse.scout.sdk.s2i.EclipseScoutBundle.message
 import org.eclipse.scout.sdk.s2i.toIdea
-import org.eclipse.scout.sdk.s2i.toVirtualFile
 import java.nio.file.Path
 
 class TransactionManager(val project: Project, val transactionName: String? = null) {
@@ -250,27 +250,41 @@ class TransactionManager(val project: Project, val transactionName: String? = nu
         if (m_members.isEmpty()) return true
         try {
             if (!save || progress.indicator.isCanceled) return false
-            return computeInWriteAction(project, transactionName) { commitAllInUiThread(progress) } ?: false
+            progress.init(size() + 1, message("starting.commit.transaction.x", size()))
+            if (!ensureFilesWritable()) return false
+            val progressForCommit = progress.worked(1).newChild(size())
+            return computeInWriteAction(project, transactionName) { commitAllInUiThread(progressForCommit) } ?: false
         } finally {
             m_members.clear()
             m_size = 0
         }
     }
 
-    private fun commitAllInUiThread(progress: IdeaProgress): Boolean {
-        val workForEnsureWritable = 1
-        progress.init(size() + workForEnsureWritable, message("starting.commit.transaction.x", size()))
+    /**
+     * Makes the files of all members writable. This might ask the user. Therefore, it must not be called within a write action.
+     * @return true if all files are writable.
+     */
+    private fun ensureFilesWritable(): Boolean {
+        ensureProjectReady(project)
+        val files = m_members.keys.mapNotNull { it.refreshAndFindVirtualFileOrDirectory() }
+        if (files.isEmpty()) return true
 
-        // map member path to virtual files
-        val files = m_members.keys.associateWith { it.toVirtualFile() }.toMap()
-
-        // make file writable
-        val status = ReadonlyStatusHandler.getInstance(project).ensureFilesWritable(files.values.filterNotNull())
-        if (status.hasReadonlyFiles()) {
-            SdkLog.warning("Unable to make all resources writable. Transaction will be discarded. Message: ${status.readonlyFilesMessage}")
+        val status = FinalValue<ReadonlyStatusHandler.OperationStatus>()
+        ApplicationManager.getApplication().invokeAndWait {
+            status.set(ReadonlyStatusHandler.getInstance(project).ensureFilesWritable(files))
+        }
+        if (status.get().hasReadonlyFiles()) {
+            SdkLog.warning("Unable to make all resources writable. Transaction will be discarded. Message: ${status.get().readonlyFilesMessage}")
             return false
         }
-        progress.worked(workForEnsureWritable)
+        return true
+    }
+
+    private fun commitAllInUiThread(progress: IdeaProgress): Boolean {
+        progress.init(size(), message("starting.commit.transaction.x", size()))
+
+        // map member path to virtual files
+        val files = m_members.keys.associateWith { it.refreshAndFindVirtualFileOrDirectory() }.toMap()
 
         // map to documents
         val documentMappings = files
@@ -337,7 +351,7 @@ class TransactionManager(val project: Project, val transactionName: String? = nu
         val mapping = documentMappings[path]
         var vFile = mapping?.first
         if (vFile == null) {
-            vFile = path.toVirtualFile()
+            vFile = path.refreshAndFindVirtualFileOrDirectory()
         }
         var document = mapping?.second
         if (document == null && vFile != null) {

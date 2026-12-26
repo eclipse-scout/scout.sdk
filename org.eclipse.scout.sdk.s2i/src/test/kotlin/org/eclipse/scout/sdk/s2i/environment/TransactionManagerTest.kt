@@ -9,7 +9,12 @@
  */
 package org.eclipse.scout.sdk.s2i.environment
 
+import com.intellij.openapi.application.ApplicationManager
+import com.intellij.openapi.vfs.ReadonlyStatusHandler
+import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.testFramework.fixtures.BasePlatformTestCase
+import com.intellij.testFramework.replaceService
+import java.nio.file.Files
 import java.nio.file.Path
 
 class TransactionManagerTest : BasePlatformTestCase() {
@@ -39,6 +44,44 @@ class TransactionManagerTest : BasePlatformTestCase() {
 
         // member1 is stored at the location of the replaced member
         assertSame(member1, members.first())
+    }
+
+    fun testFilesAreMadeWritableOutsideWriteAction() {
+        val file = Files.createTempFile("sdk", ".txt")
+        try {
+            val handler = TestingReadonlyStatusHandler()
+            project.replaceService(ReadonlyStatusHandler::class.java, handler, testRootDisposable)
+            var committed = false
+            TransactionManager.runInNewTransaction(project) {
+                TransactionManager.current().register(object : TransactionMember {
+                    override fun file() = file
+
+                    override fun commit(progress: IdeaProgress): Boolean {
+                        committed = ApplicationManager.getApplication().isWriteAccessAllowed
+                        return true
+                    }
+                })
+            }
+            assertEquals(listOf(false), handler.writeAccessOnCalls)
+            assertTrue(committed)
+        } finally {
+            Files.delete(file)
+        }
+    }
+
+    private class TestingReadonlyStatusHandler : ReadonlyStatusHandler() {
+        val writeAccessOnCalls = ArrayList<Boolean>()
+
+        override fun ensureFilesWritable(files: Collection<VirtualFile>): OperationStatus {
+            writeAccessOnCalls.add(ApplicationManager.getApplication().isWriteAccessAllowed)
+            return object : OperationStatus() {
+                override fun getReadonlyFiles() = VirtualFile.EMPTY_ARRAY
+
+                override fun hasReadonlyFiles() = false
+
+                override fun getReadonlyFilesMessage() = ""
+            }
+        }
     }
 
     private class TestingMember(val file: Path, val replaces: Boolean = true) : TransactionMember {

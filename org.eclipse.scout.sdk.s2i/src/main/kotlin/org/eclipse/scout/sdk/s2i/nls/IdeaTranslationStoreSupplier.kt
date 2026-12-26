@@ -15,6 +15,7 @@ import com.intellij.openapi.project.Project
 import com.intellij.openapi.project.rootManager
 import com.intellij.openapi.startup.ProjectActivity
 import com.intellij.openapi.vfs.VirtualFile
+import com.intellij.openapi.vfs.findVirtualFileOrDirectory
 import com.intellij.psi.PsiClass
 import com.intellij.psi.PsiModifier
 import org.eclipse.scout.sdk.core.java.apidef.ITypeNameSupplier
@@ -42,7 +43,7 @@ import kotlin.streams.asStream
 open class IdeaTranslationStoreSupplier : ITranslationStoreSupplier, ProjectActivity, DumbAware {
 
     override fun visibleStoresForJavaModule(modulePath: Path, env: IEnvironment, progress: IProgress): Stream<ITranslationStore> = modulePath
-        .toVirtualFile()
+        .findVirtualFileOrDirectory()
         ?.containingModule(env.toIdea().project)
         ?.let { findJavaTranslationStoresVisibleIn(it, env.toIdea(), progress.toIdea()) }
         ?: Stream.empty()
@@ -72,7 +73,7 @@ open class IdeaTranslationStoreSupplier : ITranslationStoreSupplier, ProjectActi
     }
 
     override fun visibleTextContributorsForJavaModule(modulePath: Path, env: IEnvironment, progress: IProgress): Stream<IType> = modulePath
-        .toVirtualFile()
+        .findVirtualFileOrDirectory()
         ?.containingModule(env.toIdea().project)
         ?.let {
             resolveSubClasses(it, env.toIdea(), IScoutApi::IUiTextContributor)

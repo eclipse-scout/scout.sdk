@@ -12,9 +12,9 @@ package org.eclipse.scout.sdk.s2i.environment
 import com.intellij.openapi.fileEditor.FileDocumentManager
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.vfs.VfsUtil
+import com.intellij.openapi.vfs.refreshAndFindVirtualFileOrDirectory
 import org.eclipse.scout.sdk.core.log.SdkLog
 import org.eclipse.scout.sdk.s2i.EclipseScoutBundle.message
-import org.eclipse.scout.sdk.s2i.toVirtualFile
 import java.nio.file.Path
 
 open class FileWriter(val targetFile: Path, private val m_content: CharSequence, val project: Project) : TransactionMember {
@@ -24,7 +24,7 @@ open class FileWriter(val targetFile: Path, private val m_content: CharSequence,
     override fun commit(progress: IdeaProgress): Boolean {
         progress.init(4, toString())
 
-        var existingFile = targetFile.toVirtualFile()
+        var existingFile = targetFile.refreshAndFindVirtualFileOrDirectory()
         progress.worked(1)
         if (existingFile == null || !existingFile.exists() || !existingFile.isValid) {
             // new file
