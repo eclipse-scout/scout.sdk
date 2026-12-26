@@ -20,7 +20,7 @@ import javax.swing.table.TableModel
 /**
  * A [JTable] which tries to preserve selection, column width and sort order when the table data or structure changes.
  */
-open class TablePreservingSelection(model: TableModel, private val m_indexToRowMapper: (Int) -> Any, private val m_rowToIndexMapper: (Any) -> Int) : JTable(model) {
+open class TablePreservingSelection(model: TableModel, private val m_indexToRowMapper: (Int) -> Any) : JTable(model) {
 
     private var m_selectionListenerArmed = true
     private val m_selectedRows = ArrayList<Any>()
@@ -61,12 +61,7 @@ open class TablePreservingSelection(model: TableModel, private val m_indexToRowM
         val columnWidths = backupColumnWidths()
         val sorting = backupSortOrder()
 
-        m_selectionListenerArmed = false
-        try {
-            runnable()
-        } finally {
-            m_selectionListenerArmed = true
-        }
+        withoutSelectionBackup(runnable)
 
         // restore sorting before the selection otherwise the view-model-index map in the JTable is wrong
         restoreSortOrder(sorting)
@@ -74,10 +69,9 @@ open class TablePreservingSelection(model: TableModel, private val m_indexToRowM
         restoreColumnWidth(columnWidths)
 
         // compute new indices
-        val newRowIndices = m_selectedRows
-            .map { m_rowToIndexMapper(it) }
-                .filter { it >= 0 }
-                .map { convertRowIndexToView(it) }
+        val newRowIndices = modelIndicesOf(m_selectedRows)
+            .map { convertRowIndexToView(it) }
+            .filter { it >= 0 } // rows hidden by the filter have no view index
         val newColIndices = selectedHeaders
                 .mapNotNull { findColumnWithHeaderValue(it) }
                 .map { it.modelIndex }
@@ -85,6 +79,22 @@ open class TablePreservingSelection(model: TableModel, private val m_indexToRowM
 
         restoreSelection(newRowIndices, newColIndices)
         revealSelection(newRowIndices, newColIndices)
+    }
+
+    private fun withoutSelectionBackup(runnable: () -> Unit) {
+        m_selectionListenerArmed = false
+        try {
+            runnable()
+        } finally {
+            m_selectionListenerArmed = true
+        }
+    }
+
+    private fun modelIndicesOf(rows: List<Any>): List<Int> {
+        if (rows.isEmpty()) return emptyList()
+        val indexByRow = HashMap<Any, Int>()
+        (0 until model.rowCount).forEach { indexByRow.putIfAbsent(m_indexToRowMapper(it), it) }
+        return rows.mapNotNull { indexByRow[it] }
     }
 
     fun scrollToSelection() {
@@ -133,7 +143,11 @@ open class TablePreservingSelection(model: TableModel, private val m_indexToRowM
 
     private fun restoreSelection(rowIndices: List<Int>, colIndices: List<Int>) {
         colIndices.forEach { addColumnSelectionInterval(it, it) }
-        rowIndices.forEach { addRowSelectionInterval(it, it) }
+        if (rowIndices.isEmpty()) return
+        withoutSelectionBackup {
+            rowIndices.forEach { addRowSelectionInterval(it, it) }
+        }
+        backupRowSelection()
     }
 
     private fun findColumnWithHeaderValue(headerValue: Any): TableColumn? {

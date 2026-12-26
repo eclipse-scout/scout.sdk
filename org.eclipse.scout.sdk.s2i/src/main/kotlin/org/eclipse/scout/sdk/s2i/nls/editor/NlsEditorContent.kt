@@ -13,6 +13,7 @@ import com.intellij.find.impl.RegExHelpPopup
 import com.intellij.icons.AllIcons
 import com.intellij.ide.setToolTipText
 import com.intellij.openapi.actionSystem.*
+import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.fileChooser.FileChooser
 import com.intellij.openapi.fileChooser.FileChooserDescriptor
 import com.intellij.openapi.fileChooser.FileChooserFactory
@@ -202,6 +203,8 @@ class NlsEditorContent(val project: Project, val translationManager: Translation
         return result
     }
 
+    private fun invokeLaterInUi(task: () -> Unit) = ApplicationManager.getApplication().invokeLater(task, project.disposed)
+
     private fun showBalloon(text: String, severity: MessageType) {
         val lbl = JBLabel(text)
         val balloon = JBPopupFactory.getInstance()
@@ -367,22 +370,39 @@ class NlsEditorContent(val project: Project, val translationManager: Translation
                 .withTitle(message("import.translations.from.excel"))
                 .withFileFilter { it.isValid && it.exists() && it.extension == "xlsx" }
             val vFile = FileChooser.chooseFile(descriptor, project, null) ?: return
+            val file = vFile.resolveLocalPath()?.toFile()
+            if (file?.exists() != true) {
+                showBalloon(message("file.not.found"), MessageType.ERROR)
+                return
+            }
+            OperationTask(message("import.translations.from.excel"), project) { parseAndImport(file) }.schedule().reportErrors(message("error.importing.translations"))
+        }
+
+        private fun parseAndImport(file: File) {
+            val data = try {
+                Xlsx.parse(file)
+            } catch (e: RuntimeException) {
+                handleError(file, e)
+                return
+            }
+            invokeLaterInUi { importData(data, file) }
+        }
+
+        private fun importData(data: List<List<String?>>, file: File) {
+            if (data.isEmpty()) {
+                showBalloon(message("file.no.valid.content"), MessageType.ERROR)
+                return
+            }
             try {
-                val file = vFile.resolveLocalPath()?.toFile()
-                if (file?.exists() != true) {
-                    showBalloon(message("file.not.found"), MessageType.ERROR)
-                    return
-                }
-                val data = Xlsx.parse(file)
-                if (data.isEmpty()) {
-                    showBalloon(message("file.no.valid.content"), MessageType.ERROR)
-                    return
-                }
                 handleResult(translationManager.importTranslations(data, NlsTableModel.KEY_COLUMN_HEADER_NAME, primaryStore))
             } catch (e: RuntimeException) {
-                SdkLog.error("Unable to import xlsx file '{}'.", vFile, e)
-                showBalloon(message("error.importing.translations"), MessageType.ERROR)
+                handleError(file, e)
             }
+        }
+
+        private fun handleError(file: File, e: RuntimeException) {
+            invokeLaterInUi { showBalloon(message("error.importing.translations"), MessageType.ERROR) }
+            SdkLog.error("Unable to import xlsx file '{}'.", file, e)
         }
 
         private fun handleResult(importInfo: ITranslationImportInfo) {
@@ -458,11 +478,11 @@ class NlsEditorContent(val project: Project, val translationManager: Translation
         private fun doExport(tableData: List<List<String>>, file: File) {
             try {
                 Xlsx.write(tableData, message("nls.export.sheet.name"), file)
-                showBalloon(message("table.data.successfully.exported"), MessageType.INFO)
+                invokeLaterInUi { showBalloon(message("table.data.successfully.exported"), MessageType.INFO) }
                 if (Desktop.isDesktopSupported()) Desktop.getDesktop().open(file)
             } catch (e: Exception) {
                 SdkLog.warning("Unable to export to xlsx file '{}'.", file, e)
-                showBalloon(message("error.exporting.translations"), MessageType.ERROR)
+                invokeLaterInUi { showBalloon(message("error.exporting.translations"), MessageType.ERROR) }
             }
         }
     }

@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2023 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -30,27 +30,29 @@ object Xlsx {
      * @param file The file to export to
      */
     fun write(tableData: List<List<String?>>, sheetName: String, file: File) {
-        val wb = XSSFWorkbook()
-        wb.properties.coreProperties.creator = CoreUtils.getUsername()
-        wb.properties.coreProperties.title = "Translation Export"
-        wb.properties.extendedProperties.application = "Eclipse Scout Plugin for IntelliJ IDEA"
-        val sheet = wb.createSheet(WorkbookUtil.createSafeSheetName(sheetName))
-        for (rowIndex in tableData.indices) {
-            val row = sheet.createRow(rowIndex)
-            val rowData = tableData[rowIndex]
-            for (colIndex in rowData.indices) {
-                row.createCell(colIndex)
+        XSSFWorkbook().use { wb ->
+            wb.properties.coreProperties.creator = CoreUtils.getUsername()
+            wb.properties.coreProperties.title = "Translation Export"
+            wb.properties.extendedProperties.application = "Eclipse Scout Plugin for IntelliJ IDEA"
+            val sheet = wb.createSheet(WorkbookUtil.createSafeSheetName(sheetName))
+            for (rowIndex in tableData.indices) {
+                val row = sheet.createRow(rowIndex)
+                val rowData = tableData[rowIndex]
+                for (colIndex in rowData.indices) {
+                    row.createCell(colIndex)
                         .setCellValue(rowData[colIndex])
+                }
             }
-        }
 
-        BufferedOutputStream(FileOutputStream(file)).use {
-            wb.write(it)
+            BufferedOutputStream(FileOutputStream(file)).use {
+                wb.write(it)
+            }
         }
     }
 
     /**
      * Parses the first sheet of the given [File] and returns its cell values.
+     * The list indices correspond to the row and column indices of the sheet. Missing rows are returned as empty lists, missing cells as null.
      * @param file The file to import
      * @return the table content of the first sheet of the workbook.
      * @throws SdkException if there is an error parsing the file.
@@ -72,23 +74,14 @@ object Xlsx {
     }
 
     private fun processFirstSheet(sheet: Sheet, formulaEvaluator: FormulaEvaluator, cfEvaluator: ConditionalFormattingEvaluator): List<List<String?>> {
-        val firstRowIndex = sheet.firstRowNum
-        val lastRowIndex = sheet.lastRowNum
-        val data = ArrayList<ArrayList<String?>>(lastRowIndex - firstRowIndex + 1)
         val formatter = DataFormatter()
-
-        for (rowIndex in firstRowIndex..lastRowIndex) {
-            val row = sheet.getRow(rowIndex) ?: continue
-            val firstCellIndex = row.firstCellNum
-            val lastCellIndex = row.lastCellNum
-            val rowData = ArrayList<String?>(lastCellIndex - firstCellIndex + 1)
-            data.add(rowData)
-            for (colIndex in firstCellIndex..lastCellIndex) {
-                val text = row.getCell(colIndex, Row.MissingCellPolicy.RETURN_BLANK_AS_NULL)
-                        ?.let { formatter.formatCellValue(it, formulaEvaluator, cfEvaluator) }
-                rowData.add(text)
+        return (0..sheet.lastRowNum).map { rowIndex ->
+            val row = sheet.getRow(rowIndex) ?: return@map emptyList()
+            // lastCellNum is the index of the last cell plus one, or -1 if there are no cells
+            (0 until row.lastCellNum).map { colIndex ->
+                row.getCell(colIndex, Row.MissingCellPolicy.RETURN_BLANK_AS_NULL)
+                    ?.let { formatter.formatCellValue(it, formulaEvaluator, cfEvaluator) }
             }
         }
-        return data
     }
 }

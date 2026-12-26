@@ -63,9 +63,7 @@ import javax.swing.text.DefaultEditorKit
 class NlsTable(manager: TranslationManager, project: Project) : JBScrollPane() {
 
     private val m_model: NlsTableModel = NlsTableModel(manager, project)
-    private val m_table: TablePreservingSelection = TablePreservingSelection(m_model,
-            { index -> m_model.translationForRow(index) },
-            { row -> m_model.rowForTranslation(row as IStackedTranslation) })
+    private val m_table: TablePreservingSelection = TablePreservingSelection(m_model) { m_model.translationForRow(it) }
     private val m_tableSorterFilter = TableRowSorter(m_model)
     private val m_cellMargin = JBUI.insets(1, 4, 2, 2)
     private val m_editStartEvent = EventObject(this)
@@ -388,7 +386,7 @@ class NlsTable(manager: TranslationManager, project: Project) : JBScrollPane() {
         private fun onKeyPressed(e: KeyEvent) {
             // alt+enter: add new line
             if (supportMultiLine && e.keyCode == KeyEvent.VK_ENTER && (e.isAltDown || e.isAltGraphDown)) {
-                m_txt.insert(System.lineSeparator(), m_txt.caretPosition)
+                m_txt.insert("\n", m_txt.caretPosition)
                 e.consume()
                 return
             }
