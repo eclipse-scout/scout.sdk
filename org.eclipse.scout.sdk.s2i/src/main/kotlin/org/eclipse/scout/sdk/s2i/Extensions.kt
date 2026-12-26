@@ -37,6 +37,7 @@ import com.intellij.psi.search.SearchScope
 import com.intellij.psi.search.searches.ClassInheritorsSearch
 import com.intellij.psi.util.InheritanceUtil
 import com.intellij.psi.util.PsiUtil
+import com.intellij.psi.util.parentsOfType
 import com.intellij.structuralsearch.MatchOptions
 import com.intellij.structuralsearch.MatchResult
 import com.intellij.structuralsearch.MatchVariableConstraint
@@ -145,29 +146,17 @@ fun PsiClass.toScoutType(env: IJavaEnvironment): IType? {
  * If it fulfills the type filter it is returned. The default is false.
  * @return The first [PsiClass] in the declaring classes of this [PsiElement] that fulfills the given type filter honoring extension owners if requested.
  */
-fun PsiElement.findEnclosingClass(typeFilterFqn: String, scoutApi: IScoutApi, acceptExtensionOwner: Boolean = false): PsiClass? {
-    var place: PsiElement = this
-    val module = containingModule()
-    while (place !is PsiFile) {
-        if (place is PsiClass) {
-            if (place.isInstanceOf(typeFilterFqn)) {
-                return place
-            }
-            if (acceptExtensionOwner) {
-                val iExtension = scoutApi.IExtension()
-                if (place.isInstanceOf(iExtension)) {
-                    val extensionOwner = place.resolveTypeArgument(iExtension.ownerTypeParamIndex(), iExtension.fqn())
-                        ?.getCanonicalText(false)
-                        ?.let { module?.findTypeByName(it) }
-                    if (extensionOwner != null && extensionOwner.isInstanceOf(typeFilterFqn)) {
-                        return extensionOwner
-                    }
-                }
-            }
-        }
-        place = place.parent
-    }
-    return null
+fun PsiElement.findEnclosingClass(typeFilterFqn: String, scoutApi: IScoutApi, acceptExtensionOwner: Boolean = false): PsiClass? =
+    parentsOfType<PsiClass>(withSelf = true)
+        .flatMap { sequenceOf(it, if (acceptExtensionOwner) it.resolveExtensionOwner(scoutApi) else null) }
+        .filterNotNull()
+        .firstOrNull { it.isInstanceOf(typeFilterFqn) }
+
+private fun PsiClass.resolveExtensionOwner(scoutApi: IScoutApi): PsiClass? {
+    val iExtension = scoutApi.IExtension()
+    if (!isInstanceOf(iExtension)) return null
+    val owner = resolveTypeArgument(iExtension.ownerTypeParamIndex(), iExtension.fqn())
+    return PsiUtil.resolveClassInClassTypeOnly(owner)?.takeIf { it !is PsiTypeParameter }
 }
 
 /**
