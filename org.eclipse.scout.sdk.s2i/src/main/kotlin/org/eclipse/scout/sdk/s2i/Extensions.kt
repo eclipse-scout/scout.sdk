@@ -13,13 +13,10 @@ import com.intellij.analysis.AnalysisScope
 import com.intellij.analysis.AnalysisUIOptions
 import com.intellij.analysis.BaseAnalysisActionDialog
 import com.intellij.analysis.dialog.ModelScopeItem
-import com.intellij.ide.highlighter.JavaFileType
-import com.intellij.lang.java.JavaLanguage
 import com.intellij.lang.properties.psi.PropertiesFile
 import com.intellij.openapi.actionSystem.AnActionEvent
 import com.intellij.openapi.module.Module
 import com.intellij.openapi.module.ModuleUtilCore
-import com.intellij.openapi.progress.EmptyProgressIndicator
 import com.intellij.openapi.progress.ProgressIndicator
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.project.guessModuleDir
@@ -34,15 +31,11 @@ import com.intellij.psi.*
 import com.intellij.psi.search.GlobalSearchScope
 import com.intellij.psi.search.GlobalSearchScope.moduleWithDependenciesAndLibrariesScope
 import com.intellij.psi.search.SearchScope
+import com.intellij.psi.search.searches.AnnotatedElementsSearch
 import com.intellij.psi.search.searches.ClassInheritorsSearch
 import com.intellij.psi.util.InheritanceUtil
 import com.intellij.psi.util.PsiUtil
 import com.intellij.psi.util.parentsOfType
-import com.intellij.structuralsearch.MatchOptions
-import com.intellij.structuralsearch.MatchResult
-import com.intellij.structuralsearch.MatchVariableConstraint
-import com.intellij.structuralsearch.Matcher
-import com.intellij.structuralsearch.plugin.util.CollectingMatchResultSink
 import com.intellij.util.CollectionQuery
 import com.intellij.util.PathUtil
 import com.intellij.util.Query
@@ -252,49 +245,16 @@ fun PsiClass.newSubTypeHierarchy(scope: SearchScope, checkDeep: Boolean, include
 }
 
 /**
+ * Finds all annotated classes in the project sources and in the class files of the libraries.
  * @param annotation The fully qualified name of the annotation the class must have.
  * @param scope The scope in which the classes should be searched.
- * @param indicator An optional indicator to report progress.
+ * @param indicator An optional indicator to cancel the search.
  * @return All PsiClasses within the given [scope] that have an annotation with the given fully qualified name.
  */
-fun Project.findAllTypesAnnotatedWith(annotation: String, scope: SearchScope, indicator: ProgressIndicator? = null): Sequence<PsiClass> {
-    val options = MatchOptions()
-    options.dialect = JavaLanguage.INSTANCE
-    options.isCaseSensitiveMatch = true
-    options.isRecursiveSearch = true
-    options.scope = scope
-    options.searchPattern = $$"@$$annotation( )\nclass $Class$ {}"
-    @Suppress("UsePropertyAccessSyntax")
-    options.setFileType(JavaFileType.INSTANCE)
-
-    val constraint = MatchVariableConstraint()
-    constraint.name = "Class"
-    options.addVariableConstraint(constraint)
-
-    return structuralSearch(options, indicator)
-        .map { it.match }
+fun Project.findAllTypesAnnotatedWith(annotation: String, scope: SearchScope, indicator: ProgressIndicator? = null): Sequence<PsiClass> =
+    computeInReadAction(this, progress = indicator) { AnnotatedElementsSearch.searchPsiClasses(this, annotation, scope).findAll() }
+        .asSequence()
         .filter { it.isValid }
-        .filter { it.isPhysical }
-        .filter { it is PsiClass }
-        .map { it as PsiClass }
-}
-
-/**
- * Performs the given structural search query.
- * @param query The search to execute
- * @param indicator An optional indicator to report progress
- * @return A [MatchResult] sequence
- */
-fun Project.structuralSearch(query: MatchOptions, indicator: ProgressIndicator?): Sequence<MatchResult> {
-    val progress = indicator ?: EmptyProgressIndicator()
-    val result = object : CollectingMatchResultSink() {
-        override fun getProgressIndicator(): ProgressIndicator {
-            return progress
-        }
-    }
-    Matcher(this, query).findMatches(result)
-    return result.matches.asSequence()
-}
 
 /**
  * Finds all PsiClasses in this project having the given fully qualified name.
