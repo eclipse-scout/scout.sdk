@@ -12,6 +12,8 @@ package org.eclipse.scout.sdk.s2i.nls
 import com.intellij.openapi.Disposable
 import com.intellij.openapi.components.Service
 import com.intellij.openapi.project.Project
+import com.intellij.openapi.roots.ModuleRootEvent
+import com.intellij.openapi.roots.ModuleRootListener
 import com.intellij.openapi.vfs.AsyncFileListener
 import com.intellij.openapi.vfs.VirtualFileManager
 import com.intellij.openapi.vfs.newvfs.events.VFileEvent
@@ -32,6 +34,9 @@ import org.eclipse.scout.sdk.s2i.util.isStructureChange
 import java.nio.file.Path
 import java.util.concurrent.TimeUnit
 
+/**
+ * Caches [TranslationManager]s that are shared by several threads. The managers returned must not be modified.
+ */
 @Service(Service.Level.PROJECT)
 class TranslationManagerCache(val project: Project) : Disposable {
 
@@ -48,6 +53,9 @@ class TranslationManagerCache(val project: Project) : Disposable {
 
     init {
         VirtualFileManager.getInstance().addAsyncFileListener(TranslationFileListener(), this)
+        project.messageBus.connect(this).subscribe(ModuleRootListener.TOPIC, object : ModuleRootListener {
+            override fun rootsChanged(event: ModuleRootEvent) = clear()
+        })
     }
 
     /**
@@ -72,16 +80,6 @@ class TranslationManagerCache(val project: Project) : Disposable {
         val key = createCacheKey(modulePath, scope)
         return m_cache.get(key)
     }
-
-    /**
-     * Puts the manager given into the cache. An existing entry may be replaced.
-     * @param modulePath The [Path] to the root of the module (the directory where the pom.xml of the module can be found).
-     * @param scope An optional [DependencyScope] for which the cache should be created. If it is null, [DependencyScope.ALL] is used.
-     * @param manager The [TranslationManager] to store.
-     * @return the previous [TranslationManager] associated with the path and scope, or null if there was no mapping before.
-     */
-    fun putManager(modulePath: Path, scope: DependencyScope?, manager: TranslationManager?): TranslationManager? =
-        m_cache.put(createCacheKey(modulePath, scope), manager)
 
     /**
      * If the computation fails or is canceled, the exception is thrown and nothing is cached.

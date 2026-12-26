@@ -110,7 +110,8 @@ object TranslationManagerLoader {
      * The load is executed synchronously and may take some time. Therefore, it is recommended to use [createModalLoader] instead which executes the load asynchronously showing a progress bar.
      * @param module The module for which the manager should be created.
      * @param scope The [DependencyScope] to consider when resolving the visible [ITranslationStore] instances. The resulting [TranslationManager] contains the stores as found according to the scope given. If null, all scopes are searched.
-     * @param useCache Specifies if the application wide short living TTL cache should be asked before computing a new manager. Default is false.
+     * @param useCache If true, the manager is taken from the short living TTL cache of the project (and added to it if necessary). Such a manager is shared with other threads and must not be modified.
+     * If false, a new manager is created which is only used by the caller and may be modified. Default is false.
      * @return A [TranslationManager] or null if not manager can be found for the given [Module] (e.g. if it is no Scout module).
      */
     fun createManager(module: Module, scope: DependencyScope?, useCache: Boolean = false) = createManager(module, scope, useCache, null)?.manager
@@ -121,7 +122,8 @@ object TranslationManagerLoader {
      * The load is executed synchronously and may take some time. Therefore, it is recommended to use [createModalLoader] instead which executes the load asynchronously showing a progress bar.
      * @param module The module for which the manager should be created.
      * @param scope The [DependencyScope] to consider when resolving the visible [ITranslationStore] instances. The resulting [TranslationManager] contains the stores as found according to the scope given. If null, all scopes are searched.
-     * @param useCache Specifies if the application wide short living TTL cache should be asked before computing a new manager. Default is false.
+     * @param useCache If true, the manager is taken from the short living TTL cache of the project (and added to it if necessary). Such a manager is shared with other threads and must not be modified.
+     * If false, a new manager is created which is only used by the caller and may be modified. Default is false.
      * @param nlsFile An optional [VirtualFile] that points to a *.nls file. This file will then be used to calculate the primary store of the manager.
 
      * @return A [TranslationManagerLoaderResult] which holds the [TranslationManager] (amongst others). The result may be null if no manager can be found for the given [Module] (e.g. if it is no Scout module).
@@ -129,14 +131,9 @@ object TranslationManagerLoader {
     fun createManager(module: Module, scope: DependencyScope?, useCache: Boolean = false, nlsFile: VirtualFile? = null): TranslationManagerLoaderResult? {
         val project = module.project
         val modulePath = module.moduleDirPath()
-        val cache = translationStoreManagerCache(project)
         val createdManager = nullOnError(modulePath) {
-            if (useCache) {
-                cache.getOrCreateManager(modulePath, scope)
-            } else {
-                // remember the new manager (or null) in cache for future cached requests
-                computeManager(project, modulePath, scope).also { cache.putManager(modulePath, scope, it) }
-            }
+            if (useCache) translationStoreManagerCache(project).getOrCreateManager(modulePath, scope)
+            else computeManager(project, modulePath, scope)
         } ?: return null
         return toResult(createdManager, nlsFile, module)
     }

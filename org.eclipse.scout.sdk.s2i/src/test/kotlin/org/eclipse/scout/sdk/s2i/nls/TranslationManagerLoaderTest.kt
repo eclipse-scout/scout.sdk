@@ -20,13 +20,18 @@ import com.intellij.util.ui.EDT
 import org.eclipse.scout.sdk.core.java.model.api.IType
 import org.eclipse.scout.sdk.core.s.environment.IEnvironment
 import org.eclipse.scout.sdk.core.s.environment.IProgress
+import org.eclipse.scout.sdk.core.s.nls.ITranslationEntry
 import org.eclipse.scout.sdk.core.s.nls.ITranslationStore
 import org.eclipse.scout.sdk.core.s.nls.ITranslationStoreSupplier
+import org.eclipse.scout.sdk.core.s.nls.Language
+import org.eclipse.scout.sdk.core.s.nls.TextProviderService
 import org.eclipse.scout.sdk.core.s.nls.Translations
 import org.eclipse.scout.sdk.core.s.nls.Translations.DependencyScope
 import org.eclipse.scout.sdk.s2i.AbstractTestCaseWithRunningClasspathModule
 import org.eclipse.scout.sdk.s2i.nls.TranslationManagerLoader.createManager
 import org.eclipse.scout.sdk.s2i.refreshTempDir
+import org.mockito.Mockito.`when`
+import org.mockito.Mockito.mock
 import java.nio.file.Files
 import java.nio.file.Path
 import java.util.*
@@ -56,6 +61,18 @@ class TranslationManagerLoaderTest : AbstractTestCaseWithRunningClasspathModule(
             assertNull(createManager(module, DependencyScope.JAVA, useCache))
         }
         assertSuccessfulResultIsCached()
+    }
+
+    fun testManagerCreatedWithoutCacheIsNotShared() {
+        m_supplier.stores = listOf(createStoreMock())
+        val notShared = createManager(module, DependencyScope.JAVA)
+        val shared = createManager(module, DependencyScope.JAVA, true)
+        assertNotNull(notShared)
+        assertNotNull(shared)
+        assertNotSame(notShared, shared)
+
+        assertNotSame(shared, createManager(module, DependencyScope.JAVA))
+        assertSame(shared, createManager(module, DependencyScope.JAVA, true))
     }
 
     fun testExternalChangesClearCache() {
@@ -97,6 +114,18 @@ class TranslationManagerLoaderTest : AbstractTestCaseWithRunningClasspathModule(
         assertEquals(listOf(true), calledInUiThread)
     }
 
+    private fun createStoreMock(): ITranslationStore {
+        val type = mock(IType::class.java)
+        `when`(type.name()).thenReturn("test.TestTextProviderService")
+        val service = mock(TextProviderService::class.java)
+        `when`(service.type()).thenReturn(type)
+        val store = mock(ITranslationStore::class.java)
+        `when`(store.service()).thenReturn(service)
+        `when`(store.languages()).thenAnswer { Stream.of(Language.LANGUAGE_DEFAULT) }
+        `when`(store.entries()).thenAnswer { Stream.empty<ITranslationEntry>() }
+        return store
+    }
+
     private fun assertCacheClearedBy(externalChange: () -> Unit) {
         createManager(module, DependencyScope.JAVA, true)
         val callsBefore = m_supplier.calls
@@ -121,11 +150,12 @@ class TranslationManagerLoaderTest : AbstractTestCaseWithRunningClasspathModule(
     private class FailingStoreSupplier : ITranslationStoreSupplier {
         var calls = 0
         var error: RuntimeException? = null
+        var stores: List<ITranslationStore> = emptyList()
 
         override fun visibleStoresForJavaModule(modulePath: Path, env: IEnvironment, progress: IProgress): Stream<ITranslationStore> {
             calls++
             error?.let { throw it }
-            return Stream.empty()
+            return stores.stream()
         }
 
         override fun visibleTextContributorsForJavaModule(modulePath: Path, env: IEnvironment, progress: IProgress): Stream<IType> = Stream.empty()

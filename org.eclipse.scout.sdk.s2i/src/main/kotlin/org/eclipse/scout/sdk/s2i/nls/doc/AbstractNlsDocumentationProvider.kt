@@ -42,7 +42,7 @@ abstract class AbstractNlsDocumentationProvider : AbstractDocumentationProvider(
         } else {
             translationKeyOf(element) to element.translationDependencyScope()
         }
-        val manager = createManager(module, dependencyScope) ?: return null
+        val manager = createManager(module, dependencyScope, true) ?: return null
         val translation = manager.translation(key).orElse(null) ?: return null
         return generateDoc(translation)
     }
