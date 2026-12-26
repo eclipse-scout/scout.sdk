@@ -111,15 +111,18 @@ open class EnterprisePluginRepoPublisher(val pluginToDeploy: Path, val repoDir: 
 
     fun removeOldBlockMapFilesFromRepo(deployedPlugin: Path, pluginId: String) {
         val newPluginFileName = deployedPlugin.fileName.toString()
-        Files.list(deployedPlugin.parent)
-            .filter { isOldBlockMapFile(it, newPluginFileName, pluginId) }
-            .forEach { Files.delete(it) }
+        Files.list(deployedPlugin.parent).use { files ->
+            files
+                .filter { isOldBlockMapFile(it, newPluginFileName, pluginId) }
+                .forEach { Files.delete(it) }
+        }
     }
 
     fun isOldBlockMapFile(candidate: Path, newPluginFileName: String, pluginId: String): Boolean {
         val candidateFileName = candidate.fileName.toString()
-        if (!candidateFileName.startsWith(pluginId)) {
-            return false // not this plugin
+        val isSamePlugin = Regex("${Regex.escape(pluginId)}(-\\d.*)?\\.zip\\..*").matches(candidateFileName) // <id>.zip.* or <id>-<version>.zip.*
+        if (!isSamePlugin) {
+            return false
         }
 
         val isBlockMapFile = candidateFileName.endsWith(BLOCKMAP_ZIP_SUFFIX) || candidateFileName.endsWith(HASH_FILENAME_SUFFIX)
