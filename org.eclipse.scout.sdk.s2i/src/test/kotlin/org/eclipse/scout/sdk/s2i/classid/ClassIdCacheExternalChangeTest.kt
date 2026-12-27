@@ -13,6 +13,7 @@
  */
 package org.eclipse.scout.sdk.s2i.classid
 
+import com.intellij.openapi.util.Disposer
 import com.intellij.testFramework.IndexingTestUtil
 import com.intellij.testFramework.PlatformTestUtil
 import org.eclipse.scout.sdk.s2i.AbstractTestCaseWithRunningClasspathModule
@@ -34,7 +35,7 @@ class ClassIdCacheExternalChangeTest : AbstractTestCaseWithRunningClasspathModul
 
     override fun tearDown() {
         try {
-            m_cache.dispose()
+            Disposer.dispose(m_cache)
         } finally {
             super.tearDown()
         }

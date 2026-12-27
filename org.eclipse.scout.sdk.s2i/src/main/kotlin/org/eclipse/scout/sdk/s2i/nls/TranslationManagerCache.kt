@@ -12,7 +12,6 @@ package org.eclipse.scout.sdk.s2i.nls
 import com.intellij.openapi.Disposable
 import com.intellij.openapi.components.Service
 import com.intellij.openapi.project.Project
-import com.intellij.openapi.util.Disposer
 import com.intellij.openapi.vfs.AsyncFileListener
 import com.intellij.openapi.vfs.VirtualFileManager
 import com.intellij.openapi.vfs.newvfs.events.VFileEvent
@@ -105,7 +104,6 @@ class TranslationManagerCache(val project: Project) : Disposable {
     }
 
     override fun dispose() {
-        Disposer.dispose(this)
         clear()
     }
 

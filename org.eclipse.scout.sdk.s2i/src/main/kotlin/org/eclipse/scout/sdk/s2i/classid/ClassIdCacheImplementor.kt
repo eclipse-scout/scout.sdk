@@ -16,7 +16,6 @@ import com.intellij.openapi.progress.ProgressIndicator
 import com.intellij.openapi.progress.ProgressManager
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.roots.ProjectFileIndex
-import com.intellij.openapi.util.Disposer
 import com.intellij.openapi.vfs.AsyncFileListener
 import com.intellij.openapi.vfs.VfsUtilCore
 import com.intellij.openapi.vfs.VirtualFile
@@ -117,7 +116,6 @@ class ClassIdCacheImplementor(val project: Project) : ClassIdCache {
     }
 
     override fun dispose() {
-        Disposer.dispose(this)
         m_fileCache.clear()
     }
 
