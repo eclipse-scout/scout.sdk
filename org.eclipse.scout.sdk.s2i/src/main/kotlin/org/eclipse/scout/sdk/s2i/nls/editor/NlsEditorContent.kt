@@ -14,6 +14,8 @@ import com.intellij.icons.AllIcons
 import com.intellij.ide.setToolTipText
 import com.intellij.openapi.actionSystem.*
 import com.intellij.openapi.application.ApplicationManager
+import com.intellij.openapi.application.ModalityState
+import com.intellij.openapi.application.ReadAction
 import com.intellij.openapi.fileChooser.FileChooser
 import com.intellij.openapi.fileChooser.FileChooserDescriptor
 import com.intellij.openapi.fileChooser.FileChooserFactory
@@ -27,12 +29,14 @@ import com.intellij.openapi.ui.popup.JBPopupFactory
 import com.intellij.openapi.util.registry.Registry
 import com.intellij.openapi.util.text.HtmlChunk
 import com.intellij.openapi.vfs.VirtualFile
+import com.intellij.pom.Navigatable
 import com.intellij.ui.BalloonImpl
 import com.intellij.ui.DocumentAdapter
 import com.intellij.ui.awt.RelativePoint
 import com.intellij.ui.components.JBCheckBox
 import com.intellij.ui.components.JBLabel
 import com.intellij.ui.components.JBPanel
+import com.intellij.util.concurrency.AppExecutorUtil
 import com.intellij.util.ui.JBUI
 import org.eclipse.scout.sdk.core.log.SdkLog
 import org.eclipse.scout.sdk.core.s.nls.ITranslationImportInfo
@@ -57,12 +61,14 @@ import java.awt.GridBagLayout
 import java.awt.Point
 import java.io.File
 import java.text.NumberFormat
+import java.util.concurrent.Callable
 import java.util.concurrent.TimeUnit
 import java.util.function.Predicate
 import java.util.regex.Pattern
 import java.util.stream.Collectors.toList
 import javax.swing.Icon
 import javax.swing.JComponent
+import javax.swing.Timer
 import javax.swing.event.DocumentEvent
 
 class NlsEditorContent(val project: Project, val translationManager: TranslationManager, var primaryStore: ITranslationStore) : JBPanel<NlsEditorContent>(GridBagLayout()) {
@@ -73,6 +79,8 @@ class NlsEditorContent(val project: Project, val translationManager: Translation
     private val m_hideInherited = JBCheckBox(message("hide.inherited.rows"), true)
     private val m_hideRowsWithOnlyReadOnly = JBCheckBox(message("hide.dependency.translations"), true)
     private val m_hideLanguagesWithOnlyReadOnly = JBCheckBox(message("hide.dependency.languages"), true)
+
+    private val m_textFilterTimer = Timer(300) { filterChanged() }.apply { isRepeats = false }
 
     private var m_searchPattern: Predicate<String>? = null
 
@@ -124,6 +132,7 @@ class NlsEditorContent(val project: Project, val translationManager: Translation
     fun textFilterField() = m_textFilter
 
     private fun filterChanged() {
+        m_textFilterTimer.stop()
         m_searchPattern = toPredicate(m_textFilter.text)
         m_table.setFilter(this::acceptTranslation, this::acceptLanguage)
     }
@@ -189,9 +198,7 @@ class NlsEditorContent(val project: Project, val translationManager: Translation
         result.add(TranslationNewAction())
         result.addSeparator()
         result.add(TranslationRemoveAction())
-        if (translationManager.allEditableStores().count() > 1) {
-            result.add(TranslationNewActionGroup())
-        }
+        result.add(TranslationNewActionGroup())
         result.addSeparator()
         result.add(TranslationLocateActionGroup())
         result.add(ReloadAction())
@@ -251,7 +258,16 @@ class NlsEditorContent(val project: Project, val translationManager: Translation
 
     private inner class TranslationNewActionGroup : AbstractStoresAction(
         message("create.new.translation.in.service"), message("create.new.translation.in"),
-        AllIcons.CodeStyle.AddNewSectionRule, translationManager.allEditableStores().collect(toList()), { TranslationNewDialogOpenAction(it) })
+        AllIcons.CodeStyle.AddNewSectionRule, { editableStores() }, { TranslationNewDialogOpenAction(it) }) {
+
+        override fun update(e: AnActionEvent) {
+            e.presentation.isVisible = editableStores().size > 1
+        }
+
+        override fun getActionUpdateThread() = ActionUpdateThread.EDT
+    }
+
+    private fun editableStores() = translationManager.allEditableStores().collect(toList())
 
     private inner class TranslationNewDialogOpenAction(private val m_store: ITranslationStore) : DumbAwareAction(m_store.service().type().elementName()) {
         override fun actionPerformed(e: AnActionEvent) {
@@ -324,17 +340,30 @@ class NlsEditorContent(val project: Project, val translationManager: Translation
 
     private inner class TranslationTextLocateAction(val translation: IStackedTranslation, val language: Language) : DumbAwareAction(message("jump.to.property"), null, AllIcons.Nodes.ResourceBundle) {
         override fun actionPerformed(e: AnActionEvent) {
-            translation.resolveProperty(language, project)?.navigate(true)
+            navigateTo(false) { translation.resolveProperty(language, project) }
         }
     }
 
-    private class TranslationServicesLocateAction(stores: List<ITranslationStore>) : AbstractStoresAction(
+    private inner class TranslationServicesLocateAction(stores: List<ITranslationStore>) : AbstractStoresAction(
         message("jump.to.text.service"), message("choose.text.service"),
-        AllIcons.Nodes.Services, stores, { TranslationServiceLocateAction(it) })
+        AllIcons.Nodes.Services, { stores }, { TranslationServiceLocateAction(it) })
 
-    private class TranslationServiceLocateAction(private val m_store: ITranslationStore) : DumbAwareAction(m_store.service().type().elementName(), null, AllIcons.Nodes.Services) {
+    /**
+     * Resolves the target in the background and opens it afterward.
+     */
+    private fun navigateTo(requireSmartMode: Boolean, targetSupplier: () -> Navigatable?) {
+        var action = ReadAction.nonBlocking(Callable { targetSupplier() })
+            .expireWhen { project.isDisposed }
+            .finishOnUiThread(ModalityState.defaultModalityState()) { it?.navigate(true) }
+        if (requireSmartMode) {
+            action = action.inSmartMode(project)
+        }
+        action.submit(AppExecutorUtil.getAppExecutorService())
+    }
+
+    private inner class TranslationServiceLocateAction(private val m_store: ITranslationStore) : DumbAwareAction(m_store.service().type().elementName(), null, AllIcons.Nodes.Services) {
         override fun actionPerformed(e: AnActionEvent) {
-            m_store.service().type().resolvePsi()?.navigate(true)
+            navigateTo(true) { m_store.service().type().resolvePsi() }
         }
     }
 
@@ -479,19 +508,28 @@ class NlsEditorContent(val project: Project, val translationManager: Translation
             try {
                 Xlsx.write(tableData, message("nls.export.sheet.name"), file)
                 invokeLaterInUi { showBalloon(message("table.data.successfully.exported"), MessageType.INFO) }
-                if (Desktop.isDesktopSupported()) Desktop.getDesktop().open(file)
             } catch (e: Exception) {
                 SdkLog.warning("Unable to export to xlsx file '{}'.", file, e)
                 invokeLaterInUi { showBalloon(message("error.exporting.translations"), MessageType.ERROR) }
+                return
+            }
+            openFile(file)
+        }
+
+        private fun openFile(file: File) {
+            try {
+                if (Desktop.isDesktopSupported()) Desktop.getDesktop().open(file)
+            } catch (e: Exception) {
+                SdkLog.info("Unable to open file '{}'.", file, e)
             }
         }
     }
 
-    private abstract class AbstractStoresAction(text: String, val groupTitle: String, icon: Icon?, val stores: List<ITranslationStore>, val task: (ITranslationStore) -> AnAction) : DumbAwareAction(text, null, icon) {
+    private abstract class AbstractStoresAction(text: String, val groupTitle: String, icon: Icon?, val storesSupplier: () -> List<ITranslationStore>, val task: (ITranslationStore) -> AnAction) : DumbAwareAction(text, null, icon) {
         override fun actionPerformed(e: AnActionEvent) {
-            if (stores.isEmpty()) return
+            val storesWithoutDuplicates = storesSupplier().distinct()
+            if (storesWithoutDuplicates.isEmpty()) return
 
-            val storesWithoutDuplicates = stores.distinct()
             if (storesWithoutDuplicates.size == 1) {
                 ActionWrapperUtil.actionPerformed(e, this, task(storesWithoutDuplicates[0]))
             } else {
@@ -512,9 +550,7 @@ class NlsEditorContent(val project: Project, val translationManager: Translation
             filterLayout.weightx = 1.0
             filterLayout.insets = JBUI.emptyInsets()
             m_textFilter.document.addDocumentListener(object : DocumentAdapter() {
-                override fun textChanged(e: DocumentEvent) {
-                    filterChanged()
-                }
+                override fun textChanged(e: DocumentEvent) = m_textFilterTimer.restart()
             })
             m_textFilter.isFocusable = true
             add(m_textFilter, filterLayout)

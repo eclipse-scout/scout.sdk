@@ -42,7 +42,6 @@ class NlsTableModel(val translationManager: TranslationManager, val project: Pro
         val KEY_COLUMN_HEADER_NAME = EclipseScoutBundle.message("key")
         const val NUM_ADDITIONAL_COLUMNS = 1
         const val KEY_COLUMN_INDEX = 0
-        const val DEFAULT_LANGUAGE_COLUMN_INDEX = 1
     }
 
     init {
@@ -170,10 +169,10 @@ class NlsTableModel(val translationManager: TranslationManager, val project: Pro
                 .mapToInt { validateKey(translationManager, it, newCellValue, singleton(selectedTranslation.key())) }
                 .max().orElse(OK)
         }
-        if (columnIndex == DEFAULT_LANGUAGE_COLUMN_INDEX) {
+        val selectedLanguage = languageForColumn(columnIndex)
+        if (selectedLanguage == Language.LANGUAGE_DEFAULT) {
             return validateDefaultText(newCellValue, selectedTranslation, null)
         }
-        val selectedLanguage = languageForColumn(columnIndex)
         return validateText(newCellValue, selectedTranslation, selectedLanguage)
     }
 
@@ -194,7 +193,7 @@ class NlsTableModel(val translationManager: TranslationManager, val project: Pro
         }
 
         private fun handleEvents(events: List<TranslationManagerEvent>) {
-            val doFullReload = events.size > 100 || events.any { it.type() == TranslationManagerEvent.TYPE_RELOAD || it.type() == TranslationManagerEvent.TYPE_NEW_LANGUAGE }
+            val doFullReload = events.size > 100 || events.any { it.type() == TranslationManagerEvent.TYPE_RELOAD || it.type() == TranslationManagerEvent.TYPE_NEW_LANGUAGE || requiresNewColumn(it) }
             val hasChanges = events.any {
                 it.type() == TranslationManagerEvent.TYPE_REMOVE_TRANSLATION
                         || it.type() == TranslationManagerEvent.TYPE_NEW_TRANSLATION
@@ -208,6 +207,15 @@ class NlsTableModel(val translationManager: TranslationManager, val project: Pro
                 fireDataChangedListeners(affectedRowIndices)
             }
         }
+
+        /**
+         * @return true if the event contains a visible translation with an accepted language for which no column exists yet.
+         */
+        private fun requiresNewColumn(event: TranslationManagerEvent) = event.translation().getOrNull()
+            ?.takeIf { acceptTranslationFilter(it) }
+            ?.languagesOfAllStores()
+            ?.anyMatch { !languages().contains(it) && acceptLanguageFilter(it) }
+            ?: false
 
         /**
          * Updates the view model with the events given

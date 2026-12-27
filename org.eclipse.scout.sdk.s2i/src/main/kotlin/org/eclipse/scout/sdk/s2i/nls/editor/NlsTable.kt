@@ -117,7 +117,7 @@ class NlsTable(manager: TranslationManager, project: Project) : JBScrollPane() {
             }
         }
         m_table.rowSorter = m_tableSorterFilter
-        m_tableSorterFilter.sortKeys = listOf(RowSorter.SortKey(0, SortOrder.ASCENDING), RowSorter.SortKey(1, SortOrder.ASCENDING))
+        m_tableSorterFilter.sortKeys = listOf(RowSorter.SortKey(KEY_COLUMN_INDEX, SortOrder.ASCENDING))
         border = null
 
         setVerticalScrollBarPolicy(VERTICAL_SCROLLBAR_ALWAYS)
