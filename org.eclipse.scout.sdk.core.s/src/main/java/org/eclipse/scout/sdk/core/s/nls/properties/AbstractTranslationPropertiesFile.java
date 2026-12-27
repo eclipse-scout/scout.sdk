@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2023 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -54,6 +54,7 @@ public abstract class AbstractTranslationPropertiesFile implements ITranslationP
 
   private PropertiesGenerator m_fileContent;
   private Map<String, String> m_storedEntries; // entries at the last load or flush. Is null for read-only files.
+  private Map<String, String> m_storedEntriesBeforeFlush; // is null if the last flush did not write anything
 
   protected AbstractTranslationPropertiesFile(Language language, Charset encoding, Supplier<InputStream> contentSupplier) {
     m_language = Ensure.notNull(language);
@@ -97,6 +98,7 @@ public abstract class AbstractTranslationPropertiesFile implements ITranslationP
   public boolean load(IProgress progress) {
     var newContent = readEntries();
     removeInvalidEntries(newContent.properties().entrySet());
+    m_storedEntriesBeforeFlush = null;
     if (isEditable()) {
       m_storedEntries = new HashMap<>(newContent.properties());
     }
@@ -151,11 +153,22 @@ public abstract class AbstractTranslationPropertiesFile implements ITranslationP
   @Override
   public void flush(IEnvironment env, IProgress progress) {
     throwIfReadOnly();
+    m_storedEntriesBeforeFlush = null;
     if (entries().equals(m_storedEntries)) {
       return;
     }
     writeEntries(m_fileContent, env, progress);
+    m_storedEntriesBeforeFlush = m_storedEntries;
     m_storedEntries = new HashMap<>(entries());
+  }
+
+  @Override
+  public void flushFailed() {
+    if (m_storedEntriesBeforeFlush == null) {
+      return;
+    }
+    m_storedEntries = m_storedEntriesBeforeFlush;
+    m_storedEntriesBeforeFlush = null;
   }
 
   protected void throwIfReadOnly() {

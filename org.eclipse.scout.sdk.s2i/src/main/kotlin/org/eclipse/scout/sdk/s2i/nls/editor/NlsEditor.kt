@@ -40,6 +40,7 @@ import org.eclipse.scout.sdk.s2i.EclipseScoutBundle.message
 import org.eclipse.scout.sdk.s2i.containingModule
 import org.eclipse.scout.sdk.s2i.environment.IdeaEnvironment
 import org.eclipse.scout.sdk.s2i.nls.TranslationManagerLoader
+import org.eclipse.scout.sdk.s2i.util.isInContentOf
 import java.awt.BorderLayout
 import java.awt.Graphics
 import java.beans.PropertyChangeListener
@@ -79,6 +80,9 @@ class NlsEditor(val project: Project, private val m_virtualFile: VirtualFile) : 
 
     private var m_content: NlsEditorContent? = null
 
+    @Volatile
+    private var m_translationSaver: TranslationSaver? = null
+
     private fun loadManager() {
         FileDocumentManager.getInstance().saveAllDocuments() // ensures all changes are visible to the loader.
         val module = m_virtualFile.containingModule(project)
@@ -112,6 +116,7 @@ class NlsEditor(val project: Project, private val m_virtualFile: VirtualFile) : 
         setReloadCheckNecessary(false) // it was just created
         m_manager = result.manager
         m_manager.addListener(this::onManagerChanged)
+        m_translationSaver = TranslationSaver(project, m_manager).also { Disposer.register(this, it) }
         VirtualFileManager.getInstance().addAsyncFileListener(VfsListener(), this)
         val content = NlsEditorContent(project, m_manager, result.primaryStore)
         m_content = content
@@ -129,6 +134,8 @@ class NlsEditor(val project: Project, private val m_virtualFile: VirtualFile) : 
             // update primary store in content as reloading creates a new instance
             // otherwise e.g. the Excel import stores in the old instance which is never saved!
             findNewPrimaryStore()?.let { m_content?.primaryStore = it }
+        } else if (isReloadCheckNecessary()) {
+            scheduleReloadCheck()
         }
     }
 
@@ -152,24 +159,32 @@ class NlsEditor(val project: Project, private val m_virtualFile: VirtualFile) : 
     }
 
     private fun doReloadCheck() {
+        if (m_translationSaver?.isLastSaveFailed() == true) return // is checked after the next save
         setReloadCheckNecessary(false) // changes from now on require a new check
         IdeaEnvironment.computeInReadActionAsync(project) { compareWithFileSystem() }
     }
 
     private fun compareWithFileSystem() {
+        val modificationCount = m_translationSaver?.modificationCount()
         val newManager = m_virtualFile.containingModule(project)
             ?.let { TranslationManagerLoader.createManager(it, Translations.DependencyScope.ALL, false, null) }
             ?.manager ?: return
-        if (!newManager.contentEquals(m_manager)) {
-            showPropertiesFilesChangedOutsideEditorMessage()
-        }
+        ApplicationManager.getApplication().invokeLater { askToReloadIfChanged(newManager, modificationCount) }
     }
 
-    private fun showPropertiesFilesChangedOutsideEditorMessage() = ApplicationManager.getApplication().invokeLater {
-        if (m_reloadQuestionOpen || project.isDisposed || !isValid) return@invokeLater
+    private fun askToReloadIfChanged(newManager: TranslationManager, modificationCount: Int?) {
+        if (m_reloadQuestionOpen || project.isDisposed || !isValid) return
+        val saver = m_translationSaver
+        if (saver != null && (saver.hasUnsavedChanges() || saver.modificationCount() != modificationCount)) {
+            // modified in this editor since the files were read
+            setReloadCheckNecessary(true)
+            scheduleReloadCheck()
+            return
+        }
+        if (newManager.contentEquals(m_manager)) return
         if (!isEditorActive()) {
             setReloadCheckNecessary(true) // check again as soon as the editor is selected
-            return@invokeLater
+            return
         }
 
         val parent = m_content
@@ -183,30 +198,38 @@ class NlsEditor(val project: Project, private val m_virtualFile: VirtualFile) : 
             m_reloadQuestionOpen = false
         }
         setReloadCheckNecessary(false) // reload will be scheduled just afterward or user not interested in the changes
-        if (result != Messages.YES) return@invokeLater
+        if (result != Messages.YES) return
 
         FileDocumentManager.getInstance().saveAllDocuments()
         TranslationManagerLoader.scheduleManagerReload(project, m_manager)
     }
 
+    /**
+     * Checks for changes after a short delay if the editor has the focus. Otherwise, it is checked as soon as the editor is selected.
+     */
+    private fun scheduleReloadCheck() {
+        if (!isEditorActive()) return
+        m_scheduledReload?.cancel(true)
+        m_scheduledReload = AppExecutorUtil.getAppScheduledExecutorService().schedule({
+            m_scheduledReload = null
+            if (isEditorActive()) doReloadCheck()
+        }, 2, TimeUnit.SECONDS)
+    }
+
     private inner class VfsListener : AsyncFileListener {
         override fun prepareChange(events: MutableList<out VFileEvent>): AsyncFileListener.ChangeApplier? {
             if (isReloadCheckNecessary()) return null // already known that this editor must check its dirty state. Not necessary to handle more events.
-            val isInteresting = events.asSequence()
-                .map { it.path } // use path here because the virtual file might be invalid (already deleted)
-                .any { it.endsWith(AbstractTranslationPropertiesFile.FILE_SUFFIX) || it.endsWith(TextProviderService.TEXT_SERVICE_FILE_SUFFIX) }
-            if (!isInteresting) return null
+            if (events.none { isInteresting(it) }) return null
 
             setReloadCheckNecessary(true)
-            if (isEditorActive()) {
-                // editor has the focus. do the reload-check right now (short delay in case there are more events coming directly afterward)
-                m_scheduledReload?.cancel(true)
-                m_scheduledReload = AppExecutorUtil.getAppScheduledExecutorService().schedule({
-                    m_scheduledReload = null
-                    if (isEditorActive()) doReloadCheck() // otherwise it is checked as soon as the editor is selected
-                }, 2, TimeUnit.SECONDS)
-            }
+            scheduleReloadCheck()
             return null
+        }
+
+        private fun isInteresting(event: VFileEvent): Boolean {
+            val path = event.path // use path here because the virtual file might be invalid (already deleted)
+            val isTranslationFile = path.endsWith(AbstractTranslationPropertiesFile.FILE_SUFFIX) || path.endsWith(TextProviderService.TEXT_SERVICE_FILE_SUFFIX)
+            return isTranslationFile && m_translationSaver?.isSaving() != true && event.isInContentOf(project)
         }
     }
 
@@ -240,6 +263,7 @@ class NlsEditor(val project: Project, private val m_virtualFile: VirtualFile) : 
 
     override fun deselectNotify() {
         m_editorActive = false
+        m_translationSaver?.saveLater()
     }
 
     override fun getCurrentLocation(): FileEditorLocation? = null
@@ -251,7 +275,6 @@ class NlsEditor(val project: Project, private val m_virtualFile: VirtualFile) : 
     override fun addPropertyChangeListener(listener: PropertyChangeListener) {}
 
     override fun dispose() {
-        Disposer.dispose(this)
         m_editorActive = false
         m_scheduledReload?.cancel(false)
     }

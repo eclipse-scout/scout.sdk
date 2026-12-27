@@ -139,7 +139,7 @@ class NlsTable(manager: TranslationManager, project: Project) : JBScrollPane() {
 
     private fun adjustRowHeights(modelIndices: Collection<Int>) {
         val fontHeight = fontHeight()
-        modelIndices.forEach {
+        modelIndices.filter { it < m_model.rowCount }.forEach {
             val viewIndex = m_table.convertRowIndexToView(it)
             adjustRowHeight(viewIndex, fontHeight, null)
         }

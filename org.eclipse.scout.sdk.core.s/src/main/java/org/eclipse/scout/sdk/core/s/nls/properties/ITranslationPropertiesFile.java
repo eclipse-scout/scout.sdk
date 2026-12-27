@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2023 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -101,6 +101,12 @@ public interface ITranslationPropertiesFile {
    *          The {@link IProgress} monitor.
    */
   void flush(IEnvironment env, IProgress progress);
+
+  /**
+   * Must be called if the content written by the last {@link #flush(IEnvironment, IProgress)} did not reach the
+   * underlying {@code .properties} file. The next flush writes it again.
+   */
+  void flushFailed();
 
   /**
    * @return An unmodifiable view to all key-text mappings of this {@code .properties} file.

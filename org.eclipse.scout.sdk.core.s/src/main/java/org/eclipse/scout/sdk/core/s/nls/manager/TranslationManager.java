@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2025 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -670,6 +670,16 @@ public class TranslationManager {
           .forEach(store -> store.flush(env, progress));
       return createFlushEvent(this);
     });
+  }
+
+  /**
+   * Must be called if the content written by the last {@link #flush(IEnvironment, IProgress)} did not reach the data
+   * source. The affected stores are dirty again and the next flush writes the same changes again.
+   */
+  public void flushFailed() {
+    allEditableStores()
+        .map(TranslationManager::toEditableStore)
+        .forEach(IEditableTranslationStore::flushFailed);
   }
 
   /**

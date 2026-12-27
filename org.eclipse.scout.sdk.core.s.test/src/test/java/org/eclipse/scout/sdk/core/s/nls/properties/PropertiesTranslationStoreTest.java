@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2023 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -19,6 +19,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.spy;
 import static org.mockito.Mockito.times;
@@ -130,6 +131,42 @@ public class PropertiesTranslationStoreTest {
     store.removeTranslation(TranslationStoreSupplierExtension.TRANSLATION_KEY_3);
     store.flush(envSpy, new NullProgress());
     verify(envSpy).deleteIfExists(enFile.path());
+  }
+
+  @Test
+  public void testFailedFlushIsWrittenAgain(TestingEnvironment env) {
+    var key = TranslationStoreSupplierExtension.TRANSLATION_KEY_1;
+    var de = Language.parseThrowingOnError("de");
+    var store = testingStore(env);
+    var defaultFile = (EditableTranslationFile) store.files().get(Language.LANGUAGE_DEFAULT);
+    var enFile = (EditableTranslationFile) store.files().get(TranslationStoreSupplierExtension.EN);
+    var failingEnv = mock(TestingEnvironment.class); // does not write anything
+
+    store.flushFailed(); // nothing flushed yet
+    assertFalse(store.isDirty());
+
+    var changed = new Translation(store.get(key).orElseThrow());
+    changed.putText(Language.LANGUAGE_DEFAULT, "changed");
+    changed.putText(de, "new");
+    store.setTranslation(changed);
+    store.flush(failingEnv, new NullProgress());
+    assertFalse(store.isDirty());
+    store.flushFailed();
+    assertTrue(store.isDirty());
+
+    var envSpy = spy(env);
+    store.flush(envSpy, new NullProgress());
+    verify(envSpy).writeResource(any(PropertiesGenerator.class), eq(defaultFile.path()), any());
+    verify(envSpy, never()).writeResource(any(PropertiesGenerator.class), eq(enFile.path()), any());
+    store.reload(new NullProgress());
+    assertEquals(changed.texts(), store.get(key).orElseThrow().texts());
+
+    // the new language does not exist on disk if the flush failed
+    store.addNewLanguage(Language.parseThrowingOnError("fr"));
+    store.flush(failingEnv, new NullProgress());
+    store.flushFailed();
+    store.reload(new NullProgress());
+    assertFalse(store.languages().anyMatch(Language.parseThrowingOnError("fr")::equals));
   }
 
   @Test

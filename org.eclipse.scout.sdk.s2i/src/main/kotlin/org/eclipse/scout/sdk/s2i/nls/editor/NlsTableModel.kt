@@ -22,8 +22,6 @@ import org.eclipse.scout.sdk.core.s.nls.manager.TranslationManagerEvent
 import org.eclipse.scout.sdk.core.util.EventListenerList
 import org.eclipse.scout.sdk.core.util.Strings
 import org.eclipse.scout.sdk.s2i.EclipseScoutBundle
-import org.eclipse.scout.sdk.s2i.environment.IdeaEnvironment.Factory.callInIdeaEnvironment
-import org.eclipse.scout.sdk.s2i.environment.reportErrors
 import java.util.Collections.singleton
 import java.util.stream.Collectors.toList
 import java.util.stream.Stream
@@ -197,7 +195,7 @@ class NlsTableModel(val translationManager: TranslationManager, val project: Pro
 
         private fun handleEvents(events: List<TranslationManagerEvent>) {
             val doFullReload = events.size > 100 || events.any { it.type() == TranslationManagerEvent.TYPE_RELOAD || it.type() == TranslationManagerEvent.TYPE_NEW_LANGUAGE }
-            val needsSave = events.any {
+            val hasChanges = events.any {
                 it.type() == TranslationManagerEvent.TYPE_REMOVE_TRANSLATION
                         || it.type() == TranslationManagerEvent.TYPE_NEW_TRANSLATION
                         || it.type() == TranslationManagerEvent.TYPE_KEY_CHANGED
@@ -206,24 +204,14 @@ class NlsTableModel(val translationManager: TranslationManager, val project: Pro
             }
 
             val affectedRowIndices = updateViewModel(doFullReload, events)
-
-            if (doFullReload || needsSave) {
+            if (doFullReload || hasChanges) {
                 fireDataChangedListeners(affectedRowIndices)
-            }
-
-            if (needsSave) {
-                SdkLog.debug("About to save translation manager.")
-                saveManager()
             }
         }
 
-        private fun saveManager() = callInIdeaEnvironment(project, EclipseScoutBundle.message("saving.translations")) { env, progress ->
-            translationManager.flush(env, progress)
-        }.reportErrors(EclipseScoutBundle.message("error.saving.translations"))
-
         /**
          * Updates the view model with the events given
-         * @return The affected model row indices
+         * @return The model row indices which were added or changed
          */
         private fun updateViewModel(doFullReload: Boolean, events: List<TranslationManagerEvent>): List<Int> {
             if (doFullReload) {
@@ -269,14 +257,13 @@ class NlsTableModel(val translationManager: TranslationManager, val project: Pro
             index
         } ?: -1
 
-        private fun translationsRemoved(event: TranslationManagerEvent) = event.translation().getOrNull()?.let {
-            val index = rowForTranslationWithKey(it.key())
-            if (index < 0) {
-                return@let -1
+        private fun translationsRemoved(event: TranslationManagerEvent): Int {
+            val index = rowForTranslationWithKey(event.translation().getOrNull()?.key())
+            if (index >= 0) {
+                translations().removeAt(index)
+                fireTableRowsDeleted(index, index)
             }
-            translations().removeAt(index)
-            fireTableRowsDeleted(index, index)
-            index
-        } ?: -1
+            return -1 // the row does not exist anymore
+        }
     }
 }

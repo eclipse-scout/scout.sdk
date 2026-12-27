@@ -48,14 +48,17 @@ public class PropertiesTranslationStore implements IEditableTranslationStore {
   private final Map<String, TranslationEntry> m_translations;
   private final Map<Language, ITranslationPropertiesFile> m_files;
   private final Set<ITranslationPropertiesFile> m_newFiles;
+  private final Set<ITranslationPropertiesFile> m_newFilesOfLastFlush;
   private boolean m_isEditable;
   private boolean m_isDirty;
+  private boolean m_isFlushed; // true if the last flush had something to write
 
   public PropertiesTranslationStore(PropertiesTextProviderService svc) {
     m_svc = Ensure.notNull(svc);
     m_translations = new HashMap<>();
     m_files = new HashMap<>();
     m_newFiles = new HashSet<>();
+    m_newFilesOfLastFlush = new HashSet<>();
     m_encoding = StandardCharsets.UTF_8;
   }
 
@@ -92,6 +95,7 @@ public class PropertiesTranslationStore implements IEditableTranslationStore {
       }
     }
     setDirty(false);
+    m_isFlushed = false;
     m_isEditable = isEditable;
   }
 
@@ -206,14 +210,29 @@ public class PropertiesTranslationStore implements IEditableTranslationStore {
 
   @Override
   public void flush(IEnvironment env, IProgress progress) {
+    m_isFlushed = false;
     if (!isDirty()) {
       return;
     }
+    m_isFlushed = true;
+    m_newFilesOfLastFlush.clear();
     for (var f : translationFiles().values()) {
       f.flush(env, progress);
     }
+    m_newFilesOfLastFlush.addAll(m_newFiles);
     m_newFiles.clear();
     setDirty(false);
+  }
+
+  @Override
+  public void flushFailed() {
+    if (!m_isFlushed) {
+      return;
+    }
+    m_isFlushed = false;
+    translationFiles().values().forEach(ITranslationPropertiesFile::flushFailed);
+    m_newFiles.addAll(m_newFilesOfLastFlush);
+    setDirty(true);
   }
 
   protected void throwIfReadOnly() {

@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2023 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -84,4 +84,10 @@ public interface IEditableTranslationStore extends ITranslationStore {
    *           if this store is not editable ({@link #isEditable()}).
    */
   void flush(IEnvironment env, IProgress progress);
+
+  /**
+   * Must be called if the content written by the last {@link #flush(IEnvironment, IProgress)} did not reach the data
+   * source. The store is dirty again and the next flush writes the same changes again.
+   */
+  void flushFailed();
 }
