@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2023 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -33,7 +33,7 @@ class OrderAnnotation private constructor(psiClass: PsiClass, psiAnnotation: Psi
     }
 
     fun value(): Double = m_value.computeIfAbsentAndGet {
-        val valueElementName = scoutApi.ClassId().valueElementName()
+        val valueElementName = scoutApi.Order().valueElementName()
         computeInReadAction(project) {
             psiAnnotation.findAttributeValue(valueElementName)
                     ?.valueAs(Number::class.java)

@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2023 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -54,15 +54,10 @@ abstract class AbstractClassAnnotation protected constructor(val psiClass: PsiCl
     }
 
     protected fun <T> PsiAnnotationMemberValue.valueAs(type: Class<T>): T? {
-        var computedValue: Any? = null
-
-        if (this is PsiLiteral) {
-            computedValue = value
-        } else if (this is PsiReference) {
-            val target = resolve()
-            if (target is PsiVariable) {
-                computedValue = target.computeConstantValue()
-            }
+        val computedValue = when (this) {
+            is PsiLiteral -> value // no resolve required
+            is PsiExpression -> JavaPsiFacade.getInstance(project).constantEvaluationHelper.computeConstantExpression(this)
+            else -> null
         }
         @Suppress("UNCHECKED_CAST")
         return if (type.isInstance(computedValue)) computedValue as T else null

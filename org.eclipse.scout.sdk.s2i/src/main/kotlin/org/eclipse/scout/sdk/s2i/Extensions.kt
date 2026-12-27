@@ -39,7 +39,6 @@ import com.intellij.psi.util.parentsOfType
 import com.intellij.util.CollectionQuery
 import com.intellij.util.PathUtil
 import com.intellij.util.Query
-import com.intellij.util.containers.stream
 import org.eclipse.scout.sdk.core.java.JavaTypes
 import org.eclipse.scout.sdk.core.java.apidef.ITypeNameSupplier
 import org.eclipse.scout.sdk.core.java.model.api.IJavaEnvironment
@@ -54,9 +53,6 @@ import org.eclipse.scout.sdk.core.s.nls.properties.EditableTranslationFile
 import org.eclipse.scout.sdk.core.s.nls.properties.PropertiesTranslationStore
 import org.eclipse.scout.sdk.core.s.nls.properties.ReadOnlyTranslationFile
 import org.eclipse.scout.sdk.core.util.Strings
-import org.eclipse.scout.sdk.core.util.visitor.IBreadthFirstVisitor
-import org.eclipse.scout.sdk.core.util.visitor.TreeTraversals
-import org.eclipse.scout.sdk.core.util.visitor.TreeVisitResult
 import org.eclipse.scout.sdk.s2i.environment.IdeaEnvironment
 import org.eclipse.scout.sdk.s2i.environment.IdeaEnvironment.Factory.computeInReadAction
 import org.eclipse.scout.sdk.s2i.environment.IdeaProgress
@@ -64,8 +60,6 @@ import org.eclipse.scout.sdk.s2i.environment.model.JavaEnvironmentWithIdea
 import org.eclipse.scout.sdk.s2i.util.ApiHelper
 import java.nio.file.Path
 import java.nio.file.Paths
-import java.util.function.Function
-import java.util.stream.Stream
 
 /**
  * @return The [PsiClass] corresponding to this [IType].
@@ -302,16 +296,6 @@ fun VirtualFile.containingSourceFolder(project: Project) = containingModule(proj
  */
 fun Module.moduleDirPath(): Path = guessModuleDir()?.resolveLocalPath() ?: Paths.get(ModuleUtilCore.getModuleDirPath(this))
 
-/**
- * Executes the given [IBreadthFirstVisitor] on all super classes. The starting [PsiClass] is visited as well.
- * @param visitor The [IBreadthFirstVisitor] to execute.
- * @return The result from the last call to the visitor.
- */
-fun PsiClass.visitSupers(visitor: IBreadthFirstVisitor<PsiClass>): TreeVisitResult {
-    val supplier: Function<PsiClass, Stream<out PsiClass>> = Function { a -> a.supers.stream() }
-    return TreeTraversals.create(visitor, supplier).traverse(this)
-}
-
 fun PsiClass.isInstanceOf(typeNameSupplier: ITypeNameSupplier) = isInstanceOf(typeNameSupplier.fqn())
 
 /**
@@ -320,13 +304,7 @@ fun PsiClass.isInstanceOf(typeNameSupplier: ITypeNameSupplier) = isInstanceOf(ty
  * @return true if this [PsiClass] is instanceof at least one of the names given.
  */
 fun PsiClass.isInstanceOf(vararg parentFqn: String): Boolean = computeInReadAction(project) {
-    val visitor: IBreadthFirstVisitor<PsiClass> = IBreadthFirstVisitor { element, _, _ ->
-        if (parentFqn.contains(element.qualifiedName))
-            TreeVisitResult.TERMINATE
-        else
-            TreeVisitResult.CONTINUE
-    }
-    visitSupers(visitor) == TreeVisitResult.TERMINATE
+    parentFqn.any { InheritanceUtil.isInheritor(this, it) }
 }
 
 /**
