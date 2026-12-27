@@ -37,6 +37,8 @@ class ScoutSettingsTest : BasePlatformTestCase() {
             assertFalse(settings.isModified)
             assertTrue(ScoutSettingsHelper.isAutoCreateClassIdAnnotations(project))
             assertEquals("it", ScoutSettingsHelper.getTranslationLanguage(project).locale().toString())
+            ScoutSettingsHelper.setTranslationLanguage(project, null)
+            assertFalse("null" == ScoutSettingsHelper.getTranslationLanguage(project).locale().toString())
         } finally {
             settings.disposeUIResources()
             ScoutSettingsHelper.setAutoCreateClassIdAnnotations(project, false)

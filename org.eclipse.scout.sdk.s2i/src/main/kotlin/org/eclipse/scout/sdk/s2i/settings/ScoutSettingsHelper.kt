@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2025 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -49,7 +49,7 @@ object ScoutSettingsHelper {
     }
 
     fun setTranslationLanguage(project: Project, language: Language?) {
-        val name = language?.locale().toString()
+        val name = language?.locale()?.toString()
         val oldName = getTranslationLanguage(project).locale().toString()
         changeProperty(projectSettings(project), ScoutSettings.KEY_TRANSLATION_DEFAULT_LANG, oldName, name)
     }
