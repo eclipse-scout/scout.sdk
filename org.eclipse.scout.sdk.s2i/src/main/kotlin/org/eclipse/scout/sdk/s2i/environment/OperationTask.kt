@@ -30,8 +30,12 @@ open class OperationTask(title: String, project: Project, private val m_transact
     private val m_progress = FinalValue<ProgressIndicator>()
     private val m_listeners = EventListenerList()
 
+    @Volatile
+    private var m_canceled = false
+
     override fun run(indicator: ProgressIndicator) {
         m_progress.setIfAbsent(indicator)
+        if (m_canceled) indicator.cancel()
         indicator.checkCanceled()
         val start = System.currentTimeMillis()
         val scoutProgress = indicator.toScoutProgress()
@@ -52,9 +56,16 @@ open class OperationTask(title: String, project: Project, private val m_transact
         SdkLog.debug("Task '{}' finished after {}ms.", title, System.currentTimeMillis() - start)
     }
 
-    fun cancel(): Boolean = m_progress.opt().getOrNull()
-        ?.let { it.cancel(); true }
-        ?: false
+    /**
+     * Cancels this task. If it has not been started yet, it is canceled as soon as it starts.
+     * @return true if the task was already started
+     */
+    fun cancel(): Boolean {
+        m_canceled = true
+        val progress = m_progress.opt().getOrNull() ?: return false
+        progress.cancel()
+        return true
+    }
 
     fun schedule() = schedule<Unit>()
 

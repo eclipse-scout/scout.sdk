@@ -68,6 +68,17 @@ class OperationTaskTest : BasePlatformTestCase() {
         Assertions.assertThrows(CancellationException::class.java) { f.awaitDoneThrowingOnErrorOrCancel() }
     }
 
+    fun testOperationCanceledBeforeStart() {
+        for (hidden in listOf(true, false)) {
+            val executed = AtomicBoolean()
+            val t = OperationTask("Test", project) { executed.set(true) }
+            assertFalse(t.cancel())
+            val f = t.schedule<Unit>(hidden = hidden)
+            Assertions.assertThrows(CancellationException::class.java) { f.awaitDoneThrowingOnErrorOrCancel() }
+            assertFalse(executed.get())
+        }
+    }
+
     fun testOperationCanceledAfterFinish() {
         val t = OperationTask("Test", project) {}
         t.schedule<Any>().awaitDoneThrowingOnErrorOrCancel()
