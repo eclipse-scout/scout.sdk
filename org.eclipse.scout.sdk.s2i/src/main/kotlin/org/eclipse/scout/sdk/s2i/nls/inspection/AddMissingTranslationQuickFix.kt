@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2025 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -51,6 +51,8 @@ class AddMissingTranslationQuickFix(val key: String) : LocalQuickFix {
     val quickFixName = message("add.missing.translation")
 
     override fun getFamilyName(): String = quickFixName
+
+    override fun startInWriteAction() = false
 
     override fun applyFix(project: Project, descriptor: ProblemDescriptor) {
         applyFix(descriptor.psiElement)

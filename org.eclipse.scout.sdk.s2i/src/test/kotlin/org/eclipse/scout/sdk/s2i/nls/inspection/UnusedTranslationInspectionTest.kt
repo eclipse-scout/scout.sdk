@@ -14,53 +14,54 @@
 package org.eclipse.scout.sdk.s2i.nls.inspection
 
 import com.intellij.analysis.AnalysisScope
-import com.intellij.codeInspection.ex.GlobalInspectionToolWrapper
+import com.intellij.codeInspection.CommonProblemDescriptor
+import com.intellij.codeInspection.InspectionManager
+import com.intellij.codeInspection.ProblemDescriptionsProcessor
+import com.intellij.codeInspection.reference.RefEntity
 import com.intellij.testFramework.IndexingTestUtil
-import com.intellij.testFramework.InspectionTestUtil
-import com.intellij.testFramework.createGlobalContextForTool
-import org.eclipse.scout.sdk.core.s.nls.Translations
-import org.eclipse.scout.sdk.s2i.AbstractTestCaseWithRunningClasspathModule
+import com.intellij.testFramework.PlatformTestUtil
 import org.eclipse.scout.sdk.s2i.EclipseScoutBundle.message
-import org.eclipse.scout.sdk.s2i.nls.IdeaTranslationStoreSupplier
+import org.eclipse.scout.sdk.s2i.nls.AbstractTranslationFileTest
+import org.eclipse.scout.sdk.s2i.refreshTempDir
+import java.nio.file.Files
+import java.nio.file.Path
 
-class UnusedTranslationInspectionTest : AbstractTestCaseWithRunningClasspathModule() {
+class UnusedTranslationInspectionTest : AbstractTranslationFileTest() {
 
-    private val m_supplier = IdeaTranslationStoreSupplier()
-
-    override fun setUp() {
-        super.setUp()
-        Translations.registerStoreSupplier(m_supplier)
-    }
-
-    override fun tearDown() {
-        try {
-            Translations.removeStoreSupplier(m_supplier)
-        } finally {
-            super.tearDown()
-        }
-    }
-
-    fun testFindsUnusedKeyOnly() {
-        myFixture.addFileToProject("texts/Texts.properties", "usedKey=a\nunusedKey=b\n")
-        myFixture.addClass(
-            """
-            package texts;
-            public class MyTextProviderService extends org.eclipse.scout.rt.platform.text.AbstractDynamicNlsTextProviderService {
-              @Override
-              public String getDynamicNlsBaseName() {
-                return "texts.Texts";
-              }
-            }
-            """.trimIndent()
-        )
+    fun testFindsAndRemovesUnusedKeysOnly() {
+        createTranslations("usedKey=a\nunusedKey=b\notherUnusedKey=c\n")
         myFixture.addClass("package texts; class User { String s = org.eclipse.scout.rt.platform.text.TEXTS.get(\"usedKey\"); }")
         IndexingTestUtil.waitUntilIndexesAreReady(project)
 
-        val wrapper = GlobalInspectionToolWrapper(UnusedTranslationInspection())
-        val scope = AnalysisScope(project)
-        val context = createGlobalContextForTool(scope, project, listOf(wrapper))
-        InspectionTestUtil.runTool(wrapper, scope, context)
-        val problems = context.getPresentation(wrapper).problemDescriptors.map { it.descriptionTemplate }
-        assertEquals(listOf(message("translation.x.not.used", "unusedKey")), problems)
+        val problems = runInspection()
+        assertEquals(setOf("unusedKey", "otherUnusedKey").map { message("translation.x.not.used", it) }.toSet(), problems.map { it.descriptionTemplate }.toSet())
+
+        var viewsRefreshed = false
+        val quickFix = problems.first().fixes!!.first() as RemoveUnusedTranslationQuickFix
+        assertFalse(quickFix.startInWriteAction())
+        quickFix.applyFix(project, problems, emptyList()) { viewsRefreshed = true }
+        PlatformTestUtil.waitWithEventsDispatching("Quick fix not completed", { viewsRefreshed }, 20)
+        assertEquals(setOf("usedKey"), storedKeys())
+    }
+
+    fun testUnreadableFileIsSkipped() {
+        createTranslations("unusedKey=a\n")
+        val link = Path.of(myFixture.tempDirPath, "broken.js")
+        Files.createSymbolicLink(link, link.resolveSibling("missing.js"))
+        refreshTempDir(myFixture)
+        IndexingTestUtil.waitUntilIndexesAreReady(project)
+        assertEquals(listOf(message("translation.x.not.used", "unusedKey")), runInspection().map { it.descriptionTemplate })
+    }
+
+    private fun runInspection(): Array<CommonProblemDescriptor> {
+        val problems = ArrayList<CommonProblemDescriptor>()
+        val processor = object : ProblemDescriptionsProcessor {
+            override fun addProblemElement(refEntity: RefEntity?, vararg descriptors: CommonProblemDescriptor) {
+                problems.addAll(descriptors)
+            }
+        }
+        val inspectionManager = InspectionManager.getInstance(project)
+        UnusedTranslationInspection().runInspection(AnalysisScope(project), inspectionManager, inspectionManager.createNewGlobalContext(), processor)
+        return problems.toTypedArray()
     }
 }

@@ -33,6 +33,7 @@ import org.eclipse.scout.sdk.s2i.environment.IdeaEnvironment
 import org.eclipse.scout.sdk.s2i.environment.IdeaEnvironment.Factory.callInIdeaEnvironmentSync
 import org.eclipse.scout.sdk.s2i.environment.IdeaEnvironment.Factory.computeInReadAction
 import org.eclipse.scout.sdk.s2i.environment.IdeaProgress
+import java.io.IOException
 import java.nio.file.Path
 import java.nio.file.Paths
 import kotlin.jvm.optionals.getOrNull
@@ -65,7 +66,12 @@ open class UnusedTranslationInspection : GlobalInspectionTool() {
         ProgressManager.getInstance().progressIndicator?.text = message("searching.in.x", filePath)
         val queryInput = FileQueryInput(filePath, modulePaths) { file.contentAsText() }
         val query = TranslationKeysQuery()
-        query.searchIn(queryInput)
+        try {
+            query.searchIn(queryInput)
+        } catch (e: IOException) {
+            SdkLog.warning("Cannot read file '{}'. Translation keys used in this file are not detected.", filePath, e)
+            return true
+        }
         query.keysFound().forEach {
             unusedKeys.remove(it)
         }
