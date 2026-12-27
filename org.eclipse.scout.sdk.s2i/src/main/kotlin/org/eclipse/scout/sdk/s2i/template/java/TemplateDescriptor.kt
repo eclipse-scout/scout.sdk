@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2023 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -40,7 +40,7 @@ class TemplateDescriptor(val id: String, private val m_resourceLoader: ClassLoad
     private var m_superClassInfo: SuperClassInfo? = null
     private var m_orderDefinitionType: String? = null
     private val m_source = FinalValue<String>()
-    private var m_innerTypeGetterInfos = LinkedHashSet<InnerTypeGetterInfo>()
+    private val m_innerTypeGetterInfos = LinkedHashSet<InnerTypeGetterInfo>()
     private val m_variables = HashMap<String, (TemplateEngine) -> VariableDescriptor?>()
     private val m_alias = HashSet<String>()
 

@@ -11,6 +11,7 @@ package org.eclipse.scout.sdk.s2i.template.java
 
 import com.intellij.openapi.module.Module
 import com.intellij.psi.PsiClass
+import com.intellij.psi.SmartPsiElementPointer
 import org.eclipse.scout.sdk.core.java.JavaTypes
 import org.eclipse.scout.sdk.core.java.JavaUtils
 import org.eclipse.scout.sdk.core.java.apidef.Api
@@ -28,7 +29,7 @@ import kotlin.jvm.optionals.getOrNull
 
 class TemplateEngine(val templateDescriptor: TemplateDescriptor, val context: TemplateContext) {
 
-    data class TemplateContext(val declaringClass: PsiClass, val module: Module, val scoutApi: IScoutApi, val fileInsertPosition: Int)
+    data class TemplateContext(val declaringClass: PsiClass, val module: Module, val scoutApi: IScoutApi, val fileInsertPosition: Int, val superClasses: List<SmartPsiElementPointer<PsiClass>>)
 
     companion object {
         const val VALUE_OPTION_BOX = "box"

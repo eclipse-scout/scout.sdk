@@ -24,6 +24,8 @@ import com.intellij.openapi.command.WriteCommandAction.writeCommandAction
 import com.intellij.openapi.command.undo.UndoManager
 import com.intellij.openapi.editor.Document
 import com.intellij.openapi.editor.Editor
+import com.intellij.openapi.module.Module
+import com.intellij.openapi.progress.ProgressManager
 import com.intellij.openapi.util.Conditions.alwaysTrue
 import com.intellij.psi.*
 import com.intellij.psi.codeStyle.CodeStyleSettingsManager
@@ -37,7 +39,9 @@ import org.eclipse.scout.sdk.core.log.SdkLog
 import org.eclipse.scout.sdk.core.s.java.apidef.IScoutApi
 import org.eclipse.scout.sdk.core.util.Ensure.newFail
 import org.eclipse.scout.sdk.core.util.Strings
+import org.eclipse.scout.sdk.s2i.EclipseScoutBundle.message
 import org.eclipse.scout.sdk.s2i.containingModule
+import org.eclipse.scout.sdk.s2i.environment.IdeaEnvironment.Factory.computeInReadAction
 import org.eclipse.scout.sdk.s2i.findTypeByName
 import org.eclipse.scout.sdk.s2i.isInstanceOf
 import org.eclipse.scout.sdk.s2i.template.TemplateHelper
@@ -47,16 +51,34 @@ import org.eclipse.scout.sdk.s2i.template.TemplateHelper
  */
 class TemplateInsertHandler(val templateDescriptor: TemplateDescriptor, val scoutApi: IScoutApi, val prefix: CharSequence) : InsertHandler<LookupElement> {
 
-    private lateinit var m_engine: TemplateEngine
     private var m_insertPos: Int = -1
 
     override fun handleInsert(context: InsertionContext, item: LookupElement) {
-        val editor = context.editor
         val declaringClass = item.getObject() as PsiClass
-        val containingModule = declaringClass.containingModule() ?: return
-        m_engine = TemplateEngine(templateDescriptor, TemplateEngine.TemplateContext(declaringClass, containingModule, scoutApi, editor.caretModel.offset))
+        context.laterRunnable = Runnable { insertTemplate(declaringClass, context.editor) } // modal progress must not be shown within the completion
+    }
 
-        startTemplateWithTempSettings(buildTemplate(), editor)
+    private fun insertTemplate(declaringClass: PsiClass, editor: Editor) {
+        if (editor.isDisposed || !declaringClass.isValid) return
+        val containingModule = declaringClass.containingModule() ?: return
+        val superClasses = findSuperClasses(containingModule) ?: return
+        val engine = TemplateEngine(templateDescriptor, TemplateEngine.TemplateContext(declaringClass, containingModule, scoutApi, editor.caretModel.offset, superClasses))
+        startTemplateWithTempSettings(buildTemplate(engine), editor)
+    }
+
+    /**
+     * @return The super classes available for the template or null if the search was canceled by the user.
+     */
+    private fun findSuperClasses(module: Module): List<SmartPsiElementPointer<PsiClass>>? {
+        val superClassInfo = templateDescriptor.superClassInfo() ?: return emptyList()
+        val project = module.project
+        var result: List<SmartPsiElementPointer<PsiClass>>? = null
+        val completed = ProgressManager.getInstance().runProcessWithProgressSynchronously({
+            result = computeInReadAction(project, progress = ProgressManager.getInstance().progressIndicator) {
+                DescendantAbstractClassesExpression.findDescendants(module, superClassInfo.baseFqn, superClassInfo.defaultValue)
+            }
+        }, message("search.super.classes"), true, project)
+        return result.takeIf { completed }
     }
 
     /**
@@ -84,8 +106,8 @@ class TemplateInsertHandler(val templateDescriptor: TemplateDescriptor, val scou
         })
     }
 
-    private fun buildTemplate(): TemplateImpl {
-        val source = m_engine.buildTemplate()
+    private fun buildTemplate(engine: TemplateEngine): TemplateImpl {
+        val source = engine.buildTemplate()
         val template = TemplateImpl(templateDescriptor.id, source, "Scout")
         template.id = this.templateDescriptor.id
         template.description = templateDescriptor.description()
@@ -94,19 +116,23 @@ class TemplateInsertHandler(val templateDescriptor: TemplateDescriptor, val scou
         template.isDeactivated = false
         template.isToIndent = true
         template.setValue(Template.Property.USE_STATIC_IMPORT_IF_POSSIBLE, false)
-        TemplateImplUtil.parseVariableNames(source).forEach { addVariable(it, template) }
+        TemplateImplUtil.parseVariableNames(source).forEach { addVariable(it, template, engine) }
         SdkLog.debug("Template '{}' created.", (template as Template).string) // getString() calls parseSegments internally which is no public API but required here
         return template
     }
 
-    private fun addVariable(name: String, target: TemplateImpl) {
+    private fun addVariable(name: String, target: TemplateImpl, engine: TemplateEngine) {
         // com.intellij.codeInsight.Template internal variables (like "END")
         if (TemplateImpl.INTERNAL_VARS_SET.contains(name)) {
             return
         }
 
         val adapter = templateDescriptor.variable(name) ?: throw newFail("Variable '{}' is used in the template source but not declared in the template descriptor.", name)
-        val descriptor = adapter(m_engine) ?: return
+        val descriptor = adapter(engine) ?: return
+        if (descriptor.templateExpression != null) {
+            target.addVariable(descriptor.name, descriptor.templateExpression, descriptor.templateExpression, true)
+            return
+        }
         target.addVariable(descriptor.name, descriptor.expression, descriptor.defaultValueExpression, true)
     }
 
@@ -162,6 +188,7 @@ class TemplateInsertHandler(val templateDescriptor: TemplateDescriptor, val scou
             if (UndoManager.getInstance(project).isUndoInProgress) return
             val document = m_editor.document
             val psiDocumentManager = PsiDocumentManager.getInstance(project)
+            psiDocumentManager.commitDocument(document)
             val file = psiDocumentManager.getPsiFile(document) ?: return
             val element = file.findElementAt(insertPos) ?: return
             val createdClass = PsiTreeUtil.getParentOfType(element, PsiClass::class.java) ?: return
@@ -182,7 +209,6 @@ class TemplateInsertHandler(val templateDescriptor: TemplateDescriptor, val scou
 
             JavaCodeStyleManager.getInstance(project).shortenClassReferences(innerTypeGetter)
             writeCommandAction(project).run(ThrowableRunnable<RuntimeException> {
-                psiDocumentManager.commitDocument(document)
                 if (anchorInfo == null) {
                     innerTypeGetterContainer.add(innerTypeGetter)
                 } else {
