@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2023 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -22,7 +22,7 @@ import org.eclipse.scout.sdk.s2i.environment.IdeaProgress
 object ApiHelper {
 
     fun requireScoutApiFor(context: PsiElement, environment: IdeaEnvironment? = null) = scoutApiFor(context, environment)
-            ?: throw newFail("Cannot find a module for context element: {}", context)
+            ?: throw newFail("Cannot find the Scout API for context element: {}", context)
 
     fun scoutApiFor(context: PsiElement, environment: IdeaEnvironment? = null) = context.containingModule()
             ?.let { scoutApiFor(it, environment) }
@@ -40,8 +40,6 @@ object ApiHelper {
         return createApiFor(module, api, environment)
     }
 
-    private fun <T : IApiSpecification> createApiFor(module: Module, api: Class<T>, environment: IdeaEnvironment): T? {
-        val env = environment.toScoutJavaEnvironment(module) ?: throw newFail("Module '{}' is no Java module.", module.name)
-        return env.api(api).orElse(null)
-    }
+    private fun <T : IApiSpecification> createApiFor(module: Module, api: Class<T>, environment: IdeaEnvironment): T? =
+        environment.toScoutJavaEnvironment(module)?.api(api)?.orElse(null)
 }
