@@ -15,8 +15,13 @@ import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.components.PathMacroManager
 import com.intellij.openapi.module.ModuleManager
 import com.intellij.openapi.project.Project
-import com.intellij.openapi.util.Disposer
 import com.intellij.openapi.vfs.encoding.EncodingProjectManager
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.job
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.plus
 import org.eclipse.scout.sdk.core.log.SdkLog
 import org.eclipse.scout.sdk.core.s.java.apidef.IScoutApi
 import org.eclipse.scout.sdk.core.util.Ensure.newFail
@@ -37,23 +42,35 @@ import java.util.UUID
 /**
  * Applies IDE settings required for Scout. Only active if Scout is found in the project.
  */
-class ScoutIdeSettingsUpdater(val mavenManager: MavenProjectsManager) : MavenProjectsManager.Listener, Disposable {
-    init {
-        // in case the manager is already active when the startup activity is executed (then the 'activated' event will not be fired anymore)
-        updateScoutDependentSettings()
+class ScoutIdeSettingsUpdater(val mavenManager: MavenProjectsManager, parentScope: CoroutineScope) : MavenProjectsManager.Listener, Disposable {
+
+    companion object {
+        /**
+         * Sets the project encoding (including .properties files) to UTF-8.
+         * Can be removed as soon as UTF-8 is the default for .properties files in IntelliJ.
+         */
+        fun applyScoutEncodings(project: Project) {
+            val encodingManager = EncodingProjectManager.getInstance(project)
+            encodingManager.defaultCharsetName = StandardCharsets.UTF_8.name()
+            encodingManager.setDefaultCharsetForPropertiesFiles(null, StandardCharsets.UTF_8)
+            encodingManager.setNative2AsciiForPropertiesFiles(null, false)
+        }
     }
 
-    override fun activated() {
-        updateScoutDependentSettings()
-    }
+    private val m_coroutineScope = parentScope + SupervisorJob(parentScope.coroutineContext.job)
 
-    override fun projectImportCompleted() {
-        updateScoutDependentSettings()
-    }
+    override fun activated() = scheduleUpdate()
 
-    private fun updateScoutDependentSettings() {
-        if (mavenManager.hasProjects()) {
-            update(mavenManager.project)
+    override fun projectImportCompleted() = scheduleUpdate()
+
+    /**
+     * Applies the settings asynchronously
+     */
+    fun scheduleUpdate() {
+        m_coroutineScope.launch {
+            if (mavenManager.hasProjects()) {
+                update(mavenManager.project)
+            }
         }
     }
 
@@ -65,34 +82,14 @@ class ScoutIdeSettingsUpdater(val mavenManager: MavenProjectsManager) : MavenPro
                     .firstNotNullOfOrNull { ApiHelper.scoutApiFor(it, env) }
             } ?: return // no Scout module in project
 
-            applyScoutDefaultEncodings(project)
+            invokeLater(project) { applyScoutEncodings(project) }
             applyScoutEcjSettings(project, scoutApi)
         } catch (e: Throwable) {
-            SdkLog.warning("Error detecting Scout version of project '{}'.", project.name, e)
+            SdkLog.warning("Error applying Scout IDE settings to project '{}'.", project.name, e)
         }
     }
 
-    /**
-     * Sets Project encoding to UTF-8.
-     * Automatically sets encoding for .properties files according to Scout version found in project.
-     * Can be removed as soon as UTF-8 is the default for .properties files in IntelliJ.
-     */
-    private fun applyScoutDefaultEncodings(project: Project) {
-        try {
-            val encodingManager = EncodingProjectManager.getInstance(project)
-            ApplicationManager.getApplication().invokeLater {
-                try {
-                    encodingManager.defaultCharsetName = StandardCharsets.UTF_8.name()
-                    encodingManager.setDefaultCharsetForPropertiesFiles(null, StandardCharsets.UTF_8)
-                    encodingManager.setNative2AsciiForPropertiesFiles(null, false)
-                } catch (e: Throwable) {
-                    SdkLog.warning("Error applying Scout encoding settings.", e)
-                }
-            }
-        } catch (e: Throwable) {
-            SdkLog.warning("Error applying Scout encoding settings.", e)
-        }
-    }
+    private fun invokeLater(project: Project, task: () -> Unit) = ApplicationManager.getApplication().invokeLater(task, project.disposed)
 
     /**
      * Automatically configures the correct ecj path for Scout.
@@ -101,18 +98,9 @@ class ScoutIdeSettingsUpdater(val mavenManager: MavenProjectsManager) : MavenPro
      * Also required to have the same ECJ in IntelliJ as in the Maven build for the corresponding Scout version.
      */
     private fun applyScoutEcjSettings(project: Project, scoutApi: IScoutApi) {
-        try {
-            val eclipseCompilerOptions = EclipseCompilerConfiguration.getOptions(project, EclipseCompilerConfiguration::class.java)
-            val ecjPath = getEcjPathFor(scoutApi, project)
-            ApplicationManager.getApplication().invokeLater {
-                try {
-                    eclipseCompilerOptions.ECJ_TOOL_PATH = ecjPath
-                } catch (e: Throwable) {
-                    SdkLog.warning("Error writing ECJ compiler path.", e)
-                }
-            }
-        } catch (e: Throwable) {
-            SdkLog.warning("Error writing ECJ compiler path.", e)
+        val ecjPath = getEcjPathFor(scoutApi, project)
+        invokeLater(project) {
+            EclipseCompilerConfiguration.getOptions(project, EclipseCompilerConfiguration::class.java).ECJ_TOOL_PATH = ecjPath
         }
     }
 
@@ -151,7 +139,5 @@ class ScoutIdeSettingsUpdater(val mavenManager: MavenProjectsManager) : MavenPro
         return PathMacroManager.getInstance(project).expandPath(if (isQuoted) prop.substring(1, prop.length - 1) else prop)
     }
 
-    override fun dispose() {
-        Disposer.dispose(this) // removes me as listener if present
-    }
+    override fun dispose() = m_coroutineScope.cancel()
 }

@@ -13,13 +13,21 @@ import com.intellij.openapi.Disposable
 import com.intellij.openapi.components.Service
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.Disposer
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.plus
 import org.eclipse.scout.sdk.s2i.settings.ScoutSettings
 import org.eclipse.scout.sdk.s2i.settings.ScoutSettingsHelper
 import org.eclipse.scout.sdk.s2i.settings.SettingsChangedListener
 import org.jetbrains.idea.maven.project.MavenProjectsManager
 
 @Service(Service.Level.PROJECT)
-class AutoUpdateIdeSettingsListener(val project: Project) : SettingsChangedListener, Disposable {
+class AutoUpdateIdeSettingsListener(val project: Project, coroutineScope: CoroutineScope) : SettingsChangedListener, Disposable {
+
+    /**
+     * Executes at most one update at a time
+     */
+    private val m_updateScope = coroutineScope + Dispatchers.IO.limitedParallelism(1)
 
     private var m_listener: ScoutIdeSettingsUpdater? = null
 
@@ -34,7 +42,6 @@ class AutoUpdateIdeSettingsListener(val project: Project) : SettingsChangedListe
     }
 
     override fun dispose() {
-        Disposer.dispose(this)
         ScoutSettingsHelper.removeListener(this)
         disable()
     }
@@ -56,14 +63,15 @@ class AutoUpdateIdeSettingsListener(val project: Project) : SettingsChangedListe
             if (currentListener != null) return // already enabled
 
             val mavenManager = MavenProjectsManager.getInstance(project)
-            val newListener = ScoutIdeSettingsUpdater(mavenManager)
+            val newListener = ScoutIdeSettingsUpdater(mavenManager, m_updateScope)
             mavenManager.addManagerListener(newListener, newListener)
             m_listener = newListener
+            newListener.scheduleUpdate() // the 'activated' event is not fired anymore if the manager is already active
         }
     }
 
     fun disable() = synchronized(this) {
-        m_listener?.dispose() // will remove it from the Maven manager
+        m_listener?.let { Disposer.dispose(it) } // will remove it from the Maven manager
         m_listener = null
     }
 }
