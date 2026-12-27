@@ -49,14 +49,15 @@ open class UnusedTranslationInspection : GlobalInspectionTool() {
             AnalysisScope(project).accept { removeKeysFoundIn(it, modulePath, unusedKeys) } // always search the whole project for keys of selected scope
             if (unusedKeys.isNotEmpty()) {
                 val psiManager = PsiManager.getInstance(project)
-                unusedKeys.entries.groupBy({ it.value }, { it.key }).forEach { createProblems(it.key, it.value, psiManager, manager, globalContext, problemDescriptionsProcessor) }
+                val unusedKeysByStore = unusedKeys.flatMap { (key, stores) -> stores.map { it to key } }.groupBy({ it.first }, { it.second })
+                unusedKeysByStore.forEach { createProblems(it.key, it.value, psiManager, manager, globalContext, problemDescriptionsProcessor) }
             }
         } catch (e: Exception) {
             SdkLog.error("Unused translation inspection failed.", e)
         }
     }
 
-    private fun removeKeysFoundIn(file: VirtualFile, modulePaths: Path, unusedKeys: MutableMap<String, ITranslationStore>): Boolean {
+    private fun removeKeysFoundIn(file: VirtualFile, modulePaths: Path, unusedKeys: MutableMap<String, out List<ITranslationStore>>): Boolean {
         ProgressManager.checkCanceled()
         if (file.isDirectory) return true
         if (!file.isValid || !file.isInLocalFileSystem) return true
@@ -94,13 +95,13 @@ open class UnusedTranslationInspection : GlobalInspectionTool() {
         processor.addProblemElement(GlobalInspectionContextUtil.retrieveRefElement(psiFile, context), problem)
     }
 
-    protected fun getAllTranslationKeysIn(scope: SearchScope, project: Project): MutableMap<String, ITranslationStore> {
+    protected fun getAllTranslationKeysIn(scope: SearchScope, project: Project): MutableMap<String, out List<ITranslationStore>> {
         return callInIdeaEnvironmentSync(project, IdeaProgress.currentOrEmpty()) { e, p ->
             getAllTranslationKeysIn(scope, project, e, p)
         }
     }
 
-    protected fun getAllTranslationKeysIn(scope: SearchScope, project: Project, env: IdeaEnvironment, progress: IProgress) = ScoutApi.allKnown().asSequence()
+    protected fun getAllTranslationKeysIn(scope: SearchScope, project: Project, env: IdeaEnvironment, progress: IProgress): MutableMap<String, out List<ITranslationStore>> = ScoutApi.allKnown().asSequence()
         .map { it.AbstractDynamicNlsTextProviderService().fqn() }
             .distinct()
             .flatMap { project.findTypesByName(it) }
@@ -110,7 +111,7 @@ open class UnusedTranslationInspection : GlobalInspectionTool() {
             .mapNotNull { Translations.createStore(it, progress).orElse(null) }
             .filter { it.isEditable }
             .flatMap { store -> store.keys().asSequence().map { it to store } }
-            .toMap(HashMap<String, ITranslationStore>())
+            .groupByTo(HashMap(), { it.first }, { it.second })
 
     override fun isGraphNeeded() = false
 

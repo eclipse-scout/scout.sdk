@@ -44,6 +44,26 @@ class UnusedTranslationInspectionTest : AbstractTranslationFileTest() {
         assertEquals(setOf("usedKey"), storedKeys())
     }
 
+    fun testUnusedKeyInSeveralStores() {
+        createTranslations("unusedKey=a\n")
+        myFixture.addFileToProject("other/Texts.properties", "unusedKey=b\n")
+        myFixture.addClass(
+            """
+            package other;
+            public class OtherTextProviderService extends org.eclipse.scout.rt.platform.text.AbstractDynamicNlsTextProviderService {
+              @Override
+              public String getDynamicNlsBaseName() {
+                return "other.Texts";
+              }
+            }
+            """.trimIndent()
+        )
+        IndexingTestUtil.waitUntilIndexesAreReady(project)
+        val stores = runInspection().map { (it.fixes!!.single() as RemoveUnusedTranslationQuickFix).store.service().type().name() }
+        assertEquals(setOf("texts.MyTextProviderService", "other.OtherTextProviderService"), stores.toSet())
+        assertEquals(2, stores.size)
+    }
+
     fun testUnreadableFileIsSkipped() {
         createTranslations("unusedKey=a\n")
         val link = Path.of(myFixture.tempDirPath, "broken.js")
