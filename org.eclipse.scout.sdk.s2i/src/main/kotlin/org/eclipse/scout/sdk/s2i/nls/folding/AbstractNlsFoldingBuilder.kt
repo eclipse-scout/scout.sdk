@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2025 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -16,8 +16,9 @@ import com.intellij.openapi.editor.Document
 import com.intellij.openapi.module.Module
 import com.intellij.openapi.progress.ProcessCanceledException
 import com.intellij.openapi.progress.ProgressManager
-import com.intellij.psi.CommonClassNames
+import com.intellij.psi.PsiArrayType
 import com.intellij.psi.PsiElement
+import com.intellij.psi.PsiExpression
 import com.intellij.psi.PsiMethodCallExpression
 import com.intellij.util.ConcurrencyUtil
 import com.intellij.util.concurrency.AppExecutorUtil
@@ -32,6 +33,7 @@ import org.eclipse.scout.sdk.s2i.nls.TranslationLanguageSpec.Companion.translati
 import org.eclipse.scout.sdk.s2i.nls.TranslationManagerLoader
 import org.eclipse.scout.sdk.s2i.settings.ScoutSettingsHelper
 import java.util.concurrent.*
+import java.util.regex.Matcher
 import java.util.regex.Pattern
 
 abstract class AbstractNlsFoldingBuilder : FoldingBuilderEx() {
@@ -48,7 +50,7 @@ abstract class AbstractNlsFoldingBuilder : FoldingBuilderEx() {
         const val PLACEHOLDER_MAX_LEN = 60
         const val PLACEHOLDER_START_CHAR = '{'
         const val PLACEHOLDER_END_CHAR = '}'
-        private val PLACEHOLDER_PATTERN = Pattern.compile("\\{(\\d){1,9}}")
+        private val PLACEHOLDER_PATTERN = Pattern.compile("\\{(\\d{1,9})}")
     }
 
     override fun buildFoldRegions(root: PsiElement, document: Document, quick: Boolean): Array<FoldingDescriptor> {
@@ -117,9 +119,7 @@ abstract class AbstractNlsFoldingBuilder : FoldingBuilderEx() {
         var text = translation.bestText(ScoutSettingsHelper.getTranslationLanguage(element.project)).orElse(null) ?: return null
 
         if (element is PsiMethodCallExpression) {
-            val textArgs = element.argumentList.expressions
-                .filter { it.type?.equalsToText(CommonClassNames.JAVA_LANG_STRING) == true }
-                .drop(1)
+            val textArgs = messageArguments(element)
                 .map { it.text }
                 .map { PLACEHOLDER_START_CHAR + limitLength(it, PLACEHOLDER_MAX_LEN) + PLACEHOLDER_END_CHAR }
                 .toTypedArray()
@@ -131,12 +131,23 @@ abstract class AbstractNlsFoldingBuilder : FoldingBuilderEx() {
         return FoldingDescriptor(element.node, element.textRange, null, prefixAndSuffix + limitLength(text, FOLDING_MAX_LEN) + prefixAndSuffix, true, emptySet())
     }
 
+    /**
+     * @return The arguments that replace the placeholders of the text. These are the ones passed to the varargs parameter of the called method.
+     */
+    private fun messageArguments(call: PsiMethodCallExpression): List<PsiExpression> {
+        val method = call.resolveMethod() ?: return emptyList()
+        if (!method.isVarArgs) return emptyList()
+        val messageArguments = call.argumentList.expressions.drop(method.parameterList.parametersCount - 1)
+        if (messageArguments.singleOrNull()?.type is PsiArrayType) return emptyList() // the elements of the array are not known
+        return messageArguments
+    }
+
     protected open fun textPrefixAndSuffix(): String = "\""
 
     protected open fun replacePlaceholders(text: String, replacements: Array<String>): String = PLACEHOLDER_PATTERN.matcher(text).replaceAll {
         val index = Integer.parseInt(it.group(1))
         if (index >= 0 && index < replacements.size) {
-            return@replaceAll replacements[index]
+            return@replaceAll Matcher.quoteReplacement(replacements[index])
         }
         PLACEHOLDER_START_CHAR + it.group(1) + PLACEHOLDER_END_CHAR
     }
