@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2025 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -35,6 +35,7 @@ import org.eclipse.scout.sdk.s2i.EclipseScoutBundle.message
 import org.eclipse.scout.sdk.s2i.environment.IdeaEnvironment
 import org.eclipse.scout.sdk.s2i.environment.IdeaEnvironment.Factory.computeInReadAction
 import org.eclipse.scout.sdk.s2i.environment.IdeaProgress
+import java.io.InputStream
 import java.nio.file.Path
 import java.util.*
 import java.util.stream.Stream
@@ -152,10 +153,18 @@ open class IdeaTranslationStoreSupplier : ITranslationStoreSupplier, ProjectActi
         val encoding = store.encoding()
         val path = file.resolveLocalPath()
         if (path != null) {
-            return EditableTranslationFile(path, encoding, language)
+            return EditableTranslationFile(path, encoding, language) { readFromVirtualFileSystem(path) }
         }
         return ReadOnlyTranslationFile({ file.inputStream }, encoding, language, file)
     }
+
+    /**
+     * Reads the file using the virtual file system because it writes changes to the disk with a delay.
+     */
+    private fun readFromVirtualFileSystem(path: Path) = path.findVirtualFileOrDirectory()
+        ?.takeIf { it.isValid && !it.isDirectory }
+        ?.inputStream
+        ?: InputStream.nullInputStream()
 
     private data class TypeMapping(val scoutType: IType?, val psiClass: PsiClass, val project: Project) {
         init {

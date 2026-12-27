@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2023 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -19,6 +19,7 @@ import java.nio.charset.Charset;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
+import java.util.function.Supplier;
 
 import org.eclipse.scout.sdk.core.generator.properties.PropertiesGenerator;
 import org.eclipse.scout.sdk.core.s.environment.IEnvironment;
@@ -36,9 +37,22 @@ public class EditableTranslationFile extends AbstractTranslationPropertiesFile {
 
   private final Path m_file;
 
-  @SuppressWarnings("findbugs:NP_NULL_ON_SOME_PATH_FROM_RETURN_VALUE")
   public EditableTranslationFile(Path file, Charset encoding, Language language) {
-    super(language, encoding, () -> toStream(file));
+    this(file, encoding, language, () -> toStream(file));
+  }
+
+  /**
+   * @param file
+   *          The {@link Path} to which the translations are written. Must not be {@code null}.
+   * @param encoding
+   *          The {@link Charset} of the file. May be {@code null} to use the default.
+   * @param language
+   *          The {@link Language} of the file. Must not be {@code null}.
+   * @param contentSupplier
+   *          Provides the current content of the file on each load. Must not be {@code null}.
+   */
+  public EditableTranslationFile(Path file, Charset encoding, Language language, Supplier<InputStream> contentSupplier) {
+    super(language, encoding, contentSupplier);
     m_file = Ensure.notNull(file);
   }
 
