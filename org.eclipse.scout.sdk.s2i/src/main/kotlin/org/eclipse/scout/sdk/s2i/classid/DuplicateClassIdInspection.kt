@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2025 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -36,7 +36,7 @@ open class DuplicateClassIdInspection : LocalInspectionTool() {
                 // as soon as the cache is ready, this inspection will start its work
                 return ProblemDescriptor.EMPTY_ARRAY
             }
-            val currentFile = javaFile.virtualFile.path
+            val currentFile = javaFile.virtualFile?.path ?: return ProblemDescriptor.EMPTY_ARRAY
             val duplicates = classIdCache.duplicates(currentFile)
             if (duplicates.isEmpty()) return ProblemDescriptor.EMPTY_ARRAY
 
