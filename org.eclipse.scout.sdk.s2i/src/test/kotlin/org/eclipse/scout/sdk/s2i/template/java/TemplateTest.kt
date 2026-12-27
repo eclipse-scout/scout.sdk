@@ -176,7 +176,16 @@ class TemplateTest : AbstractTestCaseWithRunningClasspathModule() {
         doCompletionAndAssertNoCompileErrors("TestAccordionFieldForm", message("template.Group"))
     }
 
-    private fun doCompletionAndAssertNoCompileErrors(testClassName: String, finishLookupName: String) {
+    fun testCompletionExtension() {
+        val source = doCompletion("TestFormExtension", message("template.Extension")) // the owner must be entered by the user
+        assertTrue(source, source.contains("class MyExtension extends AbstractExtension<"))
+        assertTrue(source, source.contains("import org.eclipse.scout.rt.shared.extension.AbstractExtension;"))
+    }
+
+    private fun doCompletionAndAssertNoCompileErrors(testClassName: String, finishLookupName: String) =
+        assertNoCompileErrors(testClassName, doCompletion(testClassName, finishLookupName))
+
+    private fun doCompletion(testClassName: String, finishLookupName: String): String {
         val psiFile = myFixture.configureByFile(testClassName + JavaTypes.JAVA_FILE_SUFFIX)
         myFixture.complete(CompletionType.BASIC, 1)
         val lookupElementToSelect = myFixture.lookupElements
@@ -185,7 +194,7 @@ class TemplateTest : AbstractTestCaseWithRunningClasspathModule() {
             ?: throw AssertionFailedError("No LookupElement with name '$finishLookupName' found in completion list.")
         val lookup = myFixture.lookup as LookupImpl
         lookup.finishLookup('\n', lookupElementToSelect)
-        assertNoCompileErrors(testClassName, psiFile.text)
+        return psiFile.text
     }
 
     private fun assertNoCompileErrors(simpleName: String, source: String) {

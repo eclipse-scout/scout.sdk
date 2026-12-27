@@ -221,7 +221,7 @@ object Templates {
                 .withVariable("width", "100")
         builtInTemplates[api.IExtension().fqn()] = TemplateDescriptor("templates.Extension")
                 .withName(message("template.Extension"))
-                .withSuperClassInfo(api.IExtension().fqn(), api.AbstractStringColumn().fqn())
+                .withSuperClassInfo(api.IExtension().fqn(), api.AbstractExtension().fqn())
                 .withVariable(TemplateDescriptor.VARIABLE_NAME, "My")
         builtInTemplates[api.ITile().fqn()] = TemplateDescriptor("templates.Tile")
                 .withName(message("template.Tile"))
