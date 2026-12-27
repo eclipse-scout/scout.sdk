@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2024 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -11,7 +11,6 @@ package org.eclipse.scout.sdk.s2i.nls.editor
 
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.ui.ValidationInfo
-import org.apache.logging.log4j.util.Strings
 import org.eclipse.scout.sdk.core.s.nls.ITranslationStore
 import org.eclipse.scout.sdk.core.s.nls.Translation
 import org.eclipse.scout.sdk.core.s.nls.TranslationValidator
@@ -38,8 +37,7 @@ class TranslationNewDialog(project: Project, val store: ITranslationStore, manag
     }
 
     override fun isDialogChanged(): Boolean {
-        // dialog is changed in case any text is entered in key or a language field
-        return Strings.isNotEmpty(keyTextField().text) || languageTextFields().values.any { Strings.isNotEmpty(it.text) }
+        return keyTextField().text.orEmpty() != initialKey.orEmpty() || languageTextFields().values.any { !it.text.isNullOrEmpty() }
     }
 
     override fun validateValues(): MutableList<ValidationInfo?> {
