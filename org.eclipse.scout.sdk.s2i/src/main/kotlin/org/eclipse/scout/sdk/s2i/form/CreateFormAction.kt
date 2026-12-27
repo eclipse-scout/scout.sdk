@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2025 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -18,6 +18,8 @@ import org.eclipse.scout.sdk.s2i.toIdea
 class CreateFormAction : CreateElementAction<FormNewOperation>() {
 
     override fun operationClass(): Class<FormNewOperation> = FormNewOperation::class.java
+
+    override fun extendableTypes(op: FormNewOperation) = listOfNotNull(op.serviceInterfaceFqn, op.serviceImplFqn)
 
     override fun psiClassToOpen(op: FormNewOperation): () -> PsiClass? {
         val clientModule = op.clientSourceFolder?.javaEnvironment()?.toIdea()?.module

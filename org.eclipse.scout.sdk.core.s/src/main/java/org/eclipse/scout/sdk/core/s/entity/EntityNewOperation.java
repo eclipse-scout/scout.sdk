@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2023 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -9,7 +9,11 @@
  */
 package org.eclipse.scout.sdk.core.s.entity;
 
+import java.util.Collection;
+import java.util.List;
+import java.util.Objects;
 import java.util.function.BiConsumer;
+import java.util.stream.Stream;
 
 import org.eclipse.scout.sdk.core.java.model.api.IClasspathEntry;
 import org.eclipse.scout.sdk.core.java.model.api.IJavaEnvironment;
@@ -289,6 +293,20 @@ public class EntityNewOperation implements BiConsumer<IEnvironment, IProgress> {
 
   protected boolean isCreateSingleService() {
     return true;
+  }
+
+  /**
+   * @return The fully qualified names of the types which are extended by this operation if they already exist. Is only
+   *         complete after the operation has been executed.
+   */
+  public Collection<String> getExtendableTypeFqns() {
+    var service = getServiceNewOperation();
+    if (service == null) {
+      return List.of();
+    }
+    return Stream.of(service.getCreatedServiceInterfaceFqn(), service.getCreatedServiceImplFqn())
+        .filter(Objects::nonNull)
+        .toList();
   }
 
   public String getEntityName() {

@@ -9,7 +9,10 @@
  */
 package org.eclipse.scout.sdk.core.s.entity;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+
+import java.util.List;
 
 import org.eclipse.scout.sdk.core.java.model.api.IType;
 import org.eclipse.scout.sdk.core.java.testing.SdkJavaAssertions;
@@ -56,6 +59,10 @@ public class EntityNewOperationTest {
     }
 
     env.run(eno);
+
+    var service = eno.getServiceNewOperation();
+    var isServiceCreated = withSharedSourceFolder && withServerSourceFolder;
+    assertEquals(isServiceCreated ? List.of(service.getCreatedServiceInterfaceFqn(), service.getCreatedServiceImplFqn()) : List.of(), eno.getExtendableTypeFqns());
 
     assertNotNull(eno.getFormNewOperation());
     assertNotNull(eno.getPageNewOperation());

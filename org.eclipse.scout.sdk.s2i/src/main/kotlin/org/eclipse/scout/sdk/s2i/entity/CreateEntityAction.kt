@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2025 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -18,6 +18,8 @@ import org.eclipse.scout.sdk.s2i.toIdea
 class CreateEntityAction : CreateElementAction<EntityNewOperation>() {
 
     override fun operationClass(): Class<EntityNewOperation> = EntityNewOperation::class.java
+
+    override fun extendableTypes(op: EntityNewOperation): Collection<String> = op.extendableTypeFqns
 
     override fun psiClassToOpen(op: EntityNewOperation): () -> PsiClass? {
         val clientModule = op.clientSourceFolder?.javaEnvironment()?.toIdea()?.module

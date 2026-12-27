@@ -164,6 +164,7 @@ class TransactionManager(val project: Project, val transactionName: String? = nu
     }
 
     private val m_members = LinkedHashMap<Path, MutableList<TransactionMember>>()
+    private val m_commitConditions = ArrayList<(Set<Path>) -> Boolean>()
     private val m_documentManager = FileDocumentManager.getInstance()
     private val m_psiDocumentManager = PsiDocumentManager.getInstance(project)
 
@@ -192,6 +193,15 @@ class TransactionManager(val project: Project, val transactionName: String? = nu
      * @return true if all [TransactionMember]s have been committed successfully
      */
     fun checkpoint(progress: IdeaProgress?) = synchronized(this) { finishTransactionImpl(true, progress.toIdea()) }
+
+    /**
+     * Adds a condition which is evaluated in the thread that finishes the transaction before anything is written.
+     * @param condition Receives the files of all registered [TransactionMember]s. If it returns false, the transaction is discarded.
+     */
+    fun addCommitCondition(condition: (Set<Path>) -> Boolean) = synchronized(this) {
+        ensureOpen(null)
+        m_commitConditions.add(condition)
+    }
 
     /**
      * Registers the [TransactionMember] specified. If the running transaction ends the member is asked to commit. If the transaction is not committed
@@ -250,6 +260,7 @@ class TransactionManager(val project: Project, val transactionName: String? = nu
         if (m_members.isEmpty()) return true
         try {
             if (!save || progress.indicator.isCanceled) return false
+            if (!m_commitConditions.all { it(m_members.keys) }) return false
             progress.init(size() + 1, message("starting.commit.transaction.x", size()))
             if (!ensureFilesWritable()) return false
             val progressForCommit = progress.worked(1).newChild(size())

@@ -69,6 +69,20 @@ class TransactionManagerTest : BasePlatformTestCase() {
         }
     }
 
+    fun testCommitCondition() {
+        val file = Path.of("test.java")
+        for (accept in listOf(true, false)) {
+            val member = TestingMember(file)
+            val checkedFiles = ArrayList<Path>()
+            TransactionManager.runInNewTransaction(project) {
+                TransactionManager.current().addCommitCondition { checkedFiles.addAll(it); accept }
+                TransactionManager.current().register(member)
+            }
+            assertEquals(listOf(file), checkedFiles)
+            assertEquals(accept, member.committed)
+        }
+    }
+
     private class TestingReadonlyStatusHandler : ReadonlyStatusHandler() {
         val writeAccessOnCalls = ArrayList<Boolean>()
 
@@ -85,9 +99,14 @@ class TransactionManagerTest : BasePlatformTestCase() {
     }
 
     private class TestingMember(val file: Path, val replaces: Boolean = true) : TransactionMember {
+        var committed = false
+
         override fun file() = file
 
-        override fun commit(progress: IdeaProgress) = true
+        override fun commit(progress: IdeaProgress): Boolean {
+            committed = true
+            return true
+        }
 
         override fun replaces(member: TransactionMember) = replaces
     }

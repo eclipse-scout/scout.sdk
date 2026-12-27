@@ -14,7 +14,8 @@ import com.intellij.ide.ui.newItemPopup.NewItemPopupUtil
 import com.intellij.ide.ui.newItemPopup.NewItemSimplePopupPanel
 import com.intellij.ide.util.EditorHelper
 import com.intellij.openapi.actionSystem.*
-import com.intellij.openapi.project.DumbService
+import com.intellij.openapi.application.ModalityState
+import com.intellij.openapi.application.ReadAction
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.roots.PackageIndex
 import com.intellij.openapi.roots.SourceFolder
@@ -26,6 +27,7 @@ import com.intellij.psi.PsiNameHelper
 import com.intellij.psi.util.PsiTypesUtil
 import com.intellij.psi.util.PsiUtil
 import com.intellij.util.concurrency.AppExecutorUtil
+import org.eclipse.scout.sdk.core.java.JavaTypes
 import org.eclipse.scout.sdk.core.log.SdkLog
 import org.eclipse.scout.sdk.core.s.environment.IEnvironment
 import org.eclipse.scout.sdk.core.s.environment.IProgress
@@ -35,11 +37,15 @@ import org.eclipse.scout.sdk.core.util.Strings.capitalize
 import org.eclipse.scout.sdk.s2i.EclipseScoutBundle
 import org.eclipse.scout.sdk.s2i.containingSourceFolder
 import org.eclipse.scout.sdk.s2i.environment.IdeaEnvironment
+import org.eclipse.scout.sdk.s2i.environment.TransactionManager
+import org.eclipse.scout.sdk.s2i.environment.reportErrors
 import org.eclipse.scout.sdk.s2i.util.SourceFolderHelper
 import org.jetbrains.jps.model.java.JavaSourceRootType
+import java.nio.file.Files
+import java.nio.file.Path
 import java.util.*
-import java.util.concurrent.TimeUnit
 import java.util.function.BiConsumer
+import kotlin.io.path.name
 
 abstract class CreateElementAction<OP : BiConsumer<IEnvironment, IProgress>> : AnAction() {
 
@@ -108,7 +114,31 @@ abstract class CreateElementAction<OP : BiConsumer<IEnvironment, IProgress>> : A
         if (PsiTypesUtil.isRestrictedIdentifier(shortName, level)) {
             errorMessage = JavaErrorBundle.message("restricted.identifier", shortName)
         }
+        if (errorMessage == null && targetPackage(dir, name).isEmpty()) {
+            errorMessage = EclipseScoutBundle.message("no.package.for.element")
+        }
         return errorMessage
+    }
+
+    /**
+     * @return The package of the directory given followed by the package part of the name. Is empty for the default package.
+     */
+    protected fun targetPackage(dir: PsiDirectory, name: String): String {
+        val packageOfDir = IdeaEnvironment.computeInReadAction(dir.project, false) { PackageIndex.getInstance(dir.project).getPackageNameByDirectory(dir.virtualFile) }
+        return listOfNotNull(packageOfDir, StringUtil.getPackageName(name))
+            .filter { it.isNotEmpty() }
+            .joinToString(".")
+    }
+
+    /**
+     * @return true if none of the files exist. Files of the [extendableTypes] are ignored.
+     */
+    private fun ensureNoFileExists(files: Set<Path>, extendableTypes: Collection<String>): Boolean {
+        val extendableFiles = extendableTypes.map { Path.of(it.replace(JavaTypes.C_DOT, '/') + JavaTypes.JAVA_FILE_SUFFIX) }
+        val existingFiles = files.filter { file -> extendableFiles.none { file.endsWith(it) } && Files.exists(file) }
+        if (existingFiles.isEmpty()) return true
+        SdkLog.warning(EclipseScoutBundle.message("element.files.already.exist.x", existingFiles.joinToString { it.name }))
+        return false
     }
 
     protected fun createElement(dir: PsiDirectory, name: String) {
@@ -126,38 +156,26 @@ abstract class CreateElementAction<OP : BiConsumer<IEnvironment, IProgress>> : A
                 return@callInIdeaEnvironment null
             }
 
-            var pkg = IdeaEnvironment.computeInReadAction(dir.project) { PackageIndex.getInstance(project).getPackageNameByDirectory(dir.virtualFile) }
-            val delim = '.'
-            val lastIndexOf = name.lastIndexOf(delim)
-            if (lastIndexOf > 0) pkg += delim + name.take(lastIndexOf)
-            val elementName = capitalize(name.substring(lastIndexOf + 1, name.length)).toString()
-
-            if (pkg.isNullOrEmpty()) {
-                SdkLog.warning("No package provided")
-                return@callInIdeaEnvironment null
-            }
-
+            val pkg = targetPackage(dir, name)
+            val elementName = capitalize(StringUtil.getShortName(name)).toString()
             val op = sourceFolderHelper.classpathEntry()?.javaEnvironment()?.let {
                 EclipseScoutBundle.elementCreationManager()
                     .createOperation(operationClass(), elementName, pkg, sourceFolderHelper, it)
             } ?: return@callInIdeaEnvironment null
+            TransactionManager.current().addCommitCondition { files -> ensureNoFileExists(files, extendableTypes(op)) }
             op.accept(env, progress)
             return@callInIdeaEnvironment psiClassToOpen(op)
-        }.thenAccept {
+        }.reportErrors(EclipseScoutBundle.message("error.creating.element.x", this.templatePresentation.text ?: "")).thenAccept {
             it.get()?.let { psiSupplier -> openPsiInEditorLater(dir.project, psiSupplier) }
-        }.exceptionally {
-            SdkLog.error("Error creating {}.", this.templatePresentation.text, it)
-            null
         }
     }
 
     protected open fun openPsiInEditorLater(project: Project, psiSupplier: () -> PsiClass?) {
-        AppExecutorUtil.getAppScheduledExecutorService().schedule({
-            DumbService.getInstance(project).smartInvokeLater {
-                val psi = psiSupplier() ?: return@smartInvokeLater
-                EditorHelper.openInEditor(psi, true, true)
-            }
-        }, 400, TimeUnit.MILLISECONDS)
+        ReadAction.nonBlocking<PsiClass?> { psiSupplier() }
+            .inSmartMode(project)
+            .expireWith(EclipseScoutBundle.derivedResourceManager(project))
+            .finishOnUiThread(ModalityState.nonModal()) { psi -> psi?.let { EditorHelper.openInEditor(it, true, true) } }
+            .submit(AppExecutorUtil.getAppExecutorService())
     }
 
     protected open fun validateSourceFolderHelper(sourceFolderHelper: SourceFolderHelper, dir: PsiDirectory): Boolean {
@@ -175,6 +193,11 @@ abstract class CreateElementAction<OP : BiConsumer<IEnvironment, IProgress>> : A
     protected open fun startTiers(): Collection<ITier<*>> = listOf(ScoutTier.Client, ScoutTier.Shared, ScoutTier.Server)
 
     protected abstract fun operationClass(): Class<OP>
+
+    /**
+     * @return The fully qualified names of the types which are extended by the executed [op] if they already exist.
+     */
+    protected open fun extendableTypes(op: OP): Collection<String> = emptyList()
 
     protected abstract fun psiClassToOpen(op: OP): () -> PsiClass?
 }
