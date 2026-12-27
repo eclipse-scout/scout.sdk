@@ -60,9 +60,15 @@ class ClassIdCacheImplementorTest {
             mapOf(
                 "/src/a/A.java" to mapOf("a" to "1"),
                 "/src/a/b/B.java" to mapOf("b" to "2"),
-                "/src/ab/C.java" to mapOf("c" to "3")
+                "/src/ab/C.java" to mapOf("c" to "3"),
+                "/src/d/D.java" to mapOf("d" to "1")
             )
         )
+        assertEquals(setOf("1"), cache.duplicates().keys)
+        assertEquals(setOf("1"), cache.duplicates("/src/d/D.java").keys)
+        assertEquals(0, cache.duplicates("/src/ab/C.java").size)
+        cache.removeFromCache(listOf("/src/d"))
+        assertEquals(0, cache.duplicates().size)
         cache.removeFromCache(listOf("/src/a"))
         assertEquals(setOf("/src/ab/C.java"), cache.fileCache().keys.toSet())
         cache.removeFromCache(listOf("/src/ab/C.java"))

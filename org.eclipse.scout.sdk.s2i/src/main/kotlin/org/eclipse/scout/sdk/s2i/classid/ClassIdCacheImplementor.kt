@@ -51,6 +51,7 @@ import org.eclipse.scout.sdk.s2i.util.isStructureChange
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.Future
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicLong
 import kotlin.streams.asSequence
 
 class ClassIdCacheImplementor(val project: Project) : ClassIdCache {
@@ -63,6 +64,11 @@ class ClassIdCacheImplementor(val project: Project) : ClassIdCache {
     private val m_stopTypes: Array<Class<out PsiElement>> = arrayOf(PsiClass::class.java, PsiModifierList::class.java, PsiTypeElement::class.java, PsiTypeParameter::class.java, PsiJavaFile::class.java)
     private val m_delayedProcessor = DelayedBuffer(2, TimeUnit.SECONDS, AppExecutorUtil.getAppScheduledExecutorService(), true, this::processChangedFiles)
     private var m_listenersRegistered = false // guarded by m_fileCache
+
+    private val m_modificationCount = AtomicLong() // incremented after each change of m_fileCache
+
+    @Volatile
+    private var m_duplicates: Pair<Long /* modification count */, Map<String /* classId */, List<ClassIdCache.ClassIdOccurrence>>>? = null
 
     @Volatile
     private var m_cacheReady = false
@@ -119,24 +125,22 @@ class ClassIdCacheImplementor(val project: Project) : ClassIdCache {
 
     override fun dispose() {
         m_fileCache.clear()
+        m_duplicates = null
     }
 
-    override fun duplicates(): Map<String, List<ClassIdCache.ClassIdOccurrence>> = duplicates(null)
-
-    override fun duplicates(absoluteFilePath: String): Map<String, List<ClassIdCache.ClassIdOccurrence>> {
-        val classIdsInFile = m_fileCache[absoluteFilePath]?.map { it.value }?.toSet() ?: return emptyMap()
-        return duplicates { classIdsInFile.contains(it.classId) } // only duplicates of the current file
+    override fun duplicates(): Map<String, List<ClassIdCache.ClassIdOccurrence>> {
+        val modificationCount = m_modificationCount.get() // before reading the cache so that a concurrent change is not missed
+        m_duplicates?.takeIf { it.first == modificationCount }?.let { return it.second }
+        return usageByClassId()
+            .filter { it.value.size > 1 }
+            .also { m_duplicates = modificationCount to it }
     }
 
-    internal fun duplicates(filter: ((ClassIdCache.ClassIdOccurrence) -> Boolean)?) = usageByClassId(filter).filter { it.value.size > 1 }
+    override fun duplicates(absoluteFilePath: String) = duplicates().filter { it.value.any { occurrence -> occurrence.path == absoluteFilePath } }
 
-    internal fun usageByClassId(filter: ((ClassIdCache.ClassIdOccurrence) -> Boolean)? = null): Map<String /* classId */, List<ClassIdCache.ClassIdOccurrence>> {
-        var allClassIds = m_fileCache.asSequence().flatMap {
-            it.value.asSequence().map { entry -> ClassIdCache.ClassIdOccurrence(it.key, entry.key, entry.value) }
-        }
-        if (filter != null) allClassIds = allClassIds.filter(filter)
-        return allClassIds.groupBy { it.classId }
-    }
+    internal fun usageByClassId(): Map<String /* classId */, List<ClassIdCache.ClassIdOccurrence>> = m_fileCache.asSequence()
+        .flatMap { it.value.asSequence().map { entry -> ClassIdCache.ClassIdOccurrence(it.key, entry.key, entry.value) } }
+        .groupBy { it.classId }
 
     internal fun trySetupCache() {
         SdkLog.debug("Start building @ClassId value cache.")
@@ -172,6 +176,7 @@ class ClassIdCacheImplementor(val project: Project) : ClassIdCache {
         val classIdValue = classId.value() ?: return
         val filePath = psiClass.containingFile.virtualFile?.path ?: return
         m_fileCache.computeIfAbsent(filePath) { ConcurrentHashMap() }[fqn] = classIdValue
+        m_modificationCount.incrementAndGet()
     }
 
     internal fun ignoreClassId(classId: ClassIdAnnotation) = classId.value()?.endsWith(AbstractDtoGenerator.FORMDATA_CLASSID_SUFFIX) ?: true
@@ -246,6 +251,7 @@ class ClassIdCacheImplementor(val project: Project) : ClassIdCache {
         } else {
             m_fileCache[path] = mappingsInFile
         }
+        m_modificationCount.incrementAndGet()
     }
 
     private inner class PsiListener : PsiTreeChangeAdapter() {
@@ -294,5 +300,6 @@ class ClassIdCacheImplementor(val project: Project) : ClassIdCache {
         if (paths.isEmpty()) return
         val removed = paths.toSet()
         m_fileCache.keys.removeIf { cached -> generateSequence(cached) { it.substringBeforeLast('/', "").ifEmpty { null } }.any { it in removed } }
+        m_modificationCount.incrementAndGet()
     }
 }

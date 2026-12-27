@@ -14,6 +14,7 @@ import com.intellij.codeInspection.LocalInspectionTool
 import com.intellij.codeInspection.LocalQuickFix
 import com.intellij.codeInspection.ProblemDescriptor
 import com.intellij.codeInspection.ProblemHighlightType
+import com.intellij.openapi.module.Module
 import com.intellij.openapi.project.Project
 import com.intellij.psi.PsiElement
 import com.intellij.psi.PsiFile
@@ -41,24 +42,22 @@ open class MissingTranslationInspection : LocalInspectionTool() {
     override fun checkFile(file: PsiFile, manager: InspectionManager, isOnTheFly: Boolean): Array<ProblemDescriptor> {
         val nlsDependencyScope = file.translationDependencyScope() ?: return ProblemDescriptor.EMPTY_ARRAY
         try {
+            val translationKeys = translationKeysIn(file).ifEmpty { return ProblemDescriptor.EMPTY_ARRAY }
             val module = file.containingModule(false) ?: return ProblemDescriptor.EMPTY_ARRAY
             return if (isOnTheFly) {
                 val translationManager = createManager(module, nlsDependencyScope, true) ?: return ProblemDescriptor.EMPTY_ARRAY
-                checkFile(file, translationManager::containsKey, uiTextKeys(module, nlsDependencyScope), manager, true)
+                createProblems(translationKeys, translationManager::containsKey, uiTextKeys(module, nlsDependencyScope), manager, true)
             } else {
                 // batch inspection run: create cache. Will be removed in cleanup function
                 val cacheKey = createCacheKey(module.moduleDirPath(), nlsDependencyScope)
                 val projectCache = m_cachedKeysByProject.computeIfAbsent(file.project) { ConcurrentHashMap() }
-                val keys = projectCache.computeIfAbsent(cacheKey) {
-                    createManager(module, nlsDependencyScope)
-                            ?.let { KeysOfModule(keysOfManager(it), uiTextKeys(module, nlsDependencyScope)) }
-                            ?: KeysOfModule(emptySet(), null) // do not use null because the ConcurrentHashMap does not store null values
-                }
+                val keys = projectCache[cacheKey]
+                    ?: loadKeys(module, nlsDependencyScope).let { projectCache.putIfAbsent(cacheKey, it) ?: it } // not within computeIfAbsent: waiting threads could not be canceled
                 if (keys.existing.isEmpty()) {
                     // there are no translations at all. it is no scout module
                     return ProblemDescriptor.EMPTY_ARRAY
                 }
-                checkFile(file, keys.existing::contains, keys.availableInUi, manager, false)
+                createProblems(translationKeys, keys.existing::contains, keys.availableInUi, manager, false)
             }
         } catch (e: Exception) {
             SdkLog.error("Failed to check for missing translations in {}.", file, e)
@@ -66,27 +65,32 @@ open class MissingTranslationInspection : LocalInspectionTool() {
         }
     }
 
+    private fun loadKeys(module: Module, scope: Translations.DependencyScope) = createManager(module, scope)
+        ?.let { KeysOfModule(keysOfManager(it), uiTextKeys(module, scope)) }
+        ?: KeysOfModule(emptySet(), null) // do not use null because the ConcurrentHashMap does not store null values
+
     private fun keysOfManager(manager: TranslationManager): Set<String> = manager.allTranslations().map(ITranslation::key).collect(toSet())
 
-    private fun checkFile(file: PsiFile, isExisting: (String) -> Boolean, availableInUi: Set<String>?, manager: InspectionManager, isOnTheFly: Boolean): Array<ProblemDescriptor> {
-        val problems = ArrayList<ProblemDescriptor>()
+    private fun translationKeysIn(file: PsiFile): List<Pair<PsiElement, String>> {
+        val result = ArrayList<Pair<PsiElement, String>>()
         file.accept(object : PsiRecursiveElementWalkingVisitor() {
             override fun visitElement(element: PsiElement) {
                 super.visitElement(element)
-                val translationKey = element.translationSpec()?.resolveTranslationKey() ?: return
-                if (!isExisting(translationKey)) {
-                    val quickFix = if (isOnTheFly) AddMissingTranslationQuickFix(translationKey) else null
-                    problems.add(toProblemDescription(element, message("missing.translation.for.key.x", translationKey), quickFix, manager, isOnTheFly))
-                } else if (availableInUi?.contains(translationKey) == false) {
-                    problems.add(toProblemDescription(element, message("translation.x.not.in.ui.text.contributor", translationKey), null, manager, isOnTheFly))
-                }
+                element.translationSpec()?.resolveTranslationKey()?.let { result.add(element to it) }
             }
         })
-        if (problems.isEmpty()) {
-            return ProblemDescriptor.EMPTY_ARRAY
-        }
-        return problems.toTypedArray()
+        return result
     }
+
+    private fun createProblems(translationKeys: List<Pair<PsiElement, String>>, isExisting: (String) -> Boolean, availableInUi: Set<String>?, manager: InspectionManager, isOnTheFly: Boolean): Array<ProblemDescriptor> =
+        translationKeys.mapNotNull { (element, translationKey) ->
+            if (!isExisting(translationKey)) {
+                val quickFix = if (isOnTheFly) AddMissingTranslationQuickFix(translationKey) else null
+                toProblemDescription(element, message("missing.translation.for.key.x", translationKey), quickFix, manager, isOnTheFly)
+            } else if (availableInUi?.contains(translationKey) == false) {
+                toProblemDescription(element, message("translation.x.not.in.ui.text.contributor", translationKey), null, manager, isOnTheFly)
+            } else null
+        }.toTypedArray()
 
     protected fun toProblemDescription(element: PsiElement, message: String, quickFix: LocalQuickFix?, manager: InspectionManager, isOnTheFly: Boolean): ProblemDescriptor =
         manager.createProblemDescriptor(element, message, quickFix, ProblemHighlightType.WARNING, isOnTheFly)
