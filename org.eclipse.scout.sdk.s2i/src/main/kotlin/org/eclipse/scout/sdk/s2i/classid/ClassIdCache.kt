@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2025 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -10,22 +10,12 @@
 package org.eclipse.scout.sdk.s2i.classid
 
 import com.intellij.openapi.Disposable
-import com.intellij.openapi.progress.ProgressIndicator
-import com.intellij.psi.search.SearchScope
 import java.util.concurrent.Future
 
 /**
- * Class to search for @ClassIds
+ * Cache holding the @ClassId values of a project
  */
 interface ClassIdCache : Disposable {
-
-    /**
-     * Finds all [ClassIdAnnotation]s in the [SearchScope] specified. This method does not use the cache but calculates the result from scratch.
-     * @param scope The [SearchScope] in which should be searched.
-     * @param indicator An optional [ProgressIndicator] to use.
-     * @return A [Sequence] holding all findings
-     */
-    fun findAllClassIds(scope: SearchScope, indicator: ProgressIndicator? = null): Sequence<ClassIdAnnotation>
 
     /**
      * Builds the cache and waits until the setup completed. If the cache is already ready, this method does nothing.

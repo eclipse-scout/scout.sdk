@@ -12,7 +12,6 @@ package org.eclipse.scout.sdk.s2i.classid
 import com.intellij.ide.highlighter.JavaFileType
 import com.intellij.lang.java.JavaLanguage
 import com.intellij.openapi.module.Module
-import com.intellij.openapi.progress.ProgressIndicator
 import com.intellij.openapi.progress.ProgressManager
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.roots.ProjectFileIndex
@@ -27,8 +26,9 @@ import com.intellij.openapi.vfs.newvfs.events.VFileEvent
 import com.intellij.openapi.vfs.newvfs.events.VFileMoveEvent
 import com.intellij.openapi.vfs.newvfs.events.VFilePropertyChangeEvent
 import com.intellij.psi.*
+import com.intellij.psi.impl.java.stubs.index.JavaStubIndexKeys
 import com.intellij.psi.search.GlobalSearchScope
-import com.intellij.psi.search.SearchScope
+import com.intellij.psi.stubs.StubIndex
 import com.intellij.psi.util.PsiTreeUtil
 import com.intellij.util.concurrency.AppExecutorUtil
 import org.eclipse.scout.sdk.core.java.JavaTypes
@@ -54,6 +54,10 @@ import java.util.concurrent.TimeUnit
 import kotlin.streams.asSequence
 
 class ClassIdCacheImplementor(val project: Project) : ClassIdCache {
+
+    private companion object {
+        const val SETUP_CHUNK_SIZE = 50 // number of files
+    }
 
     private val m_fileCache = ConcurrentHashMap<String /* file path */, MutableMap<String /* fqn */, String /* classid */>>()
     private val m_stopTypes: Array<Class<out PsiElement>> = arrayOf(PsiClass::class.java, PsiModifierList::class.java, PsiTypeElement::class.java, PsiTypeParameter::class.java, PsiJavaFile::class.java)
@@ -90,9 +94,7 @@ class ClassIdCacheImplementor(val project: Project) : ClassIdCache {
             try {
                 m_cacheSetupRunning = true
                 registerListeners() // before the initial scan so that no change is missed
-                computeInReadAction(project) {
-                    trySetupCache()
-                }
+                trySetupCache()
 
                 m_cacheReady = true
 
@@ -119,18 +121,6 @@ class ClassIdCacheImplementor(val project: Project) : ClassIdCache {
         m_fileCache.clear()
     }
 
-    override fun findAllClassIds(scope: SearchScope, indicator: ProgressIndicator?) =
-        ScoutApi.allKnown().asSequence()
-            .map { it.ClassId().fqn() to it }
-            .distinctBy { it.first }
-            .flatMap { findAllClassIds(it.second, scope, indicator) }
-
-    private fun findAllClassIds(scoutApi: IScoutApi, scope: SearchScope, indicator: ProgressIndicator?) =
-        project.findAllTypesAnnotatedWith(scoutApi.ClassId().fqn(), scope, indicator)
-            .filter { it.isValid }
-            .mapNotNull { ClassIdAnnotation.of(null, it, project, scoutApi) }
-            .filter { it.hasValue() }
-
     override fun duplicates(): Map<String, List<ClassIdCache.ClassIdOccurrence>> = duplicates(null)
 
     override fun duplicates(absoluteFilePath: String): Map<String, List<ClassIdCache.ClassIdOccurrence>> {
@@ -151,15 +141,37 @@ class ClassIdCacheImplementor(val project: Project) : ClassIdCache {
     internal fun trySetupCache() {
         SdkLog.debug("Start building @ClassId value cache.")
         val start = System.currentTimeMillis()
-        findAllClassIds(GlobalSearchScope.allScope(project)) // include libraries in case classId values are copied e.g. from Scout rt
-            .filter { !ignoreClassId(it) }
-            .forEach {
-                val fqn = it.ownerFqn() ?: return@forEach
-                val classIdValue = it.value() ?: return@forEach
-                val filePath = it.psiClass.containingFile.virtualFile.path
-                m_fileCache.computeIfAbsent(filePath) { ConcurrentHashMap() }[fqn] = classIdValue
-            }
+        ScoutApi.allKnown().asSequence().distinctBy { it.ClassId().fqn() }.forEach { scoutApi ->
+            findCandidateFiles(scoutApi)
+                .chunked(SETUP_CHUNK_SIZE) // short read actions
+                .forEach { files -> computeInReadAction(project) { addToCache(files, scoutApi) } }
+        }
         SdkLog.debug("Finished building initial @ClassId value cache in {}ms. @ClassId values found in {} files.", System.currentTimeMillis() - start, m_fileCache.size)
+    }
+
+    /**
+     * @return All files containing an annotation with the simple name of the ClassId annotation.
+     */
+    private fun findCandidateFiles(scoutApi: IScoutApi): List<VirtualFile> = computeInReadAction(project) {
+        val scope = GlobalSearchScope.allScope(project) // include libraries in case classId values are copied e.g. from Scout rt
+        StubIndex.getInstance()
+            .getContainingFilesIterator(JavaStubIndexKeys.ANNOTATIONS, scoutApi.ClassId().simpleName(), project, scope)
+            .asSequence()
+            .toList()
+    }
+
+    private fun addToCache(files: List<VirtualFile>, scoutApi: IScoutApi) {
+        val scope = GlobalSearchScope.filesScope(project, files.filter { it.isValid })
+        project.findAllTypesAnnotatedWith(scoutApi.ClassId().fqn(), scope).forEach { addToCache(it, scoutApi) }
+    }
+
+    private fun addToCache(psiClass: PsiClass, scoutApi: IScoutApi) {
+        val classId = ClassIdAnnotation.of(psiClass, project, scoutApi) ?: return
+        if (!classId.hasValue() || ignoreClassId(classId)) return
+        val fqn = classId.ownerFqn() ?: return
+        val classIdValue = classId.value() ?: return
+        val filePath = psiClass.containingFile.virtualFile?.path ?: return
+        m_fileCache.computeIfAbsent(filePath) { ConcurrentHashMap() }[fqn] = classIdValue
     }
 
     internal fun ignoreClassId(classId: ClassIdAnnotation) = classId.value()?.endsWith(AbstractDtoGenerator.FORMDATA_CLASSID_SUFFIX) ?: true
@@ -201,7 +213,7 @@ class ClassIdCacheImplementor(val project: Project) : ClassIdCache {
     internal fun processFile(scoutApi: IScoutApi, file: PsiFile) {
         val path = file.virtualFile?.path ?: return
         val mappingsInFile = computeInReadAction(project) {
-            val mappings = HashMap<String /* fqn */, String /* classid value */>()
+            val mappings = ConcurrentHashMap<String /* fqn */, String /* classid value */>()
             if (!file.isValid) return@computeInReadAction mappings
             file.accept(object : JavaRecursiveElementWalkingVisitor() {
                 override fun visitLiteralExpression(expression: PsiLiteralExpression) {
@@ -259,9 +271,9 @@ class ClassIdCacheImplementor(val project: Project) : ClassIdCache {
             }
         }
 
-        private fun toPathIfRemoved(event: VFileEvent) = when {
-            event is VFileDeleteEvent || event is VFileMoveEvent -> event.file?.path
-            event is VFilePropertyChangeEvent && event.isRename -> event.oldPath
+        private fun toPathIfRemoved(event: VFileEvent) = when (event) {
+            is VFileDeleteEvent, is VFileMoveEvent -> event.file?.path
+            is VFilePropertyChangeEvent if event.isRename -> event.oldPath
             else -> null
         }
 
