@@ -42,8 +42,7 @@ open class DuplicateClassIdInspection : LocalInspectionTool() {
 
             val scoutApi = ApiHelper.scoutApiFor(javaFile) ?: return ProblemDescriptor.EMPTY_ARRAY
             duplicates
-                .mapNotNull { createProblemFor(it.value, javaFile, currentFile, manager, isOnTheFly, scoutApi) }
-                .flatten()
+                .flatMap { createProblemFor(it.value, javaFile, currentFile, manager, isOnTheFly, scoutApi) }
                 .toTypedArray()
         } catch (e: Exception) {
             SdkLog.error("Duplicate @ClassId inspection failed for file '{}'.", file, e)

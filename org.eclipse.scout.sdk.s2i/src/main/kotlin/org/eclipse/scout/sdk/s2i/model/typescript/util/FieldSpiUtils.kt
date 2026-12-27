@@ -72,8 +72,8 @@ object FieldSpiUtils {
         val (field1, dataType1) = fieldDataTypePair1
         val (field2, dataType2) = fieldDataTypePair2
 
-        if (dataType1.name() === TypeScriptTypes._any) return field2
-        if (dataType2.name() === TypeScriptTypes._any) return field1
+        if (dataType1.name() == TypeScriptTypes._any) return field2
+        if (dataType2.name() == TypeScriptTypes._any) return field1
 
         if (dataType1 is ES6ClassSpi && dataType2 is ES6ClassSpi) {
             if (dataType2.api().isInstanceOf(dataType1.api())) return field2

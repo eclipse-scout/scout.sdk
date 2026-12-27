@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2023 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -59,12 +59,6 @@ open class AddMissingClassIdQuickFix : LocalQuickFix {
 
     protected fun findAnchor(psiClass: PsiClass, classIdValue: String, classIdFqn: String): PsiElement? {
         val newClassIdAnnotationLength = JavaTypes.simpleName(classIdFqn).length + classIdValue.length + 5 // 5 extra for @, (), ""
-        for (i in psiClass.annotations.size - 1 downTo 0) {
-            val annotation = psiClass.annotations[i]
-            if (annotation.textLength < newClassIdAnnotationLength) {
-                return annotation
-            }
-        }
-        return null
+        return psiClass.annotations.lastOrNull { it.textLength < newClassIdAnnotationLength }
     }
 }

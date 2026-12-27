@@ -52,7 +52,7 @@ class TransactionManagerTest : BasePlatformTestCase() {
             val handler = TestingReadonlyStatusHandler()
             project.replaceService(ReadonlyStatusHandler::class.java, handler, testRootDisposable)
             var committed = false
-            TransactionManager.runInNewTransaction(project) {
+            TransactionManager.callInNewTransaction(project) {
                 TransactionManager.current().register(object : TransactionMember {
                     override fun file() = file
 
@@ -74,7 +74,7 @@ class TransactionManagerTest : BasePlatformTestCase() {
         for (accept in listOf(true, false)) {
             val member = TestingMember(file)
             val checkedFiles = ArrayList<Path>()
-            TransactionManager.runInNewTransaction(project) {
+            TransactionManager.callInNewTransaction(project) {
                 TransactionManager.current().addCommitCondition { checkedFiles.addAll(it); accept }
                 TransactionManager.current().register(member)
             }

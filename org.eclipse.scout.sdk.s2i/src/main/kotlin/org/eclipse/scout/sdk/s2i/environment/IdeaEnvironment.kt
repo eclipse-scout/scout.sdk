@@ -102,12 +102,8 @@ open class IdeaEnvironment private constructor(val project: Project) : AbstractE
          * @param progress An optional [ProgressIndicator] to use if executed asynchronously.
          * @return A [CancellablePromise] representing the asynchronous computation.
          */
-        fun <T> computeInReadActionAsync(project: Project, requireSmartMode: Boolean = true, progress: ProgressIndicator? = null, callable: Callable<T>): CancellablePromise<T> {
-            val action = createReadAction(project, requireSmartMode, progress, callable)
-            // use WrappingCancellablePromise to unwrap ExecutionExceptions.
-            // this is required so that ControlFlowExceptions are correctly rethrown.
-            return WrappingCancellablePromise(action.submit(AppExecutorUtil.getAppExecutorService()))
-        }
+        fun <T> computeInReadActionAsync(project: Project, requireSmartMode: Boolean = true, progress: ProgressIndicator? = null, callable: Callable<T>): CancellablePromise<T> =
+            createReadAction(project, requireSmartMode, progress, callable).submit(AppExecutorUtil.getAppExecutorService())
 
         private fun <T> createReadAction(project: Project, requireSmartMode: Boolean = true, progress: ProgressIndicator? = null, callable: Callable<T>): NonBlockingReadAction<T> {
             val disposable = EclipseScoutBundle.derivedResourceManager(project)

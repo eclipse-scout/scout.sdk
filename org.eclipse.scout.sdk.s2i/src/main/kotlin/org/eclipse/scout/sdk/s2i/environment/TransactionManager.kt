@@ -41,21 +41,6 @@ class TransactionManager(val project: Project, val transactionName: String? = nu
         /**
          * Executes a task within a [TransactionManager] and commits all members on successful completion of the transaction.
          *
-         * Successful completion means the given progress monitor is not canceled and no exception is thrown from the [runnable].
-         * @param project The [Project] for which the transaction should be started
-         * @param name The name that represents the transaction to the user. E.g. when undoing actions (the confirmation dialog will show this text).
-         * @param progressProvider A provider for a progress indicator to use when committing the transaction. This provider is also used to determine if the task has been canceled. Only if not canceled the transaction will be committed.
-         * @param runnable The runnable to execute
-         */
-        fun runInNewTransaction(project: Project, name: String? = null, progressProvider: () -> IdeaProgress = { IdeaProgress.empty() }, runnable: () -> Unit) {
-            callInNewTransaction(project, name, progressProvider) {
-                runnable()
-            }
-        }
-
-        /**
-         * Executes a task within a [TransactionManager] and commits all members on successful completion of the transaction.
-         *
          * Successful completion means the given progress monitor is not canceled and no exception is thrown from the [callable].
          * @param project The [Project] for which the transaction should be started
          * @param name The name that represents the transaction to the user. E.g. when undoing actions (the confirmation dialog will show this text).
@@ -294,13 +279,10 @@ class TransactionManager(val project: Project, val transactionName: String? = nu
     private fun commitAllInUiThread(progress: IdeaProgress): Boolean {
         progress.init(size(), message("starting.commit.transaction.x", size()))
 
-        // map member path to virtual files
-        val files = m_members.keys.associateWith { it.refreshAndFindVirtualFileOrDirectory() }.toMap()
-
-        // map to documents
-        val documentMappings = files
-            .map { pair -> pair.key to pair.value?.let { Pair(it, m_documentManager.getDocument(it)) } }
-            .toMap(HashMap())
+        // map member path to virtual files and documents
+        val documentMappings = m_members.keys.associateWithTo(HashMap()) { path ->
+            path.refreshAndFindVirtualFileOrDirectory()?.let { Pair(it, m_documentManager.getDocument(it)) }
+        }
 
         // validate documents and prepare for modification
         val documentsReady = documentMappings.values.filterNotNull().all { documentReady(it.second) }

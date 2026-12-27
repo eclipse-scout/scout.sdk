@@ -162,8 +162,9 @@ fun PsiClass.resolveTypeArgument(typeParamIndex: Int, levelFqn: String): PsiType
             }
             return@processSuperTypes true
         }
+        if (result != null) return result
     }
-    return result
+    return null
 }
 
 /**

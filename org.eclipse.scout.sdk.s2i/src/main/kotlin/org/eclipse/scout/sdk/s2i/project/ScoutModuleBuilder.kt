@@ -9,11 +9,11 @@
  */
 package org.eclipse.scout.sdk.s2i.project
 
-import com.intellij.ide.util.EditorHelper
 import com.intellij.ide.util.projectWizard.*
 import com.intellij.openapi.Disposable
 import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.externalSystem.service.project.manage.ExternalProjectsManagerImpl
+import com.intellij.openapi.fileEditor.OpenFileDescriptor
 import com.intellij.openapi.module.JavaModuleType
 import com.intellij.openapi.module.ModuleType
 import com.intellij.openapi.project.Project
@@ -23,8 +23,6 @@ import com.intellij.openapi.roots.ModifiableRootModel
 import com.intellij.openapi.roots.ui.configuration.ModulesProvider
 import com.intellij.openapi.ui.Messages.*
 import com.intellij.openapi.vfs.LocalFileSystem
-import com.intellij.openapi.vfs.encoding.EncodingProjectManager
-import com.intellij.psi.PsiManager
 import org.eclipse.scout.sdk.core.java.ecj.JreInfo
 import org.eclipse.scout.sdk.core.s.project.ScoutProjectNewHelper
 import org.eclipse.scout.sdk.core.s.project.ScoutProjectNewHelper.createProject
@@ -33,11 +31,10 @@ import org.eclipse.scout.sdk.core.util.FinalValue
 import org.eclipse.scout.sdk.s2i.EclipseScoutBundle.message
 import org.eclipse.scout.sdk.s2i.EclipseScoutBundle.scoutIcon
 import org.eclipse.scout.sdk.s2i.environment.IdeaEnvironment.Factory.callInIdeaEnvironment
-import org.eclipse.scout.sdk.s2i.environment.IdeaEnvironment.Factory.computeInReadAction
 import org.eclipse.scout.sdk.s2i.environment.reportErrors
+import org.eclipse.scout.sdk.s2i.settings.ide.ScoutIdeSettingsUpdater.Companion.applyScoutEncodings
 import org.jetbrains.idea.maven.project.MavenProjectsManager
 import org.jetbrains.idea.maven.utils.MavenUtil
-import java.nio.charset.StandardCharsets
 import java.nio.file.Path
 import java.nio.file.Paths
 
@@ -59,7 +56,7 @@ class ScoutModuleBuilder : ModuleBuilder() {
     override fun setupRootModel(modifiableRootModel: ModifiableRootModel) {
         val path = contentEntryPath?.let { Paths.get(it) } ?: return
         val project = modifiableRootModel.project
-        adjustProjectEncodings(project)
+        applyScoutEncodings(project)
         MavenUtil.runWhenInitialized(project) {
             createFromArchetype(project, path)
         }
@@ -71,13 +68,6 @@ class ScoutModuleBuilder : ModuleBuilder() {
         }.reportErrors(message("error.creating.scout.modules")).thenAccept {
             importModules(project, path)
         }
-    }
-
-    private fun adjustProjectEncodings(project: Project) {
-        val encodingManager = EncodingProjectManager.getInstance(project)
-        encodingManager.defaultCharsetName = StandardCharsets.UTF_8.name()
-        encodingManager.setDefaultCharsetForPropertiesFiles(null, StandardCharsets.UTF_8)
-        encodingManager.setNative2AsciiForPropertiesFiles(null, false)
     }
 
     private fun importModules(project: Project, path: Path) {
@@ -93,13 +83,8 @@ class ScoutModuleBuilder : ModuleBuilder() {
 
     private fun openParentPom(project: Project, path: Path) {
         val parentPom = path.resolve(artifactId).resolve(artifactId).resolve(IMavenConstants.POM)
-        val vFileParentPom = LocalFileSystem.getInstance().refreshAndFindFileByPath(parentPom.toString()) ?: return
-        val psiFile = computeInReadAction(project, true, null) {
-            PsiManager.getInstance(project).findFile(vFileParentPom)
-        } ?: return
-        ApplicationManager.getApplication().invokeLater {
-            EditorHelper.openInEditor(psiFile, false, true)
-        }
+        val vFileParentPom = LocalFileSystem.getInstance().findFileByPath(parentPom.toString()) ?: return
+        ApplicationManager.getApplication().invokeLater({ OpenFileDescriptor(project, vFileParentPom).navigate(true) }, project.disposed)
     }
 
     override fun modifySettingsStep(settingsStep: SettingsStep): ModuleWizardStep? {

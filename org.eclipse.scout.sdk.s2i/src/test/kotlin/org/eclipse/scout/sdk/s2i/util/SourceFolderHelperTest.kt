@@ -111,36 +111,6 @@ class SourceFolderHelperTest {
     }
 
     @Test
-    fun testFindClosestSourceFolderDependency() {
-        fun find(start: TestSourceFolder, tier: ITier<*>, test: Boolean) =
-            SourceFolderHelper.findClosestSourceFolderDependency(start.sourceFolder, tier, test, m_project, m_tierOfModule, m_findClasspathEntry)
-
-        assertNull(find(m_noScout.main, ScoutTier.Client, false))
-        assertEquals(m_client.main.pair(), find(m_uiHtml.main, ScoutTier.Client, false))
-        assertEquals(m_shared.main.pair(), find(m_client.main, ScoutTier.Shared, false))
-        assertEquals(m_server.main.pair(), find(m_serverTest.test(), ScoutTier.Server, false))
-        assertEquals(m_sharedTest.test().pair(), find(m_serverTest.test(), ScoutTier.Shared, true))
-        assertEquals(m_client.main.pair(), find(m_subClient.main, ScoutTier.Client, false))
-        assertEquals(m_subSubShared.main.pair(), find(m_subSubServer.main, ScoutTier.Shared, false))
-        assertEquals(m_subServer.test().pair(), find(m_subSubServer.main, ScoutTier.Server, true))
-    }
-
-    @Test
-    fun testFindClosestDependentSourceFolder() {
-        fun find(start: TestSourceFolder, tier: ITier<*>, test: Boolean) =
-            SourceFolderHelper.findClosestDependentSourceFolder(start.sourceFolder, tier, test, m_project, m_tierOfModule, m_findClasspathEntry)
-
-        assertNull(find(m_noScout.main, ScoutTier.Client, false))
-        assertEquals(m_uiHtml.main.pair(), find(m_client.main, ScoutTier.HtmlUi, false))
-        assertEquals(m_client.main.pair(), find(m_shared.main, ScoutTier.Client, false))
-        assertEquals(m_serverTest.main.pair(), find(m_server.main, ScoutTier.Server, false))
-        assertEquals(m_serverTest.test().pair(), find(m_server.main, ScoutTier.Server, true))
-        assertEquals(m_subSubClient.main.pair(), find(m_subClient.main, ScoutTier.Client, false))
-        assertEquals(m_subSubServer.main.pair(), find(m_subSubShared.main, ScoutTier.Server, false))
-        assertEquals(m_subSubServer.test().pair(), find(m_subServer.main, ScoutTier.Server, true))
-    }
-
-    @Test
     fun testStartFromSourceFolder() {
         assertHelperNoScout(m_noScout.main)
 
@@ -219,9 +189,7 @@ class SourceFolderHelperTest {
      */
     private fun <T> same(value: T): T = ArgumentMatchers.same(value) ?: value
 
-    private class TestSourceFolder(val sourceFolder: SourceFolder, val classpathEntry: IClasspathEntry) {
-        fun pair() = sourceFolder to classpathEntry
-    }
+    private class TestSourceFolder(val sourceFolder: SourceFolder, val classpathEntry: IClasspathEntry)
 
     /**
      * Mocked [Module] with a main source folder and optional test and generated source folders.

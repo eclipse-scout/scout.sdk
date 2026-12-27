@@ -42,7 +42,6 @@ import javax.swing.JPanel
 
 class ScoutModuleWizardStep(val wizardContext: WizardContext, val builder: ScoutModuleBuilder) : ModuleWizardStep() {
 
-    private val m_availableVersions = ArrayList<String>()
     private var m_loading = true
 
     private val m_rootPanel: JPanel
@@ -287,17 +286,11 @@ class ScoutModuleWizardStep(val wizardContext: WizardContext, val builder: Scout
     }
 
     private fun setAvailableVersions(versions: List<String>) {
-        m_availableVersions.clear()
-        m_availableVersions.addAll(versions)
         val cboModel = m_versionsComboBox.model as? VersionComboBoxModel
         cboModel?.setElements(versions)
     }
 
-    private inner class VersionComboBoxModel : DefaultComboBoxModel<String>() {
-        init {
-            setElements(m_availableVersions)
-        }
-
+    private class VersionComboBoxModel : DefaultComboBoxModel<String>() {
         fun setElements(elements: Collection<String>) = ApplicationManager.getApplication().invokeLater({
             val selected = selectedItem
             removeAllElements()

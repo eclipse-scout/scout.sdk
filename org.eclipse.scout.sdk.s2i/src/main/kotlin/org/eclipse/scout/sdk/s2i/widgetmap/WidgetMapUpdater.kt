@@ -21,7 +21,6 @@ import com.intellij.lang.javascript.psi.ecmal4.JSAttributeList
 import com.intellij.lang.javascript.psi.ecmal4.JSClass
 import com.intellij.lang.javascript.psi.impl.JSPsiElementFactory
 import com.intellij.openapi.application.ApplicationManager
-import com.intellij.openapi.application.WriteAction
 import com.intellij.openapi.command.WriteCommandAction
 import com.intellij.openapi.module.Module
 import com.intellij.openapi.progress.ProcessCanceledException
@@ -155,14 +154,14 @@ object WidgetMapUpdater {
     }
 
     private fun widgetMapInfoFor(modelFile: JSFile, consumerFile: JSFile?, nodeModule: IdeaNodeModule): WidgetMapUpdateInfo? {
-        val modelFunctionPsi = findInChildrenOrGrandChildren(modelFile, JSFunction::class.java) ?: return null
+        val modelFunctionPsi = PsiTreeUtil.findChildOfType(modelFile, JSFunction::class.java) ?: return null
         val modelFunction = nodeModule.elementsByPsi()[modelFunctionPsi] as? FunctionSpi ?: return null
         val objectLiteral = modelFunction.resultingObjectLiteral().orElse(null) ?: return null
         if (SdkLog.isInfoEnabled()) {
             SdkLog.info("Updating WidgetMaps for model '{}'.", modelFile.virtualFile.resolveLocalPath())
         }
 
-        val consumerClassPsi = consumerFile?.let { findInChildrenOrGrandChildren(it, JSClass::class.java) }
+        val consumerClassPsi = consumerFile?.let { PsiTreeUtil.findChildOfType(it, JSClass::class.java) }
         if (consumerClassPsi == null) {
             SdkLog.warning("Could not find a model owner for model '{}'. No declarations will be updated.", modelFile.virtualFile.resolveLocalPath())
         }
@@ -175,24 +174,15 @@ object WidgetMapUpdater {
         return WidgetMapUpdateInfo(operation, modelFunctionPsi, consumerClassPsi)
     }
 
-    private fun <T : PsiElement> findInChildrenOrGrandChildren(jsFile: JSFile, type: Class<T>): T? {
-        return PsiTreeUtil.findChildOfType(jsFile, type)
-            ?: jsFile.children.asSequence()
-                .map { PsiTreeUtil.findChildOfType(it, type) }
-                .firstOrNull()
-    }
-
     private fun writeUpdates(updates: List<WidgetMapUpdateInfo>, project: Project, progress: IdeaProgress) {
         progress.init(updates.size, message("writing.new.widgetMaps"))
         updates.forEach {
             if (progress.indicator.isCanceled) return
             try {
                 ApplicationManager.getApplication().invokeAndWait {
-                    WriteAction.run<RuntimeException> {
-                        progress.indicator.text2 = it.modelFunction.containingFile?.virtualFile?.name
-                        writeUpdate(it, project)
-                        progress.worked(1)
-                    }
+                    progress.indicator.text2 = it.modelFunction.containingFile?.virtualFile?.name
+                    writeUpdate(it, project)
+                    progress.worked(1)
                 }
             } catch (e: ProcessCanceledException) {
                 SdkLog.debug("Canceled while writing WidgetMaps for file '{}'.", it.modelFunction.containingFile?.virtualFile?.resolveLocalPath(), e)

@@ -246,39 +246,24 @@ class IdeaNodeModule(val moduleInventory: IdeaNodeModules, internal val nodeModu
         return null // cyclic references
     }
 
-    private fun getPsiForSpi(spi: NodeElementSpi): JSElement? {
-        if (spi is IdeaJavaScriptClass) {
-            return spi.javaScriptClass
-        }
-        if (spi is IdeaJavaScriptFunction) {
-            return spi.javaScriptFunction
-        }
-        if (spi is IdeaJavaScriptObjectLiteral) {
-            return spi.jsObjectLiteral
-        }
-        if (spi is IdeaJavaScriptVariable) {
-            return spi.javaScriptVariable
-        }
-        return null
+    private fun getPsiForSpi(spi: NodeElementSpi): JSElement? = when (spi) {
+        is IdeaJavaScriptClass -> spi.javaScriptClass
+        is IdeaJavaScriptFunction -> spi.javaScriptFunction
+        is IdeaJavaScriptObjectLiteral -> spi.jsObjectLiteral
+        is IdeaJavaScriptVariable -> spi.javaScriptVariable
+        else -> null
     }
 
-    private fun createSpiForPsi(psi: JSElement): NodeElementSpi? {
-        if (psi is JSClass) {
-            return m_nodeElementFactory.createJavaScriptClass(psi)
+    private fun createSpiForPsi(psi: JSElement): NodeElementSpi? = when (psi) {
+        is JSClass -> m_nodeElementFactory.createJavaScriptClass(psi)
+        is JSFunction -> m_nodeElementFactory.createJavaScriptFunction(psi)
+        is JSObjectLiteralExpression -> m_nodeElementFactory.createObjectLiteralExpression(psi)
+        is JSVariable -> m_nodeElementFactory.createJavaScriptVariable(psi)
+        else -> {
+            SdkLog.debug("Unsupported type: '{}' called '{}'.", psi::class.java.name, psi.name)
+            null
         }
-        if (psi is JSFunction) {
-            return m_nodeElementFactory.createJavaScriptFunction(psi)
-        }
-        if (psi is JSObjectLiteralExpression) {
-            return m_nodeElementFactory.createObjectLiteralExpression(psi)
-        }
-        if (psi is JSVariable) {
-            return m_nodeElementFactory.createJavaScriptVariable(psi)
-        }
-        SdkLog.debug("Unsupported type: '" + psi::class.java.name + "' called '" + psi.name + "'.")
-        return null
     }
-
 
     fun mainFile(): VirtualFile? = m_mainFile.computeIfAbsentAndGet {
         val packageJson = packageJson().api()

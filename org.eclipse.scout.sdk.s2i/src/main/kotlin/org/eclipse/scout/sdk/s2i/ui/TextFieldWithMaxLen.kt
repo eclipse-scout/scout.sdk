@@ -10,11 +10,9 @@
 package org.eclipse.scout.sdk.s2i.ui
 
 import com.intellij.ui.components.JBTextField
-import org.eclipse.scout.sdk.core.util.FinalValue
 import javax.swing.text.AbstractDocument
 import javax.swing.text.AttributeSet
 import javax.swing.text.DocumentFilter
-import kotlin.jvm.optionals.getOrNull
 
 /**
  * A [JBTextField] that allows to specify a max length
@@ -38,18 +36,6 @@ class TextFieldWithMaxLen(text: String = "", columns: Int = 0, maxLength: Int = 
         }
     }
 
-    @Suppress("unused")
-    fun getMaxLength(): Int {
-        val length = FinalValue<Int>()
-        withDocument {
-            val filter = it.documentFilter
-            if (filter is MaxLengthDocumentFilter) {
-                length.set(filter.maxLength)
-            }
-        }
-        return length.opt().getOrNull() ?: UNLIMITED
-    }
-
     private fun withDocument(runnable: (AbstractDocument) -> Unit) {
         val myDocument = document
         if (myDocument is AbstractDocument) {
@@ -58,18 +44,15 @@ class TextFieldWithMaxLen(text: String = "", columns: Int = 0, maxLength: Int = 
     }
 
     class MaxLengthDocumentFilter(val maxLength: Int) : DocumentFilter() {
-        override fun insertString(fb: FilterBypass, offset: Int, textToInsert: String, attr: AttributeSet?) {
+        override fun insertString(fb: FilterBypass, offset: Int, textToInsert: String?, attr: AttributeSet?) {
             replace(fb, offset, 0, textToInsert, attr)
         }
 
-        override fun replace(fb: FilterBypass, offset: Int, lengthOfTextToDelete: Int, textToInsert: String, attrs: AttributeSet?) {
+        override fun replace(fb: FilterBypass, offset: Int, lengthOfTextToDelete: Int, textToInsert: String?, attrs: AttributeSet?) {
+            val text = textToInsert.orEmpty()
             val currentLength = fb.document.length
-            val overLimit = currentLength - lengthOfTextToDelete + textToInsert.length - maxLength
-            var limitedTextToInsert = textToInsert
-            if (overLimit > 0) {
-                limitedTextToInsert = textToInsert.dropLast(overLimit)
-            }
-            super.replace(fb, offset, lengthOfTextToDelete, limitedTextToInsert, attrs)
+            val overLimit = currentLength - lengthOfTextToDelete + text.length - maxLength
+            super.replace(fb, offset, lengthOfTextToDelete, text.dropLast(overLimit.coerceAtLeast(0)), attrs)
         }
     }
 }

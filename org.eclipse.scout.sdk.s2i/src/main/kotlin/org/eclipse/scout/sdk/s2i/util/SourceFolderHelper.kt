@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2024 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -36,54 +36,10 @@ class SourceFolderHelper(val project: Project, val sourceFolder: SourceFolder, t
     private val m_tierSourceFolderBundleMap = HashMap<ITier<*>?, SourceFolderBundle?>()
     private val m_moduleTierMap = HashMap<Module, ITier<*>?>()
 
-    companion object {
-        /**
-         * Finds the closest dependency pair of [SourceFolder] and [IClasspathEntry] to the given [sourceFolder].
-         */
-        fun findClosestSourceFolderDependency(
-            sourceFolder: SourceFolder,
-            tier: ITier<*>,
-            test: Boolean,
-            project: Project,
-            tierOfModule: (Module) -> ITier<*>?,
-            findClasspathEntry: (VirtualFile?) -> IClasspathEntry?
-        ): Pair<SourceFolder, IClasspathEntry>? {
-            val module = sourceFolder.contentEntry.rootModel.module
-            val tierSourceFolderBundle = tierOfModule(module)?.let { t ->
-                val sourceFolderHelperInfo = SourceFolderHelperInfo(project, sourceFolder, tierOfModule, findClasspathEntry)
-                DependencySourceFolderBundle(tier, StartSourceFolderBundle(t, sourceFolderHelperInfo), sourceFolderHelperInfo)
-            } ?: return null
-            return if (test) tierSourceFolderBundle.testSourceFolderPair() else tierSourceFolderBundle.sourceFolderPair()
-        }
-
-        /**
-         * Finds the closest dependency pair of [SourceFolder] and [IClasspathEntry] to the given [sourceFolder].
-         */
-        fun findClosestDependentSourceFolder(
-            sourceFolder: SourceFolder,
-            tier: ITier<*>,
-            test: Boolean,
-            project: Project,
-            tierOfModule: (Module) -> ITier<*>?,
-            findClasspathEntry: (VirtualFile?) -> IClasspathEntry?
-        ): Pair<SourceFolder, IClasspathEntry>? {
-            val module = sourceFolder.contentEntry.rootModel.module
-            val tierSourceFolderBundle = tierOfModule(module)?.let { t ->
-                val sourceFolderHelperInfo = SourceFolderHelperInfo(project, sourceFolder, tierOfModule, findClasspathEntry)
-                DependentSourceFolderBundle(tier, StartSourceFolderBundle(t, sourceFolderHelperInfo), sourceFolderHelperInfo)
-            } ?: return null
-            return if (test) tierSourceFolderBundle.testSourceFolderPair() else tierSourceFolderBundle.sourceFolderPair()
-        }
-
-        private fun Module.getTier(tierOfModule: (Module) -> ITier<*>?): ITier<*>? {
-            return tierOfModule(this)
-        }
-    }
-
     private fun tierOfModule(tierOfModule: ((Module) -> ITier<*>?)?): (Module) -> ITier<*>? = { module -> m_moduleTierMap.computeIfAbsent(module, tierOfModule ?: { S2iTier.of(it) }) }
 
     fun tier(): ITier<*>? = m_tier.computeIfAbsentAndGet {
-        sourceFolder.contentEntry.rootModel.module.getTier(m_sourceFolderHelperInfo.tierOfModule)
+        m_sourceFolderHelperInfo.tierOfModule(sourceFolder.contentEntry.rootModel.module)
     }
 
     fun classpathEntry(): IClasspathEntry? = m_classpathEntry.computeIfAbsentAndGet {
@@ -270,7 +226,7 @@ class SourceFolderHelper(val project: Project, val sourceFolder: SourceFolder, t
             modules: Sequence<Module>,
             test: Boolean
         ): Pair<SourceFolder, IClasspathEntry>? {
-            val lookupName = reference.getTier(sourceFolderHelperInfo.tierOfModule)?.convert(tier, reference.name) ?: reference.name
+            val lookupName = sourceFolderHelperInfo.tierOfModule(reference)?.convert(tier, reference.name) ?: reference.name
             val sourceFoldersSorted = modules
                 .flatMap { it.sourceFolders() }
                 .filter { it.rootType is JavaSourceRootType && it.isTestSource == test }
@@ -284,9 +240,9 @@ class SourceFolderHelper(val project: Project, val sourceFolder: SourceFolder, t
             return sourceFolderHelperInfo.findClasspathEntry(sourceFolder.file)?.let { sourceFolder to it }
         }
 
-        private fun isTier(sourceFolder: SourceFolder): Boolean = tier == sourceFolder.contentEntry.rootModel.module.getTier(sourceFolderHelperInfo.tierOfModule)
+        private fun isTier(sourceFolder: SourceFolder): Boolean = tier == sourceFolderHelperInfo.tierOfModule(sourceFolder.contentEntry.rootModel.module)
 
-        private fun isTierIncludedIn(sourceFolder: SourceFolder): Boolean = tier.isIncludedIn(sourceFolder.contentEntry.rootModel.module.getTier(sourceFolderHelperInfo.tierOfModule))
+        private fun isTierIncludedIn(sourceFolder: SourceFolder): Boolean = tier.isIncludedIn(sourceFolderHelperInfo.tierOfModule(sourceFolder.contentEntry.rootModel.module))
 
         /**
          * Finds the closest test pair of [SourceFolder] and [IClasspathEntry] in the given [project] that is a [ITier] for the given [sourceFolder].

@@ -39,6 +39,7 @@ import org.eclipse.scout.sdk.s2i.containingSourceFolder
 import org.eclipse.scout.sdk.s2i.environment.IdeaEnvironment
 import org.eclipse.scout.sdk.s2i.environment.TransactionManager
 import org.eclipse.scout.sdk.s2i.environment.reportErrors
+import org.eclipse.scout.sdk.s2i.util.S2iTier
 import org.eclipse.scout.sdk.s2i.util.SourceFolderHelper
 import org.jetbrains.jps.model.java.JavaSourceRootType
 import java.nio.file.Files
@@ -61,27 +62,10 @@ abstract class CreateElementAction<OP : BiConsumer<IEnvironment, IProgress>> : A
     override fun getActionUpdateThread() = ActionUpdateThread.BGT
 
     override fun update(e: AnActionEvent) {
-        val dataContext = e.dataContext
-        val presentation = e.presentation
-        val file = LangDataKeys.VIRTUAL_FILE.getData(dataContext)
-        if (file == null || !file.isDirectory) {
-            presentation.isEnabledAndVisible = false
-            return
+        val sourceFolder = e.project?.let { project ->
+            e.getData(CommonDataKeys.VIRTUAL_FILE)?.takeIf { it.isDirectory }?.containingSourceFolder(project)
         }
-
-        val project = CommonDataKeys.PROJECT.getData(dataContext)
-        if (project == null) {
-            presentation.isEnabledAndVisible = false
-            return
-        }
-
-        val sourceFolder = file.containingSourceFolder(project)
-        if (sourceFolder == null || !isValidSourceFolder(sourceFolder)) {
-            presentation.isEnabledAndVisible = false
-            return
-        }
-
-        presentation.isEnabledAndVisible = true
+        e.presentation.isEnabledAndVisible = sourceFolder != null && isValidSourceFolder(sourceFolder)
     }
 
     protected fun isValidSourceFolder(sourceFolder: SourceFolder) = !sourceFolder.isTestSource && sourceFolder.rootType == JavaSourceRootType.SOURCE
@@ -150,7 +134,7 @@ abstract class CreateElementAction<OP : BiConsumer<IEnvironment, IProgress>> : A
                 return@callInIdeaEnvironment null
             }
 
-            val sourceFolderHelper = SourceFolderHelper(project, sourceFolder) { env.findClasspathEntry(it) }
+            val sourceFolderHelper = SourceFolderHelper(project, sourceFolder, { S2iTier.of(it, env) }) { env.findClasspathEntry(it) }
 
             if (!validateSourceFolderHelper(sourceFolderHelper, dir)) {
                 return@callInIdeaEnvironment null

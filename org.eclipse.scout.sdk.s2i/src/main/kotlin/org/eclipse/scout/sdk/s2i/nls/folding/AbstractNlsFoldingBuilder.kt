@@ -73,9 +73,9 @@ abstract class AbstractNlsFoldingBuilder : FoldingBuilderEx() {
     }
 
     protected fun createManagerAsync(module: Module, scope: DependencyScope): TranslationManager? {
-        val future = AppExecutorUtil.getAppScheduledExecutorService().schedule(Callable {
+        val future = AppExecutorUtil.getAppExecutorService().submit(Callable {
             TranslationManagerLoader.createManager(module, scope, true)
-        }, 0, TimeUnit.MILLISECONDS)
+        })
 
         return try {
             awaitCancelable(future)

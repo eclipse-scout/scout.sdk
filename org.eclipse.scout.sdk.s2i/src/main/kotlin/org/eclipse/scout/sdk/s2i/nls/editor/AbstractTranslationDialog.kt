@@ -15,6 +15,7 @@ import com.intellij.openapi.project.Project
 import com.intellij.openapi.ui.*
 import com.intellij.openapi.util.text.HtmlChunk
 import com.intellij.ui.DocumentAdapter
+import com.intellij.ui.ColorUtil
 import com.intellij.ui.JBColor
 import com.intellij.ui.components.*
 import com.intellij.util.ui.JBUI
@@ -180,39 +181,14 @@ abstract class AbstractTranslationDialog(val project: Project, val languages: Co
     }
 
     private fun setErrorStatus(infos: List<ValidationInfo>) {
-        val field = errorStatusField()
-        field.text = ""
         isOKActionEnabled = infos.all { it.okEnabled }
-        if (infos.isEmpty()) {
-            return
-        }
-
-        val builder = StringBuilder("<html>")
-        val iterator = infos.iterator()
-        var info = iterator.next()
-        builder.append(validationInfoToHtml(info))
-        while (iterator.hasNext()) {
-            info = iterator.next()
-            builder.append("<br>").append(validationInfoToHtml(info))
-        }
-        builder.append("</html>")
-        field.text = builder.toString()
+        errorStatusField().text = if (infos.isEmpty()) "" else infos.joinToString("<br>", "<html>", "</html>") { validationInfoToHtml(it) }
     }
 
     private fun validationInfoToHtml(info: ValidationInfo): String {
-        val color = htmlColorString(if (info.warning) MessageType.WARNING.titleForeground else UIUtil.getErrorForeground())
+        val color = ColorUtil.toHtmlColor(if (info.warning) MessageType.WARNING.titleForeground else UIUtil.getErrorForeground())
         val message = Strings.escapeHtml(info.message)
         return "<font color=\"${color}\">$message</font>"
-    }
-
-    fun htmlColorString(color: Color): String {
-        val red = Integer.toHexString(color.red)
-        val green = Integer.toHexString(color.green)
-        val blue = Integer.toHexString(color.blue)
-        return "#" +
-                (if (red.length == 1) "0$red" else red) +
-                (if (green.length == 1) "0$green" else green) +
-                if (blue.length == 1) "0$blue" else blue
     }
 
     protected abstract fun validateDefaultTextField(key: String, defaultLanguageText: String): ValidationInfo?

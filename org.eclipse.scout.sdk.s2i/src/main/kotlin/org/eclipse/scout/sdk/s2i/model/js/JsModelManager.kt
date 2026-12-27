@@ -56,7 +56,6 @@ import java.util.concurrent.TimeUnit
 class JsModelManager(val project: Project) : NodeModulesProviderSpi, Disposable {
 
     private val m_nodeModuleInventory = IdeaNodeModules(project)
-    private val m_busConnection = project.messageBus.connect()
     private val m_delayedProcessor = DelayedBuffer(2, TimeUnit.SECONDS, AppExecutorUtil.getAppScheduledExecutorService(), true) { changedPaths: List<Path> ->
         if (project.isInitialized) computeInReadAction(project, false) { removeNodeModules(changedPaths.distinct()) }
     }
@@ -107,7 +106,7 @@ class JsModelManager(val project: Project) : NodeModulesProviderSpi, Disposable 
     init {
         PsiManager.getInstance(project).addPsiTreeChangeListener(PsiListener(), this)
         VirtualFileManager.getInstance().addAsyncFileListener(ExternalChangeListener(), this)
-        m_busConnection.subscribe(JSLibraryManager.TOPIC, JSLibraryChangeListener(project))
+        project.messageBus.connect(this).subscribe(JSLibraryManager.TOPIC, JSLibraryChangeListener(project))
         NodeModulesProvider.registerProvider(project, this)
     }
 
@@ -131,7 +130,6 @@ class JsModelManager(val project: Project) : NodeModulesProviderSpi, Disposable 
     override fun clear() = m_nodeModuleInventory.clear()
 
     override fun dispose() {
-        m_busConnection.disconnect()
         NodeModulesProvider.clearNodeModules(project)
         NodeModulesProvider.removeProvider(project)
     }
@@ -161,16 +159,8 @@ class JsModelManager(val project: Project) : NodeModulesProviderSpi, Disposable 
         private fun isRelevant(element: PsiElement): Boolean {
             try {
                 // do not use element.language.isKindOf here as it mighty throw NPE for some languages (e.g. XML)
-                if (PsiUtilCore.getElementType(element) != JSTokenTypes.IDENTIFIER && element !is JSElement) return false // skips PsiWhiteSpace, but does not skip e.g. identifiers (like class names)
-
-                val insideFunction = PsiTreeUtil.getParentOfType(element, JSFunction::class.java, false) != null
-                if (insideFunction) return false
-
-                val insideObjectLiteral = PsiTreeUtil.getParentOfType(element, JSObjectLiteralExpression::class.java, false) != null
-                if (insideObjectLiteral) return false
-
-                val insideImport = PsiTreeUtil.getParentOfType(element, ES6ImportDeclaration::class.java, false) != null
-                return !insideImport
+                return (PsiUtilCore.getElementType(element) == JSTokenTypes.IDENTIFIER || element is JSElement)
+                        && PsiTreeUtil.getNonStrictParentOfType(element, JSFunction::class.java, JSObjectLiteralExpression::class.java, ES6ImportDeclaration::class.java) == null // skips PsiWhiteSpace, but does not skip e.g. identifiers (like class names)
             } catch (e: Exception) {
                 SdkLog.warning("Failed to check element: {}", element, e)
                 return false
