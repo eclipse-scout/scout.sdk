@@ -17,7 +17,7 @@ import com.intellij.codeInspection.ProblemHighlightType
 import com.intellij.openapi.project.Project
 import com.intellij.psi.PsiElement
 import com.intellij.psi.PsiFile
-import com.intellij.psi.PsiRecursiveElementVisitor
+import com.intellij.psi.PsiRecursiveElementWalkingVisitor
 import org.eclipse.scout.sdk.core.log.SdkLog
 import org.eclipse.scout.sdk.core.s.nls.ITranslation
 import org.eclipse.scout.sdk.core.s.nls.Translations
@@ -70,7 +70,7 @@ open class MissingTranslationInspection : LocalInspectionTool() {
 
     private fun checkFile(file: PsiFile, isExisting: (String) -> Boolean, availableInUi: Set<String>?, manager: InspectionManager, isOnTheFly: Boolean): Array<ProblemDescriptor> {
         val problems = ArrayList<ProblemDescriptor>()
-        file.accept(object : PsiRecursiveElementVisitor() {
+        file.accept(object : PsiRecursiveElementWalkingVisitor() {
             override fun visitElement(element: PsiElement) {
                 super.visitElement(element)
                 val translationKey = element.translationSpec()?.resolveTranslationKey() ?: return
