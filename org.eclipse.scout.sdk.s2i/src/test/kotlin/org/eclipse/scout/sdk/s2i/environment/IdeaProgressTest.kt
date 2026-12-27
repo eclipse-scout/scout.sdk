@@ -51,6 +51,19 @@ class IdeaProgressTest {
     }
 
     @Test
+    fun testSetWorkRemainingRepeatedly() {
+        m_progress.init(10, "test")
+        m_progress.setWorkRemaining(6)
+        assertFraction(0.4)
+        m_progress.setWorkRemaining(6)
+        assertFraction(0.4)
+        m_progress.setWorkRemaining(2)
+        assertFraction(0.8)
+        m_progress.worked(2)
+        assertFraction(1.0)
+    }
+
+    @Test
     fun testNewChildEnhancesProgress() {
         m_progress.init(10, "test")
         m_progress.newChild(2)

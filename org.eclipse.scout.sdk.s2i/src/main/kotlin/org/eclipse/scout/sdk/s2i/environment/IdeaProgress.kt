@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2023 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -77,7 +77,10 @@ open class IdeaProgress(indicator: ProgressIndicator?) : IProgress {
     override fun setWorkRemaining(workRemaining: Int): IdeaProgress {
         indicator.checkCanceled()
         m_percentDone += (m_totalTicks - m_ticksDone - workRemaining) * m_step
-        indicator.fraction = m_percentDone
+        m_ticksDone = m_totalTicks - workRemaining
+        if (!indicator.isIndeterminate) {
+            indicator.fraction = m_percentDone
+        }
         return this
     }
 
