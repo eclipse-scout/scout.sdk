@@ -84,11 +84,16 @@ open class IdeaLogger : ISdkConsoleSpi, ProjectActivity, DumbAware {
         if (Strings.isBlank(text)) {
             return // no balloon for empty log message
         }
-        val notification = m_balloonLog.createNotification(text, levelToNotificationType(msg.severity()))
+        val notification = m_balloonLog.createNotification(toHtml(text), levelToNotificationType(msg.severity()))
         primaryThrowable.ifPresent { notification.addAction(ShowThrowableAction(it)) }
         notification.isImportant = msg.severity() == Level.SEVERE
         notification.notify(null)
     }
+
+    /**
+     * Notifications interpret their content as HTML
+     */
+    private fun toHtml(text: String) = Strings.escapeHtml(text).toString().replace("\r", "").replace("\n", "<br>")
 
     private class ShowThrowableAction(private val m_throwable: Throwable) : NotificationAction(message("details") + "...") {
         override fun actionPerformed(e: AnActionEvent, notification: Notification) {
