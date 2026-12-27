@@ -13,11 +13,14 @@ import com.intellij.openapi.editor.Document
 import com.intellij.openapi.fileEditor.FileDocumentManager
 import com.intellij.openapi.fileEditor.FileDocumentManagerListener
 import com.intellij.openapi.progress.ProgressIndicator
+import com.intellij.openapi.progress.util.ProgressIndicatorUtils.computeWithLockAndCheckingCanceled
 import com.intellij.openapi.project.Project
+import com.intellij.openapi.roots.ProjectFileIndex
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.psi.search.GlobalSearchScope
 import com.intellij.psi.search.GlobalSearchScope.fileScope
 import com.intellij.psi.search.SearchScope
+import com.intellij.util.ConcurrencyUtil
 import com.intellij.util.concurrency.AppExecutorUtil
 import com.intellij.util.messages.MessageBusConnection
 import org.eclipse.scout.sdk.core.java.JavaTypes
@@ -39,13 +42,15 @@ import org.eclipse.scout.sdk.s2i.settings.ScoutSettings
 import org.eclipse.scout.sdk.s2i.settings.ScoutSettingsHelper
 import org.eclipse.scout.sdk.s2i.settings.SettingsChangedListener
 import java.util.Collections.emptyList
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.ConcurrentLinkedQueue
 import java.util.concurrent.TimeUnit
-import java.util.stream.Collectors.toList
+import java.util.concurrent.locks.ReentrantLock
 
 class DerivedResourceManagerImplementor(val project: Project) : DerivedResourceManager, SettingsChangedListener {
 
-    private val m_updateHandlerFactories = HashMap<Class<*>, DerivedResourceHandlerFactory>() // use a map so that there is always only one factory of the same type
+    private val m_updateHandlerFactories = ConcurrentHashMap<Class<*>, DerivedResourceHandlerFactory>() // use a map so that there is always only one factory of the same type
+    private val m_updateLock = ReentrantLock()
     private val m_delayedProcessor = DelayedBuffer(2, TimeUnit.SECONDS, AppExecutorUtil.getAppScheduledExecutorService(), true) { events ->
         if (!project.isInitialized || events.isEmpty()) return@DelayedBuffer
         val unionScope = union(events)
@@ -117,13 +122,17 @@ class DerivedResourceManagerImplementor(val project: Project) : DerivedResourceM
         }
     }.reportErrors(message("error.updating.derived.resources"))
 
-    private fun performUpdateAsync(scope: SearchScope, env: IdeaEnvironment, progress: IdeaProgress) = synchronized(m_updateHandlerFactories) /* only one at a time */ {
+    private fun performUpdateAsync(scope: SearchScope, env: IdeaEnvironment, progress: IdeaProgress) {
+        // only one at a time
+        computeWithLockAndCheckingCanceled<Unit, RuntimeException>(m_updateLock, ConcurrencyUtil.DEFAULT_TIMEOUT_MS.toInt(), TimeUnit.MILLISECONDS) {
+            performUpdate(scope, env, progress)
+        }
+    }
+
+    private fun performUpdate(scope: SearchScope, env: IdeaEnvironment, progress: IdeaProgress) {
         SdkLog.debug("Check for derived resource updates in scope $scope")
         val start = System.currentTimeMillis()
-        val handlers = m_updateHandlerFactories.values
-            .parallelStream()
-            .flatMap { executeDerivedResourceHandlerFactory(it, scope, progress.indicator) }
-            .collect(toList())
+        val handlers = m_updateHandlerFactories.values.flatMap { executeDerivedResourceHandlerFactory(it, scope, progress.indicator) }
         SdkLog.debug("Derived resource handler creation took {}ms. Number of created handlers: {}", System.currentTimeMillis() - start, handlers.size)
         if (handlers.isNotEmpty() && !progress.indicator.isCanceled) {
             executeAllHandlersAndWait(handlers, env, progress)
@@ -131,16 +140,14 @@ class DerivedResourceManagerImplementor(val project: Project) : DerivedResourceM
     }
 
     private fun executeDerivedResourceHandlerFactory(factory: DerivedResourceHandlerFactory, scope: SearchScope, indicator: ProgressIndicator) = computeInReadAction(project) {
-        factory.createHandlersFor(scope, project, indicator).toList().stream() // create a list first (terminal operation) so that the factory is executed here!
+        factory.createHandlersFor(scope, project, indicator).toList() // create a list (terminal operation) so that the factory is executed here!
     }
 
-    override fun addDerivedResourceHandlerFactory(factory: DerivedResourceHandlerFactory) = synchronized(m_updateHandlerFactories) {
+    override fun addDerivedResourceHandlerFactory(factory: DerivedResourceHandlerFactory) {
         m_updateHandlerFactories[factory::class.java] = factory
     }
 
-    override fun removeDerivedResourceHandlerFactory(factory: DerivedResourceHandlerFactory): Boolean = synchronized(m_updateHandlerFactories) {
-        return m_updateHandlerFactories.keys.remove(factory::class.java)
-    }
+    override fun removeDerivedResourceHandlerFactory(factory: DerivedResourceHandlerFactory): Boolean = m_updateHandlerFactories.remove(factory::class.java) != null
 
     private fun executeAllHandlersAndWait(handlers: List<IDerivedResourceHandler>, env: IdeaEnvironment, progress: IdeaProgress) {
         val workForHandler = 1000
@@ -159,7 +166,6 @@ class DerivedResourceManagerImplementor(val project: Project) : DerivedResourceM
                 runningFileWrites.addAll(executeHandler(it, transaction, env, progress.newChild(workForHandler)))
                 commitTransactionIfNecessary(transaction, runningFileWrites, indicator)
             } catch (t: Throwable) {
-                // catch throwable here because parallel streams return early: the first thread having this throwable would report to the caller which quits the transaction and kills the java environment. but other threads may still try to use it -> boom.
                 indicator.cancel() // fatal error: abort all
                 SdkLog.error("Fatal error while: {}", it, t)
             }
@@ -212,7 +218,7 @@ class DerivedResourceManagerImplementor(val project: Project) : DerivedResourceM
 
     private inner class DocumentSyncListener : FileDocumentManagerListener {
         override fun fileContentReloaded(file: VirtualFile, document: Document) {
-            if (JavaTypes.JAVA_FILE_EXTENSION == file.extension) {
+            if (JavaTypes.JAVA_FILE_EXTENSION == file.extension && ProjectFileIndex.getInstance(project).isInContent(file)) {
                 // batch process consecutive file events
                 m_delayedProcessor.submit(fileScope(project, file))
             }
