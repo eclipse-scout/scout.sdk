@@ -48,11 +48,30 @@ class NlsFoldingBuilderForJavaTest : AbstractTranslationFileTest() {
         assertFolding("\"x{0}y{1}\"", "Texts.withIdentifier(a, \"args\")")
     }
 
-    private fun assertFolding(expected: String, call: String) {
+    fun testConstructor() {
+        createTranslations("key=text\n")
+        myFixture.addClass(
+            """
+            package pck;
+            import org.eclipse.scout.rt.platform.text.NlsKey;
+            public class TT {
+              public TT(@NlsKey String key) { }
+              public String get() { return null; }
+              public static String of(TT text) { return null; }
+            }
+            """.trimIndent()
+        )
+        assertFolding("\"text\"", "TT.of(new TT(\"key\"))", "\"key\"")
+        assertFolding("\"text\"", "new TT(\"key\").get()", "\"key\"")
+        assertFolding("\"text\"", "TT.of(new TT(TEXTS.get(\"key\")))", "TEXTS.get(\"key\")")
+    }
+
+    private fun assertFolding(expected: String, call: String, foldedCode: String = call) {
         val type = myFixture.addClass("package pck; import org.eclipse.scout.rt.platform.text.TEXTS; class C${m_counter++} { String s(String a, String[] array) { return $call; } }")
         val manager = createManager()
-        val texts = NlsFoldingBuilderForJava().buildFoldRegions(type.containingFile, manager).map { it.placeholderText }
-        assertEquals(listOf(expected), texts.distinct())
+        val file = type.containingFile
+        val folds = NlsFoldingBuilderForJava().buildFoldRegions(file, manager).map { it.range.substring(file.text) to it.placeholderText }
+        assertEquals(listOf(foldedCode to expected), folds.distinct())
     }
 
     private var m_counter = 0

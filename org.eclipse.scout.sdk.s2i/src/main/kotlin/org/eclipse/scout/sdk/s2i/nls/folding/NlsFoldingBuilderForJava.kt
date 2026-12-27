@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2023 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -44,8 +44,8 @@ class NlsFoldingBuilderForJava : AbstractNlsFoldingBuilder() {
     }
 
     private fun createFoldingDescriptor(key: String, literal: PsiExpression, manager: TranslationManager): FoldingDescriptor? {
-        val methodCall = PsiTreeUtil.getParentOfType(literal, PsiMethodCallExpression::class.java) ?: return null
-        val element = if (methodCall.methodExpression.qualifierExpression is PsiReferenceExpression) methodCall else literal
+        val call = PsiTreeUtil.getParentOfType(literal, PsiCall::class.java) ?: return null
+        val element = if (call is PsiMethodCallExpression && call.methodExpression.qualifierExpression is PsiReferenceExpression) call else literal
         return createFoldingDescriptor(element, key, manager)
     }
 }
