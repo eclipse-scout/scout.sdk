@@ -24,6 +24,7 @@ import com.intellij.openapi.project.rootManager
 import com.intellij.openapi.projectRoots.JavaSdk
 import com.intellij.openapi.roots.ModuleRootManager
 import com.intellij.openapi.roots.ProjectFileIndex
+import com.intellij.openapi.roots.SourceFolder
 import com.intellij.openapi.vfs.VfsUtilCore
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.openapi.vfs.findVirtualFileOrDirectory
@@ -121,7 +122,7 @@ fun PsiClass.toScoutType(env: IdeaEnvironment, returnReferencingModuleIfNotInFil
  * @return The [IType] within the given [IJavaEnvironment] that corresponds to this [PsiClass]
  */
 fun PsiClass.toScoutType(env: IJavaEnvironment): IType? {
-    val fqn = computeInReadAction(project) { qualifiedName }
+    val fqn = computeInReadAction(project) { takeIf { it.isValid }?.qualifiedName } ?: return null
     return env.findType(fqn).orElse(null)
 }
 
@@ -191,19 +192,12 @@ fun PsiType.resolveTypeArgument(index: Int): PsiType? {
  * @return The [Module] in which this [PsiElement] exists.
  *
  */
-fun PsiElement.containingModule(returnReferencingModuleIfNotInFilesystem: Boolean = true): Module? {
+fun PsiElement.containingModule(returnReferencingModuleIfNotInFilesystem: Boolean = true): Module? = computeInReadAction(project) {
+    if (!isValid) return@computeInReadAction null
     val psiFile = containingFile
     val isInProject = psiFile?.virtualFile?.isInLocalFileSystem ?: true /* a psi element which has not a file (e.g. PsiDirectory) */
-    if (!returnReferencingModuleIfNotInFilesystem && !isInProject) {
-        return null
-    }
-
-    val searchElement = if (isInProject) this else psiFile
-    return computeInReadAction(project) {
-        this
-            .takeIf { it.isValid }
-            ?.let { ModuleUtilCore.findModuleForPsiElement(searchElement) }
-    }
+    if (!returnReferencingModuleIfNotInFilesystem && !isInProject) return@computeInReadAction null
+    ModuleUtilCore.findModuleForPsiElement(if (isInProject) this else psiFile)
 }
 
 fun PsiElement.scoutApi() = ApiHelper.scoutApiFor(this)
@@ -287,9 +281,11 @@ fun VirtualFile.containingModule(project: Project) = ModuleUtilCore.findModuleFo
 /**
  * @return The source folder in which this file is stored. May return null in case the file is not part of a [Module] or is not below a source folder of the module.
  */
-fun VirtualFile.containingSourceFolder(project: Project) = containingModule(project)?.sourceFolders()?.firstOrNull {
-    val sourceFolderDir = it.file
-    return@firstOrNull sourceFolderDir != null && VfsUtilCore.isAncestor(sourceFolderDir, this, false)
+fun VirtualFile.containingSourceFolder(project: Project): SourceFolder? = computeInReadAction(project, false) {
+    containingModule(project)?.sourceFolders()?.firstOrNull {
+        val sourceFolderDir = it.file
+        sourceFolderDir != null && VfsUtilCore.isAncestor(sourceFolderDir, this, false)
+    }
 }
 
 /**

@@ -178,9 +178,15 @@ open class IdeaEnvironment private constructor(val project: Project) : AbstractE
             .orElse(null)
     }
 
-    protected fun getOrCreateEnv(module: Module): JavaEnvironmentWithIdea = m_envs.computeIfAbsent(module.name) { createNewJavaEnvironmentFor(module) }
+    protected fun getOrCreateEnv(module: Module): JavaEnvironmentWithIdea {
+        m_envs[module.name]?.let { return it }
+        val created = createNewJavaEnvironmentFor(module) // not within computeIfAbsent: waiting for a read action while holding the lock of the map might end in a deadlock
+        val existing = m_envs.putIfAbsent(module.name, created) ?: return created
+        closeSafe(created)
+        return existing
+    }
 
-    protected fun createNewJavaEnvironmentFor(module: Module): JavaEnvironmentWithIdea = initNewJavaEnvironment(JavaEnvironmentWithIdea(module))
+    protected fun createNewJavaEnvironmentFor(module: Module): JavaEnvironmentWithIdea = initNewJavaEnvironment(computeInReadAction(project, false) { JavaEnvironmentWithIdea(module) })
 
     override fun runGenerator(generator: ISourceGenerator<ISourceBuilder<*>>, context: IJavaEnvironment, filePath: Path): StringBuilder {
         val env = context.unwrap() as JavaEnvironmentWithIdea

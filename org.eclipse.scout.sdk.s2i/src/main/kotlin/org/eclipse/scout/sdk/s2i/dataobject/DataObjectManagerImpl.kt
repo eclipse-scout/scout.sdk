@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2025 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -49,7 +49,7 @@ class DataObjectManagerImpl(val project: Project) : DataObjectManager {
         val totalWork = 200
         val workForDiscovery = 10
         progress.init(totalWork, message("action.org.eclipse.scout.sdk.s2i.UpdateDoConvenienceMethodsInScopeMenu.text"))
-        val doEntities = computeInReadAction(project, true, progress.newChild(workForDiscovery).indicator) {
+        val doEntityClasses = computeInReadAction(project, true, progress.newChild(workForDiscovery).indicator) {
             ScoutApi.allKnown().asSequence()
                     .map { it.IDoEntity().fqn() }
                     .distinct()
@@ -61,9 +61,11 @@ class DataObjectManagerImpl(val project: Project) : DataObjectManager {
                     .filter { it.hasModifierProperty(PsiModifier.PUBLIC) }
                     .filter { it.isValid }
                     .filter { !it.isEnum }
-                    .mapNotNull { it.toScoutType(env) }
                     .toList()
-
+        }
+        val doEntities = doEntityClasses.mapNotNull {
+            progress.indicator.checkCanceled()
+            it.toScoutType(env)
         }
         if (doEntities.isEmpty()) {
             return

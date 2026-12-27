@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2023 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -25,14 +25,13 @@ import java.util.*
 
 open class DerivedResourceInputWithIdea(val type: PsiClass) : IDerivedResourceInput {
 
-    override fun getSourceType(env: IEnvironment): Optional<IType> = computeInReadAction(env.toIdea().project, true) {
+    override fun getSourceType(env: IEnvironment): Optional<IType> =
         try {
             Optional.ofNullable(type.toScoutType(env.toIdea(), false))
         } catch (e: MissingTypeException) {
             SdkLog.info("Unable to update DTO for '{}' because there are compile errors in the compilation unit.", toString(), e)
             Optional.empty()
         }
-    }
 
     override fun getSourceFolderOf(t: IType, env: IEnvironment): Optional<IClasspathEntry> = computeInReadAction(env.toIdea().project) {
         Optional.ofNullable(t.resolvePsi()

@@ -102,6 +102,8 @@ open class IdeaTranslationStoreSupplier : ITranslationStoreSupplier, ProjectActi
             .filter { it.canNavigateToSource() }
             .map { TypeMapping(it.toScoutType(javaEnv), it, project) }
             .filter { it.scoutType != null }
+            .toList() // ensures executed in the Read-Action
+            .asSequence()
     }
 
     protected fun createTranslationStore(textService: IType, psiClass: PsiClass, progress: IProgress): Optional<ITranslationStore> {
