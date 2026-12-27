@@ -9,6 +9,7 @@
  */
 package org.eclipse.scout.sdk.s2i.model.js
 
+import com.intellij.openapi.application.smartReadAction
 import com.intellij.openapi.module.Module
 import com.intellij.openapi.module.ModuleManager
 import com.intellij.openapi.project.Project
@@ -17,33 +18,28 @@ import com.intellij.openapi.startup.ProjectActivity
 import org.eclipse.scout.sdk.core.log.SdkLog
 import org.eclipse.scout.sdk.core.s.model.js.ScoutJsModel
 import org.eclipse.scout.sdk.core.typescript.model.api.IPackageJson
-import org.eclipse.scout.sdk.s2i.environment.IdeaEnvironment
 
 class JsModelCacheStartup : ProjectActivity {
     override suspend fun execute(project: Project) {
         // enforce service creation to ensure the psi listener is active
         project.getService(JsModelManager::class.java)
-        IdeaEnvironment.computeInReadActionAsync(project) {
-            if (!project.isInitialized) return@computeInReadActionAsync
-            try {
-                preloadCache(project)
-            } catch (e: Exception) {
-                SdkLog.warning("Error loading the Scout JS model cache.", e)
+        val start = System.currentTimeMillis()
+        smartReadAction(project) { modulesToPreload(project) }.forEach { module ->
+            // own read action for each module: a write action only restarts the current one
+            smartReadAction(project) {
+                if (!module.isDisposed) JsModelManager.getOrCreateScoutJsModel(module)?.let { preloadModel(it) }
             }
         }
+        SdkLog.info("Scout JS model cache preload took {}ms.", System.currentTimeMillis() - start)
     }
 
-    private fun preloadCache(project: Project) {
-        val start = System.currentTimeMillis()
+    private fun modulesToPreload(project: Project): List<Module> {
         val modules = ModuleManager.getInstance(project).modules
-        modules
+        return modules
             .filter { it.name.contains(".ui") }
             .filter { containsPackageJson(it) }
             .ifEmpty { modules.filter { containsPackageJson(it) } }
             .sortedBy { it.name }
-            .mapNotNull { JsModelManager.getOrCreateScoutJsModel(it) }
-            .forEach { preloadModel(it) }
-        SdkLog.info("Scout JS model cache preload took {}ms.", System.currentTimeMillis() - start)
     }
 
     private fun preloadModel(model: ScoutJsModel) {
