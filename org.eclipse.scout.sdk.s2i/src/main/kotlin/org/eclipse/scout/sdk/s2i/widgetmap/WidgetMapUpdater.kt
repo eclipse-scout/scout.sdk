@@ -121,17 +121,29 @@ object WidgetMapUpdater {
 
     private fun updateScope(scope: SearchScope, project: Project, progress: IdeaProgress) {
         progress.init(100, message("update.widgetMap.in.scope"))
-        progress.indicator.text2 = message("search.for.models")
+        val updateInfos = createUpdateInfos(scope, project, progress.newChild(70))
+        writeUpdates(updateInfos, project, progress.newChild(30))
+    }
 
-        val updateInfos = IdeaEnvironment.computeInReadAction(project) {
+    /**
+     * Uses a separate read action for each module so that a write action only restarts the analysis of the current module.
+     */
+    internal fun createUpdateInfos(scope: SearchScope, project: Project, progress: IdeaProgress): List<WidgetMapUpdateInfo> {
+        val filesByModule = IdeaEnvironment.computeInReadAction(project) {
             FileTypeIndex.getFiles(TypeScriptFileType, GlobalSearchScope.EMPTY_SCOPE.union(scope))
                 .filter { it.isValid && it.isInLocalFileSystem }
-                .mapNotNull { findFilePair(it, project) }
-                .groupBy { it.first.containingModule(false) }.entries
-                .flatMap { e -> e.key?.let { getWidgetMapUpdatesForModule(it, e.value.distinct()) } ?: emptyList() }
+                .groupBy { it.containingModule(project) }
         }
-        progress.worked(70)
-        writeUpdates(updateInfos, project, progress.newChild(30))
+        progress.init(filesByModule.size, message("search.for.models"))
+        return filesByModule.flatMap { (module, files) ->
+            val updateInfos = IdeaEnvironment.computeInReadAction(project) {
+                if (module == null || module.isDisposed) return@computeInReadAction emptyList()
+                val filePairs = files.filter { it.isValid }.mapNotNull { findFilePair(it, project) }.distinct()
+                getWidgetMapUpdatesForModule(module, filePairs)
+            }
+            progress.worked(1)
+            updateInfos
+        }
     }
 
     private fun getWidgetMapUpdatesForModule(module: Module, files: List<Pair<JSFile, JSFile?>>): List<WidgetMapUpdateInfo> {
@@ -174,7 +186,7 @@ object WidgetMapUpdater {
         return WidgetMapUpdateInfo(modelFile.name, operation, modelFunctionPsi, consumerClassPsi)
     }
 
-    private fun writeUpdates(updates: List<WidgetMapUpdateInfo>, project: Project, progress: IdeaProgress) {
+    internal fun writeUpdates(updates: List<WidgetMapUpdateInfo>, project: Project, progress: IdeaProgress) {
         progress.init(updates.size, message("writing.new.widgetMaps"))
         updates.forEach {
             if (progress.indicator.isCanceled) return
@@ -352,7 +364,7 @@ object WidgetMapUpdater {
         manager.getDocument(file)?.let { manager.commitDocument(it) }
     }
 
-    private data class WidgetMapUpdateInfo(val modelFileName: String, val operation: WidgetMapCreateOperation, val modelFunction: JSFunction, val modelConsumer: JSClass?) {
+    internal data class WidgetMapUpdateInfo(val modelFileName: String, val operation: WidgetMapCreateOperation, val modelFunction: JSFunction, val modelConsumer: JSClass?) {
         override fun toString() = modelFileName
     }
 }
