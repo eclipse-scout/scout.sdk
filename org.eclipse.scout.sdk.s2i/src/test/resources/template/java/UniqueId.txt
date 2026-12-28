@@ -1,0 +1,1 @@
+public static final int ID = ${dollar}newUniqueId(java.lang.Integer)${dollar};

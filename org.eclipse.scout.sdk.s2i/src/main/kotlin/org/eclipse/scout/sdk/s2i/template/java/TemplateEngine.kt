@@ -10,8 +10,13 @@
 package org.eclipse.scout.sdk.s2i.template.java
 
 import com.intellij.openapi.module.Module
+import com.intellij.openapi.progress.ProcessCanceledException
+import com.intellij.openapi.progress.ProgressManager
+import com.intellij.openapi.progress.util.ProgressIndicatorUtils
+import com.intellij.openapi.util.ThrowableComputable
 import com.intellij.psi.PsiClass
 import com.intellij.psi.SmartPsiElementPointer
+import com.intellij.util.concurrency.AppExecutorUtil
 import org.eclipse.scout.sdk.core.java.JavaTypes
 import org.eclipse.scout.sdk.core.java.JavaUtils
 import org.eclipse.scout.sdk.core.java.apidef.Api
@@ -21,8 +26,10 @@ import org.eclipse.scout.sdk.core.s.java.apidef.IScoutApi
 import org.eclipse.scout.sdk.core.s.uniqueid.UniqueIds
 import org.eclipse.scout.sdk.core.util.Ensure
 import org.eclipse.scout.sdk.s2i.*
+import org.eclipse.scout.sdk.s2i.EclipseScoutBundle.message
 import org.eclipse.scout.sdk.s2i.util.VelocityRunner
 import java.util.Collections.emptyList
+import java.util.concurrent.Callable
 import java.util.regex.MatchResult
 import java.util.regex.Pattern
 import kotlin.jvm.optionals.getOrNull
@@ -60,7 +67,7 @@ class TemplateEngine(val templateDescriptor: TemplateDescriptor, val context: Te
             .withProperty(TemplateDescriptor.PREDEFINED_CONSTANT_MENU_SUPPORTED, menuTypes.isNotEmpty())
             .withProperty(TemplateDescriptor.PREDEFINED_CONSTANT_SERIAL_ANNOTATION_ENABLED, serialAnnotationEnabled)
             .withPostProcessor(DECLARING_TYPE_ARG_REGEX, this::resolveDeclaringTypeArgument)
-            .withPostProcessor(UNIQUE_ID_REGEX) { UniqueIds.next(it.group(1)) }
+            .withPostProcessor(UNIQUE_ID_REGEX) { nextUniqueId(it.group(1)) }
             .withPostProcessor(ENCLOSING_INSTANCE_FQN_REGEX, this::resolveEnclosingInstanceFqn)
             .withPostProcessor(CLASS_ID_REGEX) { ClassIds.next(context.declaringClass.qualifiedName) }
             .eval(templateDescriptor.source())
@@ -68,6 +75,19 @@ class TemplateEngine(val templateDescriptor: TemplateDescriptor, val context: Te
         val classId = createClassIdAnnotationIfNecessary() ?: ""
         val order = createOrderAnnotationIfNecessary() ?: ""
         return "$order $classId $templateSource"
+    }
+
+    /**
+     * Requests the next unique id in a background thread while modal progress is shown.
+     *
+     * @throws ProcessCanceledException if the user cancels the progress.
+     */
+    private fun nextUniqueId(dataType: String): String {
+        val id = ProgressManager.getInstance().runProcessWithProgressSynchronously(ThrowableComputable<String?, RuntimeException> {
+            val request = AppExecutorUtil.getAppExecutorService().submit(Callable<String?> { UniqueIds.next(dataType) })
+            ProgressIndicatorUtils.awaitWithCheckCanceled(request)
+        }, message("request.unique.id"), true, context.module.project)
+        return id ?: JavaTypes.defaultValueOf(dataType)
     }
 
     /**
