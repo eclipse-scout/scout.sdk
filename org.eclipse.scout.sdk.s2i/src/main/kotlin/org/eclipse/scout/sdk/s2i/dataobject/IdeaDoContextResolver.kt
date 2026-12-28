@@ -24,7 +24,6 @@ import org.eclipse.scout.sdk.s2i.*
 import org.eclipse.scout.sdk.s2i.environment.IdeaEnvironment.Factory.computeInReadAction
 import java.util.stream.Stream
 import kotlin.streams.asSequence
-import kotlin.streams.asStream
 
 open class IdeaDoContextResolver : DoContextResolvers.IDoContextResolver, ProjectActivity, DumbAware {
 
@@ -45,7 +44,8 @@ open class IdeaDoContextResolver : DoContextResolvers.IDoContextResolver, Projec
             .filter { !it.isEnum && !it.isInterface && !it.isAnnotationType }
             .filter { !it.hasModifierProperty(PsiModifier.ABSTRACT) }
             .mapNotNull { it.toScoutType(environment) }
-            .asStream()
+            .toList() // evaluate within the read action
+            .stream()
     }
 
     override fun resolvePrimaryTypesInPackageOf(ref: IType?): Stream<IType> {
@@ -55,9 +55,9 @@ open class IdeaDoContextResolver : DoContextResolvers.IDoContextResolver, Projec
             val psi = ref.resolvePsi() ?: return@computeInReadAction Stream.empty()
             val javaFile = psi.containingFile as? PsiJavaFile ?: return@computeInReadAction Stream.empty()
             val psiPackage = JavaPsiFacade.getInstance(project).findPackage(javaFile.packageName) ?: return@computeInReadAction Stream.empty()
-            return@computeInReadAction psiPackage.classes.asSequence()
+            return@computeInReadAction psiPackage.classes
                 .mapNotNull { it.toScoutType(javaEnvironment) }
-                .asStream()
+                .stream()
         }
     }
 }
