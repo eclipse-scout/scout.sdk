@@ -171,7 +171,7 @@ object WidgetMapUpdater {
         operation.setLiteral(objectLiteral.api())
         operation.setMainWidget(consumerClass?.api())
         operation.execute()
-        return WidgetMapUpdateInfo(operation, modelFunctionPsi, consumerClassPsi)
+        return WidgetMapUpdateInfo(modelFile.name, operation, modelFunctionPsi, consumerClassPsi)
     }
 
     private fun writeUpdates(updates: List<WidgetMapUpdateInfo>, project: Project, progress: IdeaProgress) {
@@ -180,22 +180,27 @@ object WidgetMapUpdater {
             if (progress.indicator.isCanceled) return
             try {
                 ApplicationManager.getApplication().invokeAndWait {
-                    progress.indicator.text2 = it.modelFunction.containingFile?.virtualFile?.name
+                    progress.indicator.text2 = it.modelFileName
                     writeUpdate(it, project)
                     progress.worked(1)
                 }
             } catch (e: ProcessCanceledException) {
-                SdkLog.debug("Canceled while writing WidgetMaps for file '{}'.", it.modelFunction.containingFile?.virtualFile?.resolveLocalPath(), e)
+                SdkLog.debug("Canceled while writing WidgetMaps for file '{}'.", it.modelFileName, e)
                 throw e // actually not necessary as SdkLog.debug will already throw it. But still write here to be sure in case the logger changes (and to make the inspection happy)
             } catch (e: RuntimeException) {
                 val realEx = if (e.cause == null || e.cause == e) e else e.cause
-                SdkLog.warning("Error updating WidgetMaps for file '{}'.", it.modelFunction.containingFile?.virtualFile?.resolveLocalPath(), realEx)
+                SdkLog.warning("Error updating WidgetMaps for file '{}'.", it.modelFileName, realEx)
             }
         }
     }
 
     private fun writeUpdate(updateInfo: WidgetMapUpdateInfo, project: Project) {
         WriteCommandAction.writeCommandAction(project).run(ThrowableRunnable<RuntimeException> {
+            if (!commitDocuments(updateInfo)) {
+                SdkLog.warning("WidgetMaps for file '{}' are not updated because it has been changed in the meantime.", updateInfo.modelFileName)
+                return@ThrowableRunnable
+            }
+
             val operation = updateInfo.operation
             // update consumer
             updateInfo.modelConsumer
@@ -208,8 +213,6 @@ object WidgetMapUpdater {
     }
 
     private fun updateDeclarations(consumer: JSClass, declarationSources: Map<String, CharSequence>, declarationsToRemove: Collection<String>, importsForConsumer: List<IES6ImportCollector.ES6ImportDescriptor>, model: IObjectLiteral) {
-        commitDocument(consumer)
-
         // replace or remove fields
         declarationSources.entries.forEach { replaceField(consumer, it.key, it.value) }
         declarationsToRemove.forEach { removeField(consumer, it) }
@@ -269,8 +272,6 @@ object WidgetMapUpdater {
     }
 
     private fun updateWidgetMaps(modelFunction: JSFunction, newSources: List<CharSequence>, importsForModel: List<IES6ImportCollector.ES6ImportDescriptor>, modelModule: INodeModule) {
-        commitDocument(modelFunction)
-
         val psiFile = modelFunction.containingFile
 
         val topLevelElements = psiFile.children.toSet()
@@ -336,13 +337,22 @@ object WidgetMapUpdater {
                 "* **************************************************************************/"
     }
 
+    /**
+     * @return true if all elements of the given [updateInfo] are still valid after their documents have been committed.
+     */
+    private fun commitDocuments(updateInfo: WidgetMapUpdateInfo): Boolean {
+        val elements = listOfNotNull(updateInfo.modelFunction, updateInfo.modelConsumer)
+        elements.filter { it.isValid }.forEach { commitDocument(it) }
+        return elements.all { it.isValid }
+    }
+
     private fun commitDocument(element: PsiElement) {
         val file = element.containingFile
         val manager = PsiDocumentManager.getInstance(file.project)
         manager.getDocument(file)?.let { manager.commitDocument(it) }
     }
 
-    private data class WidgetMapUpdateInfo(val operation: WidgetMapCreateOperation, val modelFunction: JSFunction, val modelConsumer: JSClass?) {
-        override fun toString() = modelFunction.containingFile?.virtualFile?.name ?: ""
+    private data class WidgetMapUpdateInfo(val modelFileName: String, val operation: WidgetMapCreateOperation, val modelFunction: JSFunction, val modelConsumer: JSClass?) {
+        override fun toString() = modelFileName
     }
 }
