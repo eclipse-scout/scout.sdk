@@ -140,6 +140,20 @@ class TransactionManager(val project: Project, val transactionName: String? = nu
             }
         }
 
+        /**
+         * Makes the files writable. This might ask the user. Therefore, it must not be called within a write action.
+         * @return The result containing the files that are still read-only or null if there are no files.
+         */
+        internal fun makeWritable(project: Project, files: Collection<VirtualFile>): ReadonlyStatusHandler.OperationStatus? {
+            ensureProjectReady(project)
+            if (files.isEmpty()) return null
+            val status = FinalValue<ReadonlyStatusHandler.OperationStatus>()
+            ApplicationManager.getApplication().invokeAndWait {
+                status.set(ReadonlyStatusHandler.getInstance(project).ensureFilesWritable(files))
+            }
+            return status.get()
+        }
+
         private fun ensureProjectReady(project: Project) {
             ProgressManager.checkCanceled()
             if (!project.isInitialized) { // includes disposed | !open
@@ -261,16 +275,9 @@ class TransactionManager(val project: Project, val transactionName: String? = nu
      * @return true if all files are writable.
      */
     private fun ensureFilesWritable(): Boolean {
-        ensureProjectReady(project)
-        val files = m_members.keys.mapNotNull { it.refreshAndFindVirtualFileOrDirectory() }
-        if (files.isEmpty()) return true
-
-        val status = FinalValue<ReadonlyStatusHandler.OperationStatus>()
-        ApplicationManager.getApplication().invokeAndWait {
-            status.set(ReadonlyStatusHandler.getInstance(project).ensureFilesWritable(files))
-        }
-        if (status.get().hasReadonlyFiles()) {
-            SdkLog.warning("Unable to make all resources writable. Transaction will be discarded. Message: ${status.get().readonlyFilesMessage}")
+        val status = makeWritable(project, m_members.keys.mapNotNull { it.refreshAndFindVirtualFileOrDirectory() }) ?: return true
+        if (status.hasReadonlyFiles()) {
+            SdkLog.warning("Unable to make all resources writable. Transaction will be discarded. Message: ${status.readonlyFilesMessage}")
             return false
         }
         return true
@@ -306,6 +313,7 @@ class TransactionManager(val project: Project, val transactionName: String? = nu
         if (success) {
             val document = documentMappings[path]?.second
             if (document != null && m_documentManager.isDocumentUnsaved(document)) {
+                m_psiDocumentManager.commitDocument(document) // the PSI must match the index which is updated after saving
                 m_documentManager.saveDocument(document)
             }
         }

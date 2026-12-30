@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2023 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -12,8 +12,8 @@ package org.eclipse.scout.sdk.s2i.environment
 import com.intellij.ide.highlighter.JavaFileType
 import com.intellij.lang.LanguageImportStatements
 import com.intellij.lang.java.JavaImportOptimizer
+import com.intellij.openapi.progress.ProcessCanceledException
 import com.intellij.openapi.project.Project
-import com.intellij.psi.PsiFile
 import com.intellij.psi.PsiFileFactory
 import com.intellij.psi.codeStyle.CodeStyleManager
 import com.intellij.util.LocalTimeCounter
@@ -41,26 +41,24 @@ open class CompilationUnitWriteOperation(val project: Project, val source: CharS
     }
 
     protected fun doWriteCompilationUnit(progress: IdeaProgress) {
-        progress.init(3, message("write.cu.x", cuInfo.fileName()))
+        progress.init(1, message("write.cu.x", cuInfo.fileName()))
 
         // PSI requires all line separators to be "\n".
         // As the source might be constructed from existing source fragments, it must be cleaned to ensure no crlf exists
-        val sourceClean = Strings.replace(source, "\r", "")
+        val sourceClean = Strings.normalizeNewLines(source)
 
-        // create in memory file
-        val newPsi = PsiFileFactory.getInstance(project)
-                .createFileFromText(cuInfo.fileName(), JavaFileType.INSTANCE, sourceClean, LocalTimeCounter.currentTime(), false, false)
+        formattedSource = formatAndOptimizeImports(sourceClean)
         progress.worked(1)
-
-        formattedSource = formatAndOptimizeImports(newPsi, progress)
 
         TransactionManager.current().register(FileWriter(cuInfo.targetFile(), formattedSource, project))
     }
 
-    protected fun formatAndOptimizeImports(psi: PsiFile, progress: IdeaProgress): String = computeInReadAction(project) {
+    protected fun formatAndOptimizeImports(source: CharSequence): String = computeInReadAction(project) {
+        // each attempt requires its own in memory file because an interrupted attempt might have modified it already
+        val psi = PsiFileFactory.getInstance(project)
+            .createFileFromText(cuInfo.fileName(), JavaFileType.INSTANCE, source, LocalTimeCounter.currentTime(), false, false)
         try {
             CodeStyleManager.getInstance(project).reformat(psi)
-            progress.worked(1)
 
             val optimizers = LanguageImportStatements.INSTANCE.forFile(psi)
             if (optimizers.isEmpty()) {
@@ -69,7 +67,8 @@ open class CompilationUnitWriteOperation(val project: Project, val source: CharS
                 optimizers.add(JavaImportOptimizer())
             }
             optimizers.forEach { it.processFile(psi).run() }
-            progress.worked(1)
+        } catch (e: ProcessCanceledException) {
+            throw e
         } catch (e: Exception) {
             SdkLog.warning("Error formatting Java source of file '{}'.", psi.name, e)
         }
