@@ -126,9 +126,10 @@ public class DelayedBuffer<T> {
   }
 
   /**
-   * Asynchronously executed in a worker of {@link #executorService()}.
+   * Processes all buffered elements in the calling thread without waiting for the {@link #silentTime()}.
+   * Does nothing if the buffer is empty.
    */
-  void processElements() {
+  public void processElements() {
     var myWork = getMyWork();
     if (myWork.elements().isEmpty()) {
       return;

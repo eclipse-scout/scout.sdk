@@ -18,24 +18,22 @@ import com.intellij.lang.javascript.psi.JSFunction
 import com.intellij.lang.javascript.psi.JSObjectLiteralExpression
 import com.intellij.openapi.Disposable
 import com.intellij.openapi.components.Service
+import com.intellij.openapi.components.service
 import com.intellij.openapi.module.Module
+import com.intellij.openapi.progress.ProgressManager
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.project.guessModuleDir
 import com.intellij.openapi.vfs.AsyncFileListener
 import com.intellij.openapi.vfs.InvalidVirtualFileAccessException
 import com.intellij.openapi.vfs.VirtualFileManager
-import com.intellij.openapi.vfs.newvfs.events.VFileContentChangeEvent
-import com.intellij.openapi.vfs.newvfs.events.VFileCopyEvent
-import com.intellij.openapi.vfs.newvfs.events.VFileCreateEvent
-import com.intellij.openapi.vfs.newvfs.events.VFileEvent
-import com.intellij.openapi.vfs.newvfs.events.VFileMoveEvent
-import com.intellij.openapi.vfs.newvfs.events.VFilePropertyChangeEvent
+import com.intellij.openapi.vfs.newvfs.events.*
 import com.intellij.psi.*
 import com.intellij.psi.util.PsiTreeUtil
 import com.intellij.psi.util.PsiUtilCore
 import com.intellij.util.concurrency.AppExecutorUtil
 import org.eclipse.scout.sdk.core.log.SdkLog
 import org.eclipse.scout.sdk.core.s.model.js.ScoutJsModels
+import org.eclipse.scout.sdk.core.typescript.model.api.INodeModule
 import org.eclipse.scout.sdk.core.typescript.model.api.IPackageJson
 import org.eclipse.scout.sdk.core.typescript.model.api.NodeModulesProvider
 import org.eclipse.scout.sdk.core.typescript.model.spi.NodeModuleSpi
@@ -50,14 +48,16 @@ import org.eclipse.scout.sdk.s2i.util.isInContentOf
 import org.eclipse.scout.sdk.s2i.util.isStructureChange
 import java.nio.file.Path
 import java.util.*
+import java.util.concurrent.ExecutionException
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.TimeoutException
 
 @Service(Service.Level.PROJECT)
 class JsModelManager(val project: Project) : NodeModulesProviderSpi, Disposable {
 
     private val m_nodeModuleInventory = IdeaNodeModules(project)
     private val m_delayedProcessor = DelayedBuffer(2, TimeUnit.SECONDS, AppExecutorUtil.getAppScheduledExecutorService(), true) { changedPaths: List<Path> ->
-        if (project.isInitialized) computeInReadAction(project, false) { removeNodeModules(changedPaths.distinct()) }
+        if (project.isInitialized) processChanges(changedPaths.distinct())
     }
 
     companion object {
@@ -79,6 +79,14 @@ class JsModelManager(val project: Project) : NodeModulesProviderSpi, Disposable 
                 handleJsModelLoadError(e, module.name)
                 null
             }
+        }
+
+        /**
+         * Like [getOrCreateNodeModule] but before creating the module it ensures that all buffered change-events that might influence the [INodeModule] have already been processed. Must be called without read access.
+         */
+        fun getOrCreateNodeModuleAfterBufferedEvents(module: Module): INodeModule? {
+            module.project.service<JsModelManager>().processDetectedChanges()
+            return computeInReadAction(module.project) { module.takeIf { !it.isDisposed }?.let { getOrCreateNodeModule(it) } }
         }
 
         fun handleJsModelLoadError(t: Throwable, moduleName: String) {
@@ -128,6 +136,38 @@ class JsModelManager(val project: Project) : NodeModulesProviderSpi, Disposable 
     }
 
     override fun clear() = m_nodeModuleInventory.clear()
+
+    /**
+     * Removes the modules containing the [changedPaths]. If this fails or is canceled, all modules are removed so that no outdated module remains.
+     */
+    private fun processChanges(changedPaths: Collection<Path>) {
+        var isRemoved = false
+        try {
+            computeInReadAction(project, false) { removeNodeModules(changedPaths) }
+            isRemoved = true
+        } finally {
+            if (!isRemoved) NodeModulesProvider.clearNodeModules(project)
+        }
+    }
+
+    /**
+     * Processes the buffered changes and waits for the ones already being processed by another thread.
+     */
+    private fun processDetectedChanges() {
+        while (true) {
+            ProgressManager.checkCanceled()
+            m_delayedProcessor.processElements()
+            try {
+                m_delayedProcessor.awaitAllProcessed(100, TimeUnit.MILLISECONDS)
+                return
+            } catch (e: TimeoutException) {
+                SdkLog.debug("Waiting for changed node modules to be removed.", e)
+            } catch (e: ExecutionException) {
+                SdkLog.debug("All node modules have been removed because the changed ones could not be removed.", e)
+                return
+            }
+        }
+    }
 
     override fun dispose() {
         NodeModulesProvider.clearNodeModules(project)

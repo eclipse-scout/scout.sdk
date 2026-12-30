@@ -13,16 +13,24 @@
  */
 package org.eclipse.scout.sdk.s2i.model.js
 
+import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.command.WriteCommandAction
+import com.intellij.openapi.progress.ProcessCanceledException
 import com.intellij.openapi.fileEditor.FileDocumentManager
 import com.intellij.openapi.vfs.LocalFileSystem
 import com.intellij.psi.PsiDocumentManager
 import com.intellij.testFramework.PlatformTestUtil
 import org.eclipse.scout.sdk.core.typescript.model.api.NodeModulesProvider
+import org.eclipse.scout.sdk.core.typescript.model.spi.NodeModuleSpi
+import org.eclipse.scout.sdk.core.typescript.model.spi.NodeModulesProviderSpi
 import org.eclipse.scout.sdk.s2i.AbstractTestCaseWithRunningClasspathModule
 import org.eclipse.scout.sdk.s2i.refreshTempDir
 import java.nio.file.Files
 import java.nio.file.Path
+import java.util.*
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.TimeoutException
 
 class JsModelManagerTest : AbstractTestCaseWithRunningClasspathModule() {
 
@@ -48,6 +56,64 @@ class JsModelManagerTest : AbstractTestCaseWithRunningClasspathModule() {
 
     fun testFileDeleted() = assertModuleRemovedBy { Files.delete(m_moduleDir.resolve("src/index.js")) }
 
+    fun testUpToDateModuleWaitsForChangesBeingProcessed() {
+        val processing = CountDownLatch(1)
+        val finishProcessing = CountDownLatch(1)
+        val blockingProvider = object : NodeModulesProviderSpi {
+            override fun create(nodeModuleDir: Path): Optional<NodeModuleSpi> = Optional.empty()
+            override fun remove(changedPath: Path): Set<NodeModuleSpi> {
+                processing.countDown()
+                finishProcessing.await(30, TimeUnit.SECONDS)
+                return emptySet()
+            }
+
+            override fun clear(): Set<NodeModuleSpi> = emptySet()
+        }
+        NodeModulesProvider.registerProvider(blockingProvider, blockingProvider)
+        try {
+            nodeModule()
+            editDocument("src/index.js", "export class Second {}\n", "", false)
+            PlatformTestUtil.waitWithEventsDispatching("Change not processed", { processing.count == 0L }, 20)
+            val access = ApplicationManager.getApplication().executeOnPooledThread { JsModelManager.getOrCreateNodeModuleAfterBufferedEvents(myFixture.module) }
+            assertThrows(TimeoutException::class.java) { access.get(1, TimeUnit.SECONDS) }
+            finishProcessing.countDown()
+            PlatformTestUtil.waitWithEventsDispatching("Module not returned", { access.isDone }, 20)
+            access.get()
+        } finally {
+            finishProcessing.countDown()
+            NodeModulesProvider.removeProvider(blockingProvider)
+        }
+    }
+
+    fun testAllModulesAreRemovedOnceIfProcessingIsCanceled() {
+        val cancelingProvider = object : NodeModulesProviderSpi {
+            override fun create(nodeModuleDir: Path): Optional<NodeModuleSpi> = Optional.empty()
+            override fun remove(changedPath: Path): Set<NodeModuleSpi> = throw ProcessCanceledException()
+            override fun clear(): Set<NodeModuleSpi> = emptySet()
+        }
+        val module = nodeModule()
+        NodeModulesProvider.registerProvider(cancelingProvider, cancelingProvider)
+        try {
+            editDocument("src/index.js", "export class Second {}\n", "", false)
+            val access = { PlatformTestUtil.waitForFuture(ApplicationManager.getApplication().executeOnPooledThread<Any?> { JsModelManager.getOrCreateNodeModuleAfterBufferedEvents(myFixture.module) }, 20_000) }
+            access()
+            val newModule = nodeModule()
+            assertNotSame(module, newModule)
+            access()
+            assertSame(newModule, nodeModule())
+        } finally {
+            NodeModulesProvider.removeProvider(cancelingProvider)
+        }
+    }
+
+    fun testUpToDateModuleContainsLatestChanges() {
+        val module = nodeModule()
+        editDocument("src/index.js", "export class Second {}\n", "", false)
+        assertSame(module, nodeModule()) // change not processed yet
+        PlatformTestUtil.waitForFuture(ApplicationManager.getApplication().executeOnPooledThread { JsModelManager.getOrCreateNodeModuleAfterBufferedEvents(myFixture.module) }, 1_500)
+        assertNotSame(module, nodeModule())
+    }
+
     private fun assertModuleRemovedBy(change: () -> Unit) {
         val module = nodeModule()
         assertSame(module, nodeModule())
@@ -58,6 +124,7 @@ class JsModelManagerTest : AbstractTestCaseWithRunningClasspathModule() {
 
     private fun nodeModule() = NodeModulesProvider.createNodeModule(m_moduleDir, project).orElseThrow()
 
+    @Suppress("UsePropertyAccessSyntax")
     private fun editDocument(path: String, old: String, new: String, save: Boolean) {
         val file = LocalFileSystem.getInstance().findFileByNioFile(m_moduleDir.resolve(path)) ?: throw AssertionError("File $path not found")
         assertNotNull(psiManager.findFile(file)?.node?.firstChildNode) // load PSI

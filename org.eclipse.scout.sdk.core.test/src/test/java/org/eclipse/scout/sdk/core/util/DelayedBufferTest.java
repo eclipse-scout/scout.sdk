@@ -75,6 +75,26 @@ public class DelayedBufferTest {
   }
 
   @Test
+  public void testProcessElementsDoesNotWaitForSilentTime() {
+    var protocolConsumer = new ProtocolConsumer();
+    var executor = Executors.newSingleThreadScheduledExecutor();
+    try {
+      var worker = new DelayedBuffer<>(1, TimeUnit.HOURS, executor, true, protocolConsumer);
+      worker.processElements();
+      assertEquals(0, protocolConsumer.numInvocations());
+      worker.submit("1");
+      worker.submit("2");
+      worker.processElements();
+      worker.processElements();
+      assertEquals(1, protocolConsumer.numInvocations());
+      assertEquals(2, protocolConsumer.elements().size());
+    }
+    finally {
+      executor.shutdownNow(); // discards the delayed processing
+    }
+  }
+
+  @Test
   public void testSubmittedWhileWorkerIsBeingExecuted() throws InterruptedException, TimeoutException, ExecutionException {
     var protocolConsumer = new ProtocolConsumer();
     var workerStarted = new CountDownLatch(1);
