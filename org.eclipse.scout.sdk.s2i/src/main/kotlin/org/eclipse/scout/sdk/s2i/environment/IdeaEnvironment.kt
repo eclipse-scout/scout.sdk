@@ -55,7 +55,7 @@ import kotlin.jvm.optionals.getOrNull
 import kotlin.streams.asStream
 
 
-open class IdeaEnvironment private constructor(val project: Project) : AbstractEnvironment() {
+open class IdeaEnvironment protected constructor(val project: Project) : AbstractEnvironment() {
 
     companion object Factory {
 

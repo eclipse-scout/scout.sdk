@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2023 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -10,6 +10,7 @@
 package org.eclipse.scout.sdk.core.s.derived;
 
 import java.util.Collection;
+import java.util.Optional;
 
 import org.eclipse.scout.sdk.core.s.environment.IEnvironment;
 import org.eclipse.scout.sdk.core.s.environment.IFuture;
@@ -32,4 +33,28 @@ public interface IDerivedResourceHandler {
    */
   Collection<? extends IFuture<?>> apply(IEnvironment env, IProgress progress);
 
+  /**
+   * @return The source from which this handler creates its resources. Its type depends on the environment. The default is
+   * an empty {@link Optional}.
+   */
+  default Optional<Object> source() {
+    return Optional.empty();
+  }
+
+  /**
+   * Gets the handler that completes the work of several handlers, e.g. because they contribute to the same file.
+   *
+   * @return The handler to execute once after all other handlers have been executed. Several handlers may return the same
+   * instance. The default is an empty {@link Optional}.
+   */
+  default Optional<IDerivedResourceHandler> completionHandler() {
+    return Optional.empty();
+  }
+
+  /**
+   * Called on a {@link #completionHandler()} as soon as the update does not execute it anymore, even if the last
+   * execution failed. It is not called if the update is canceled.
+   */
+  default void updateCompleted() {
+  }
 }

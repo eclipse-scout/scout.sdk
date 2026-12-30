@@ -15,6 +15,8 @@ import com.intellij.analysis.BaseAnalysisActionDialog
 import com.intellij.analysis.dialog.ModelScopeItem
 import com.intellij.lang.properties.psi.PropertiesFile
 import com.intellij.openapi.actionSystem.AnActionEvent
+import com.intellij.openapi.application.ApplicationManager
+import com.intellij.openapi.application.ReadAction
 import com.intellij.openapi.module.Module
 import com.intellij.openapi.module.ModuleUtilCore
 import com.intellij.openapi.progress.ProgressIndicator
@@ -25,15 +27,18 @@ import com.intellij.openapi.projectRoots.JavaSdk
 import com.intellij.openapi.roots.ModuleRootManager
 import com.intellij.openapi.roots.ProjectFileIndex
 import com.intellij.openapi.roots.SourceFolder
+import com.intellij.openapi.util.text.StringUtil
 import com.intellij.openapi.vfs.VfsUtilCore
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.openapi.vfs.findVirtualFileOrDirectory
 import com.intellij.psi.*
+import com.intellij.psi.impl.java.stubs.index.JavaStubIndexKeys
 import com.intellij.psi.search.GlobalSearchScope
 import com.intellij.psi.search.GlobalSearchScope.moduleWithDependenciesAndLibrariesScope
 import com.intellij.psi.search.SearchScope
 import com.intellij.psi.search.searches.AnnotatedElementsSearch
 import com.intellij.psi.search.searches.ClassInheritorsSearch
+import com.intellij.psi.stubs.StubIndex
 import com.intellij.psi.util.InheritanceUtil
 import com.intellij.psi.util.PsiUtil
 import com.intellij.psi.util.parentsOfType
@@ -61,6 +66,8 @@ import org.eclipse.scout.sdk.s2i.environment.model.JavaEnvironmentWithIdea
 import org.eclipse.scout.sdk.s2i.util.ApiHelper
 import java.nio.file.Path
 import java.nio.file.Paths
+
+private const val MAX_FILES_PER_READ_ACTION = 20
 
 /**
  * @return The [PsiClass] corresponding to this [IType].
@@ -122,7 +129,7 @@ fun PsiClass.toScoutType(env: IdeaEnvironment, returnReferencingModuleIfNotInFil
  * @return The [IType] within the given [IJavaEnvironment] that corresponds to this [PsiClass]
  */
 fun PsiClass.toScoutType(env: IJavaEnvironment): IType? {
-    val fqn = computeInReadAction(project) { takeIf { it.isValid }?.qualifiedName } ?: return null
+    val fqn = computeInReadAction(getProjectInReadAction()) { takeIf { it.isValid }?.qualifiedName } ?: return null
     return env.findType(fqn).orElse(null)
 }
 
@@ -192,13 +199,18 @@ fun PsiType.resolveTypeArgument(index: Int): PsiType? {
  * @return The [Module] in which this [PsiElement] exists.
  *
  */
-fun PsiElement.containingModule(returnReferencingModuleIfNotInFilesystem: Boolean = true): Module? = computeInReadAction(project) {
+fun PsiElement.containingModule(returnReferencingModuleIfNotInFilesystem: Boolean = true): Module? = computeInReadAction(getProjectInReadAction()) {
     if (!isValid) return@computeInReadAction null
     val psiFile = containingFile
     val isInProject = psiFile?.virtualFile?.isInLocalFileSystem ?: true /* a psi element which has not a file (e.g. PsiDirectory) */
     if (!returnReferencingModuleIfNotInFilesystem && !isInProject) return@computeInReadAction null
     ModuleUtilCore.findModuleForPsiElement(if (isInProject) this else psiFile)
 }
+
+/**
+ * [PsiElement.getProject] requires read access if the AST of the file is loaded.
+ */
+private fun PsiElement.getProjectInReadAction(): Project = ReadAction.computeBlocking<Project, RuntimeException> { project }
 
 fun PsiElement.scoutApi() = ApiHelper.scoutApiFor(this)
 
@@ -235,15 +247,29 @@ fun PsiClass.newSubTypeHierarchy(scope: SearchScope, checkDeep: Boolean, include
 
 /**
  * Finds all annotated classes in the project sources and in the class files of the libraries.
+ *
+ * If called without read access, the files are processed in several short read actions so that the search makes progress even if it is interrupted by write actions.
  * @param annotation The fully qualified name of the annotation the class must have.
  * @param scope The scope in which the classes should be searched.
  * @param indicator An optional indicator to cancel the search.
  * @return All PsiClasses within the given [scope] that have an annotation with the given fully qualified name.
  */
 fun Project.findAllTypesAnnotatedWith(annotation: String, scope: SearchScope, indicator: ProgressIndicator? = null): Sequence<PsiClass> =
-    computeInReadAction(this, progress = indicator) { AnnotatedElementsSearch.searchPsiClasses(this, annotation, scope).findAll() }
-        .asSequence()
+    splitByAnnotation(annotation, scope, indicator)
+        .flatMap { part -> computeInReadAction(this, progress = indicator) { AnnotatedElementsSearch.searchPsiClasses(this, annotation, part).findAll() } }
         .filter { it.isValid }
+
+private fun Project.splitByAnnotation(annotation: String, scope: SearchScope, indicator: ProgressIndicator?): Sequence<SearchScope> {
+    if (scope !is GlobalSearchScope || ApplicationManager.getApplication().isReadAccessAllowed) return sequenceOf(scope)
+    val files = computeInReadAction(this, progress = indicator) {
+        StubIndex.getInstance()
+            .getContainingFilesIterator(JavaStubIndexKeys.ANNOTATIONS, StringUtil.getShortName(annotation), this, scope)
+            .asSequence().toList()
+    }
+    return files.asSequence()
+        .chunked(MAX_FILES_PER_READ_ACTION)
+        .map { GlobalSearchScope.filesScope(this, it) }
+}
 
 /**
  * Finds all PsiClasses in this project having the given fully qualified name.
@@ -300,7 +326,7 @@ fun PsiClass.isInstanceOf(typeNameSupplier: ITypeNameSupplier) = isInstanceOf(ty
  * @param parentFqn The fully qualified names to check
  * @return true if this [PsiClass] is instanceof at least one of the names given.
  */
-fun PsiClass.isInstanceOf(vararg parentFqn: String): Boolean = computeInReadAction(project) {
+fun PsiClass.isInstanceOf(vararg parentFqn: String): Boolean = computeInReadAction(getProjectInReadAction()) {
     parentFqn.any { InheritanceUtil.isInheritor(this, it) }
 }
 
