@@ -56,7 +56,9 @@ class TranslationSaverTest : AbstractTranslationFileTest() {
 
     fun testFailedCommitReportsTexts() {
         createTranslations("a=text\n")
-        FileDocumentManager.getInstance().getDocument(myFixture.findFileInTempDir("texts/Texts.properties"))!!.setReadOnly(true)
+        // The document must be referenced until the end of the test. Otherwise, it might be garbage collected and replaced by a new document which is writable.
+        val document = FileDocumentManager.getInstance().getDocument(myFixture.findFileInTempDir("texts/Texts.properties"))!!
+        document.setReadOnly(true)
         val manager = createManager()
         val translation = Translation("b")
         translation.putText(Language.LANGUAGE_DEFAULT, "entered text")
@@ -67,5 +69,6 @@ class TranslationSaverTest : AbstractTranslationFileTest() {
         PlatformTestUtil.waitWithEventsDispatching("Save not completed", { error != null }, 20)
         assertTrue(Strings.fromThrowable(error!!).contains("entered text"))
         assertEquals(setOf("a"), storedKeys())
+        assertFalse(document.isWritable) // also keeps the reference to the document
     }
 }
