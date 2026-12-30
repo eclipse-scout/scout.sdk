@@ -16,6 +16,7 @@ package org.eclipse.scout.sdk.s2i.util
 import com.intellij.openapi.command.WriteCommandAction
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.testFramework.fixtures.BasePlatformTestCase
+import org.eclipse.scout.sdk.core.testing.CoreTestingUtils.normalizeWhitespace
 
 class ES6ImportUtilsTest : BasePlatformTestCase() {
 
@@ -66,6 +67,22 @@ class ES6ImportUtilsTest : BasePlatformTestCase() {
         assertImport("import {A} from './main';", "import {A} from './main';", "A", "./b") // declaration not known
     }
 
+    fun testRemoveUnusedImports() {
+        assertUnusedRemoved("import {A} from './index'; let a: A;", "import {A, B} from './index';\nlet a: A;")
+        assertUnusedRemoved("import A from './index'; let a: A;", "import A, {B} from './index';\nlet a: A;")
+        assertUnusedRemoved("import {B} from './index'; let b: B;", "import A, {B} from './index';\nlet b: B;")
+        assertUnusedRemoved("import type {B as C} from './index'; let c: C;", "import type {A, B as C} from './index';\nlet c: C;")
+        assertUnusedRemoved("let c: C;", "import {A} from './a';\nimport * as b from './b';\nlet c: C;")
+        assertUnusedRemoved("import './a'; let c: C;", "import './a';\nlet c: C;")
+        assertUnusedRemoved("import {A} from './a'; /** @type {A} */ let c;", "import {A} from './a';\n/** @type {A} */\nlet c;") // used in a comment
+    }
+
+    private fun assertUnusedRemoved(expected: String, source: String) {
+        val file = myFixture.configureByText("test.ts", "$source\n")
+        WriteCommandAction.runWriteCommandAction(project) { ES6ImportUtils.removeUnusedImports(file) }
+        assertEquals(expected, normalizeWhitespace(file.text))
+    }
+
     private fun assertImport(
         expected: String, existing: String, importName: String, importFrom: String, isDefaultImport: Boolean = false, alias: String? = null, importedFile: VirtualFile? = null
     ) {
@@ -73,6 +90,6 @@ class ES6ImportUtilsTest : BasePlatformTestCase() {
         WriteCommandAction.runWriteCommandAction(project) {
             ES6ImportUtils.createOrUpdateImport(importName, alias, isDefaultImport, importFrom, file, importedFile)
         }
-        assertEquals(expected, file.text.trim().replace(Regex("\\s+"), " "))
+        assertEquals(expected, normalizeWhitespace(file.text))
     }
 }

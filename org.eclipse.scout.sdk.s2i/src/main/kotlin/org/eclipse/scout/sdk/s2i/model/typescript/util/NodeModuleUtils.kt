@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2023 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -22,17 +22,26 @@ object NodeModuleUtils {
     /**
      * Find all dependencies for a module. The [moduleDir] must contain a "package.json" file.
      */
-    fun findDependenciesInNodeModulesDirs(moduleDir: VirtualFile) = findDependenciesInNodeModulesDirs(moduleDir, PackageJsonDependency.dependencies)
+    fun findDependenciesInNodeModulesDirs(moduleDir: VirtualFile): Collection<VirtualFile> {
+        val modules = HashMap<String, VirtualFile>()
+        collectDependencies(moduleDir, modules)
+        return modules.values
+    }
 
     /**
-     * Find all dependencies of the given [dependencyType] for a module. The [moduleDir] must contain a "package.json" file.
+     * @return true if all dependencies of the module are available in a "node_modules" directory. The [moduleDir] must contain a "package.json" file.
      */
-    private fun findDependenciesInNodeModulesDirs(moduleDir: VirtualFile, dependencyType: PackageJsonDependency): Collection<VirtualFile> {
-        val modules = HashMap<String, VirtualFile>()
+    fun isInstalled(moduleDir: VirtualFile) = collectDependencies(moduleDir, HashMap()).isEmpty()
+
+    /**
+     * Adds the dependencies of a module to the [modules].
+     * @return The names of the dependencies that could not be found.
+     */
+    private fun collectDependencies(moduleDir: VirtualFile, modules: MutableMap<String, VirtualFile>): Set<String> {
         val packageJson = PackageJsonUtil.findChildPackageJsonFile(moduleDir) ?: throw SdkException("Cannot find '{}' for module '{}'.", IPackageJson.FILE_NAME, moduleDir)
         val packageJsonData = PackageJsonData.getOrCreate(packageJson)
         val dependencies = packageJsonData.allDependencyEntries
-            .filter { it.value.dependencyType == dependencyType }
+            .filter { it.value.dependencyType == PackageJsonDependency.dependencies }
             .mapNotNull { it.key }
             .toMutableSet()
 
@@ -41,8 +50,7 @@ object NodeModuleUtils {
             dependencies.removeAll(modules.keys)
             dependencies.isNotEmpty()
         }
-
-        return modules.values
+        return dependencies
     }
 
     /**

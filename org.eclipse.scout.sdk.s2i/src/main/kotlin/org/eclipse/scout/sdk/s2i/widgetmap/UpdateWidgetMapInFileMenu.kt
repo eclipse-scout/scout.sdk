@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2025 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -13,8 +13,10 @@ import com.intellij.lang.javascript.psi.JSFile
 import com.intellij.openapi.actionSystem.ActionUpdateThread
 import com.intellij.openapi.actionSystem.AnAction
 import com.intellij.openapi.actionSystem.AnActionEvent
+import com.intellij.openapi.components.service
 import com.intellij.openapi.fileEditor.FileDocumentManager
 import com.intellij.psi.PsiDocumentManager
+import com.intellij.psi.search.GlobalSearchScope
 import org.eclipse.scout.sdk.s2i.DataContextHelper
 
 class UpdateWidgetMapInFileMenu : AnAction() {
@@ -28,7 +30,7 @@ class UpdateWidgetMapInFileMenu : AnAction() {
     override fun actionPerformed(event: AnActionEvent) {
         val file = getActiveFile(event) ?: return
         FileDocumentManager.getInstance().saveAllDocuments() // save all documents so that the update can see the latest changes
-        WidgetMapUpdater.updateAsync(file.virtualFile, file.project)
+        file.project.service<WidgetMapUpdater>().scheduleUpdate(GlobalSearchScope.fileScope(file))
     }
 
     private fun getActiveFile(event: AnActionEvent): JSFile? {

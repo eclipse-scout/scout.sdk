@@ -110,6 +110,7 @@ public class ScoutJsCoreConstantsTest {
   private static Map<String, MemberNames> buildClassMap() {
     var fields = new ArrayList<>(Arrays.asList(ScoutJsCoreConstants.class.getFields()));
     skipField("MODEL_SUFFIX", fields); // should never change
+    skipField("MODEL_FILE_SUFFIX", fields); // should never change
     skipField("JQUERY", fields); // should never change
     skipField("NAMESPACE", fields); // should never change
     skipField("SCOUT_JS_CHART_MODULE_NAME", fields); // should never change

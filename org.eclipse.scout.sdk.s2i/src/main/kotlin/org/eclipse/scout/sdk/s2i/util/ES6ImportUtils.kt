@@ -19,6 +19,8 @@ import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.openapi.vfs.findVirtualFileOrDirectory
 import com.intellij.psi.PsiComment
 import com.intellij.psi.PsiElement
+import com.intellij.psi.PsiFile
+import com.intellij.psi.PsiWhiteSpace
 import com.intellij.psi.util.PsiTreeUtil
 import com.intellij.refactoring.extractMethod.newImpl.ExtractMethodHelper.addSiblingAfter
 import com.intellij.util.ThrowableRunnable
@@ -27,20 +29,40 @@ import org.eclipse.scout.sdk.core.typescript.model.api.INodeElement
 import org.eclipse.scout.sdk.core.typescript.model.api.INodeModule
 import org.eclipse.scout.sdk.core.util.Strings
 import org.eclipse.scout.sdk.s2i.resolveLocalPath
+import java.nio.file.Path
 import java.util.*
 
 object ES6ImportUtils {
 
     const val DEFAULT_EXPORT_NAME = "default"
+    private val NAME_PATTERN = Regex("[\\p{L}\\p{N}_$]+")
     private val EXTENDABLE_IMPORT_KINDS = setOf(ImportExportPrefixKind.IMPORT, ImportExportPrefixKind.IMPORT_TYPE_OR_SIMPLE)
 
-    fun createOrUpdateImport(importedElement: INodeElement, importAlias: String?, modelOfImporter: INodeModule, importerElement: PsiElement) {
-        var importName = importedElement.importName()
-        val firstDot = importName.indexOf('.')
-        if (firstDot > 0) importName = importName.take(firstDot)
+    /**
+     * @param from The path or module from which the element is imported.
+     * @param importedFile The file that declares the imported element. If known, an existing import of another element with the same name is not reused.
+     */
+    class ES6Import(val name: String, val alias: String?, val isDefault: Boolean, val from: String, val importedFile: VirtualFile? = null) {
+        val exportName get() = if (isDefault) DEFAULT_EXPORT_NAME else name
+        val localName get() = alias ?: name
+    }
 
-        val fromFile = importerElement.containingFile?.virtualFile?.resolveLocalPath() ?: return
-        val importFrom = importedElement.computeImportPathFrom(modelOfImporter, fromFile).orElse(null) ?: return
+    fun createOrUpdateImport(importedElement: INodeElement, importAlias: String?, modelOfImporter: INodeModule, importerElement: PsiElement) {
+        val importerFile = importerElement.containingFile?.virtualFile?.resolveLocalPath() ?: return
+        val importToAdd = importOf(importedElement, importAlias, modelOfImporter, importerFile) ?: return
+        if (ApplicationManager.getApplication().isWriteAccessAllowed) {
+            createOrUpdateImport(importToAdd, importerElement)
+        } else {
+            WriteCommandAction.writeCommandAction(importerElement.project).run(ThrowableRunnable<RuntimeException> { createOrUpdateImport(importToAdd, importerElement) })
+        }
+    }
+
+    /**
+     * @return The import required to use the [importedElement] in the [importerFile] or null if it cannot be imported.
+     */
+    fun importOf(importedElement: INodeElement, importAlias: String?, modelOfImporter: INodeModule, importerFile: Path): ES6Import? {
+        val importName = importedElement.importName().substringBefore('.')
+        val importFrom = importedElement.computeImportPathFrom(modelOfImporter, importerFile).orElse(null) ?: return null
         val importedFile = importedElement.containingFile().orElse(null)?.findVirtualFileOrDirectory()
 
         // default import for relative path in the same module only.
@@ -48,33 +70,32 @@ object ES6ImportUtils {
         val isDefaultImport = importedElement.containingModule() == modelOfImporter
                 && !importedElement.isExportedFromModule
                 && importedElement.exportType() == INodeElement.ExportType.DEFAULT
-        if (!ApplicationManager.getApplication().isWriteAccessAllowed) {
-            WriteCommandAction.writeCommandAction(importerElement.project).run(ThrowableRunnable<RuntimeException> {
-                createOrUpdateImport(importName, importAlias, isDefaultImport, importFrom, importerElement, importedFile)
-            })
-        } else {
-            createOrUpdateImport(importName, importAlias, isDefaultImport, importFrom, importerElement, importedFile)
-        }
+        return ES6Import(importName, importAlias, isDefaultImport, importFrom, importedFile)
     }
 
     fun importsInFileOf(element: PsiElement): List<ES6ImportDeclaration> = element.containingFile?.let {
         PsiTreeUtil.getChildrenOfTypeAsList(it, ES6ImportDeclaration::class.java)
     } ?: emptyList()
 
+    fun isImported(candidate: ES6Import, element: PsiElement) =
+        alreadyImported(importsInFileOf(element), candidate.exportName, candidate.localName, normalizeImportFrom(candidate.from), candidate.importedFile)
+
+    fun createOrUpdateImport(importName: String, alias: String?, isDefaultImport: Boolean, importFrom: String, context: PsiElement, importedFile: VirtualFile? = null) =
+        createOrUpdateImport(ES6Import(importName, alias, isDefaultImport, importFrom, importedFile), context)
+
     /**
      * Own implementation as JSImportAction is internal API and ES6ImportPsiUtil does not work correctly in TypeScript
-     * @param importedFile The file that declares the imported element. If known, an existing import of another element with the same name is not reused.
      */
-    fun createOrUpdateImport(importName: String, alias: String?, isDefaultImport: Boolean, importFrom: String, context: PsiElement, importedFile: VirtualFile? = null) {
+    fun createOrUpdateImport(importToAdd: ES6Import, context: PsiElement) {
+        if (isImported(importToAdd, context)) return
+        val alias = importToAdd.alias
         val psiFile = context.containingFile
         val imports = importsInFileOf(psiFile)
-        val addToBindings = isDefaultImport && alias == null
-        val referenceName = if (isDefaultImport && alias != null) DEFAULT_EXPORT_NAME else importName
-        val importFromClean = normalizeImportFrom(importFrom)
-        if (alreadyImported(imports, if (isDefaultImport) DEFAULT_EXPORT_NAME else importName, alias ?: importName, importFromClean, importedFile)) return
+        val addToBindings = importToAdd.isDefault && alias == null
+        val importFromClean = normalizeImportFrom(importToAdd.from)
 
         val existingImport = imports.firstOrNull { normalizeImportFrom(it.fromClause?.referenceText) == importFromClean && isExtendable(it, addToBindings) }
-        val newImportExpression = if (alias == null) importName else "$referenceName as $alias"
+        val newImportExpression = if (alias == null) importToAdd.name else "${importToAdd.exportName} as $alias"
         if (existingImport != null) {
             // add new specifier to existing import declaration
             val specifiers = existingImport.importSpecifiers.map { it.text }.toMutableList()
@@ -99,13 +120,40 @@ object ES6ImportUtils {
         if (!addToBindings) {
             allImports = "{$allImports}"
         }
-        val importToAdd = JSPsiElementFactory.createJSSourceElement("import $allImports from '$importFrom';", context, ES6ImportDeclaration::class.java)
+        val newImport = JSPsiElementFactory.createJSSourceElement("import $allImports from '${importToAdd.from}';", context, ES6ImportDeclaration::class.java)
         if (imports.isEmpty()) {
             val firstNotComment = psiFile.children.firstOrNull { it !is PsiComment } ?: psiFile.children.firstOrNull()
-            psiFile.addBefore(importToAdd, firstNotComment)
+            psiFile.addBefore(newImport, firstNotComment)
         } else {
-            imports.last().addSiblingAfter(importToAdd)
+            imports.last().addSiblingAfter(newImport)
         }
+    }
+
+    /**
+     * Removes all imported names that do not occur in the [file]. Unlike the optimizer of the IDE this also works in a copy of a file.
+     */
+    fun removeUnusedImports(file: PsiFile) {
+        val usedNames = file.children.asSequence()
+            .filter { it !is ES6ImportDeclaration }
+            .flatMap { NAME_PATTERN.findAll(it.text) }
+            .mapTo(HashSet()) { it.value }
+        importsInFileOf(file).forEach { removeUnusedNames(it, usedNames) }
+    }
+
+    private fun removeUnusedNames(declaration: ES6ImportDeclaration, usedNames: Set<String>) {
+        val (usedBindings, unusedBindings) = declaration.importedBindings.partition { it.declaredName in usedNames }
+        val (usedSpecifiers, unusedSpecifiers) = declaration.importSpecifiers.partition { (it.alias?.name ?: it.referenceName) in usedNames }
+        if (unusedBindings.isEmpty() && unusedSpecifiers.isEmpty()) return
+        if (usedBindings.isEmpty() && usedSpecifiers.isEmpty()) {
+            (declaration.nextSibling as? PsiWhiteSpace)?.delete()
+            declaration.delete()
+            return
+        }
+
+        val names = usedBindings.map { it.text } + listOfNotNull(usedSpecifiers.takeIf { it.isNotEmpty() }?.joinToString(", ", "{", "}") { it.text })
+        val oldNames = declaration.importedBindings.toList() + listOfNotNull(declaration.namedImports)
+        val source = declaration.text.replaceRange(oldNames.minOf { it.startOffsetInParent }, oldNames.maxOf { it.startOffsetInParent + it.textLength }, names.joinToString(", "))
+        declaration.replace(JSPsiElementFactory.createJSSourceElement(source, declaration, ES6ImportDeclaration::class.java))
     }
 
     /**

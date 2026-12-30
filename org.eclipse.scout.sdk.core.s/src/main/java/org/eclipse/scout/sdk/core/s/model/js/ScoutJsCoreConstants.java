@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2023 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -20,6 +20,7 @@ import java.util.Set;
 
 import org.eclipse.scout.sdk.core.java.apidef.IApiSpecification;
 import org.eclipse.scout.sdk.core.s.model.js.objects.IScoutJsObject;
+import org.eclipse.scout.sdk.core.typescript.IWebConstants;
 import org.eclipse.scout.sdk.core.typescript.model.api.IES6Class;
 
 /**
@@ -43,6 +44,11 @@ public final class ScoutJsCoreConstants {
    * Suffix for a Scout JS model file
    */
   public static final String MODEL_SUFFIX = "Model";
+
+  /**
+   * Suffix for a Scout JS model file including the file extension: {@code Model.ts}.
+   */
+  public static final String MODEL_FILE_SUFFIX = MODEL_SUFFIX + IWebConstants.TS_FILE_SUFFIX;
   public static final String JQUERY = "JQuery";
   public static final String NAMESPACE = "scout";
 
@@ -97,6 +103,7 @@ public final class ScoutJsCoreConstants {
   public static final Set<String> CLASS_NAMES_MODEL_TYPES = Collections.unmodifiableSet(new HashSet<>(Arrays.asList("ObjectOrChildModel", "ChildModelOf", "ObjectOrModel", "FullModelOf", "ModelOf", "InitModelOf")));
 
   private static final Map<String /* class-name */, Set<String /* property-name */>> EXCLUDED_PROPERTIES = new HashMap<>();
+
   static {
     EXCLUDED_PROPERTIES.put(CLASS_NAME_WIDGET, Set.of("enabledComputed", "events", "attached", "children", "cloneOf", "destroyed", "destroying",
         "eventDelegators", "htmlComp", "initialized", "removalPending", "removing", "rendered", "rendering", "owner"));
@@ -121,9 +128,9 @@ public final class ScoutJsCoreConstants {
    * Gets the properties for the given {@link IES6Class} name which look like a public property but should never be part
    * of a {@link IScoutJsObject#properties()} (should therefore behave like a private property). This is basically
    * interesting for JavaScript files which do not have a dedicated model class defining all available properties.
-   * 
+   *
    * @param className
-   *          The class name for which the excluded properties should be returned.
+   *     The class name for which the excluded properties should be returned.
    * @return A set with all the property names that are excluded in the given class name.
    */
   public static Set<String> getExcludedProperties(String className) {

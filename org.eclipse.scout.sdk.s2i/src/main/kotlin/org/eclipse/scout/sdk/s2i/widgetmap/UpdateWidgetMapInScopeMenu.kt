@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2025 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -12,6 +12,7 @@ package org.eclipse.scout.sdk.s2i.widgetmap
 import com.intellij.analysis.AnalysisScope
 import com.intellij.openapi.actionSystem.AnAction
 import com.intellij.openapi.actionSystem.AnActionEvent
+import com.intellij.openapi.components.service
 import com.intellij.openapi.fileEditor.FileDocumentManager
 import org.eclipse.scout.sdk.s2i.EclipseScoutBundle.message
 import org.eclipse.scout.sdk.s2i.chooseAnalysisScope
@@ -23,6 +24,6 @@ class UpdateWidgetMapInScopeMenu : AnAction() {
             it.scope?.scopeType !in unsupportedScopeTypes
         } ?: return
         FileDocumentManager.getInstance().saveAllDocuments() // save all documents so that the update can see the latest changes
-        WidgetMapUpdater.updateAsync(scopeToTrigger.toSearchScope(), scopeToTrigger.project)
+        scopeToTrigger.project.service<WidgetMapUpdater>().scheduleUpdate(scopeToTrigger.toSearchScope())
     }
 }
