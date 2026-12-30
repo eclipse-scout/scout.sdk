@@ -10,9 +10,6 @@
 package dataobject;
 
 import jakarta.annotation.Generated;
-import jakarta.annotation.Generated;
-
-import dataobject.ChildDoWithTypeArg;
 
 import org.eclipse.scout.rt.dataobject.DoValue;
 

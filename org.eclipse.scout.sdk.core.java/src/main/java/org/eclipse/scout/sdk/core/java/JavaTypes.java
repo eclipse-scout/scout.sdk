@@ -193,6 +193,10 @@ public final class JavaTypes {
    */
   public static final String ModuleInfoJava = ModuleInfo + JAVA_FILE_SUFFIX;
   /**
+   * The Java {@code import} keyword.
+   */
+  public static final String IMPORT = "import";
+  /**
    * The array marker for one array dimension: {@code []}. Use {@link #arrayMarker(int)} to get a marker for a certain
    * dimension.
    */
@@ -201,7 +205,7 @@ public final class JavaTypes {
   private static final char C_ARRAY = '[';
   private static final Set<String> JAVA_KEYWORDS = Set.of(
       "abstract", "assert", _boolean, "break", "byte", "case", "catch", "char", "class", "const", "continue", "default", "do", _double, "else", "enum", EXTENDS, "final", "finally", _float, "for",
-      "goto", "if", IMPLEMENTS, "import", "instanceof", "int", "interface", "long", "native", "new", "package", "private", "protected", "public", "return", _short, "static", "strictfp", SUPER, "switch", "synchronized", "this",
+      "goto", "if", IMPLEMENTS, IMPORT, "instanceof", "int", "interface", "long", "native", "new", "package", "private", "protected", "public", "return", _short, "static", "strictfp", SUPER, "switch", "synchronized", "this",
       "throw", "throws", "transient", "try", "void", "volatile", "while", "false", "null", "true", "yield", "var", "_", "record", "sealed", "permits", "non-sealed", "when");
   private static final char[][] WILDCARD_MARKERS = {
       (C_SPACE + EXTENDS + C_SPACE).toCharArray(),

@@ -59,11 +59,20 @@ public class CompilationUnitScopedImportCollector extends WrappedImportCollector
   }
 
   @Override
+  public String registerElement(TypeReferenceDescriptor candidate) {
+    if (Objects.equals(getQualifier(), candidate.getQualifier())) {
+      return candidate.getSimpleName(); // no import necessary within the same package
+    }
+    return super.registerElement(candidate);
+  }
+
+  @Override
   public String checkCurrentScope(TypeReferenceDescriptor candidate) {
     CharSequence q = getQualifier();
 
     // same qualifier
     if (Objects.equals(q, candidate.getQualifier()) || (Strings.isBlank(q) && Strings.isBlank(candidate.getQualifier()))) {
+      super.reserveElement(candidate); // the simple name is in use
       return candidate.getSimpleName();
     }
 

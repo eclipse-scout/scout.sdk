@@ -243,7 +243,7 @@ public class ImportCollector implements IImportCollector {
   }
 
   public static StringBuilder createImportDeclaration(boolean isStatic, CharSequence fullImportExpr) {
-    var importPart = "import ";
+    var importPart = JavaTypes.IMPORT + ' ';
     var staticPart = "static ";
 
     var b = new StringBuilder(importPart.length() + staticPart.length() + fullImportExpr.length() + 1);

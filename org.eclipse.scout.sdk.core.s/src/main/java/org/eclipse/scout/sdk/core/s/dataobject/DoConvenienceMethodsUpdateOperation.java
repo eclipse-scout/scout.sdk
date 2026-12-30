@@ -30,12 +30,16 @@ import java.util.regex.MatchResult;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
+import org.eclipse.scout.sdk.core.java.JavaTypes;
 import org.eclipse.scout.sdk.core.java.builder.IJavaBuilderContext;
 import org.eclipse.scout.sdk.core.java.builder.JavaBuilderContext;
 import org.eclipse.scout.sdk.core.java.builder.comment.IJavaElementCommentBuilder;
 import org.eclipse.scout.sdk.core.java.builder.comment.JavaElementCommentBuilder;
 import org.eclipse.scout.sdk.core.java.generator.IAnnotatableGenerator;
 import org.eclipse.scout.sdk.core.java.generator.method.IMethodGenerator;
+import org.eclipse.scout.sdk.core.java.imports.CompilationUnitScopedImportCollector;
+import org.eclipse.scout.sdk.core.java.imports.ImportCollector;
+import org.eclipse.scout.sdk.core.java.imports.ImportValidator;
 import org.eclipse.scout.sdk.core.java.model.api.IAnnotatable;
 import org.eclipse.scout.sdk.core.java.model.api.IAnnotation;
 import org.eclipse.scout.sdk.core.java.model.api.ICompilationUnit;
@@ -61,7 +65,7 @@ import org.eclipse.scout.sdk.core.util.Strings;
 @SuppressWarnings("MethodMayBeStatic")
 public class DoConvenienceMethodsUpdateOperation implements BiConsumer<IEnvironment, IProgress> {
 
-  private static final Pattern IMPORT_PATTERN = Pattern.compile("import\\s+[\\w.]+;");
+  private static final Pattern IMPORT_PATTERN = Pattern.compile(JavaTypes.IMPORT + "\\s+[\\w.]+;");
   private static final Pattern PACKAGE_PATTERN = Pattern.compile("package\\s+[\\w.]+\\s*;");
   private static final Comparator<Replacement> REPLACEMENT_COMPARATOR = comparingInt(Replacement::offset).thenComparing(Replacement::order);
 
@@ -84,7 +88,7 @@ public class DoConvenienceMethodsUpdateOperation implements BiConsumer<IEnvironm
    * @param dataObjects
    *          All data objects to update in the given {@link ICompilationUnit}. Must not be empty.
    */
-  protected Optional<IFuture<IType>> updateCompilationUnit(IJavaElement compilationUnit, List<IType> dataObjects, IEnvironment environment, IProgress progress) {
+  protected Optional<IFuture<IType>> updateCompilationUnit(ICompilationUnit compilationUnit, List<IType> dataObjects, IEnvironment environment, IProgress progress) {
     var models = dataObjects.stream()
         .flatMap(dataObject -> DataObjectModel.wrap(dataObject).stream())
         .toList();
@@ -96,14 +100,14 @@ public class DoConvenienceMethodsUpdateOperation implements BiConsumer<IEnvironm
     return environment.writeCompilationUnitAsync(newSource, dataObjectType.requireCompilationUnit(), progress);
   }
 
-  protected Optional<CharSequence> buildNewSource(IJavaElement compilationUnit, Collection<DataObjectModel> dataObjects) {
+  protected Optional<CharSequence> buildNewSource(ICompilationUnit compilationUnit, Collection<DataObjectModel> dataObjects) {
     var originalSource = compilationUnit.source();
     if (originalSource.isEmpty()) {
       return Optional.empty(); // cannot update. no source available
     }
 
     var cuSource = originalSource.orElseThrow().asCharSequence();
-    var buildContext = new JavaBuilderContext(compilationUnit.javaEnvironment()); // to collect all imports
+    var buildContext = createBuildContext(compilationUnit);
     var replacements = dataObjects.stream()
         .flatMap(dataObject -> buildReplacementsFor(dataObject, cuSource, buildContext).stream())
         .sorted(REPLACEMENT_COMPARATOR)
@@ -112,6 +116,18 @@ public class DoConvenienceMethodsUpdateOperation implements BiConsumer<IEnvironm
       return Optional.empty(); // nothing to do
     }
     return Optional.of(insertMissingImports(buildContext, applyModifications(replacements, cuSource)));
+  }
+
+  /**
+   * @return A context that collects the imports missing in the given {@link ICompilationUnit}.
+   */
+  protected IJavaBuilderContext createBuildContext(ICompilationUnit compilationUnit) {
+    var importCollector = new ImportCollector(new JavaBuilderContext(compilationUnit.javaEnvironment()));
+    compilationUnit.imports()
+        .filter(existingImport -> !existingImport.isStatic())
+        .forEach(existingImport -> importCollector.addImport(existingImport.name(), true));
+    var scopedCollector = new CompilationUnitScopedImportCollector(importCollector, compilationUnit.containingPackage().elementName());
+    return new JavaBuilderContext(null, new ImportValidator(scopedCollector));
   }
 
   protected List<Replacement> buildReplacementsFor(DataObjectModel dataObject, CharSequence cuSource, IJavaBuilderContext buildContext) {

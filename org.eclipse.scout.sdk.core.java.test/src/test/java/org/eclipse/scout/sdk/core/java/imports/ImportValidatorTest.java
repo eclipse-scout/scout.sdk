@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2023 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -10,7 +10,7 @@
 package org.eclipse.scout.sdk.core.java.imports;
 
 import static java.util.Collections.singletonList;
-import static java.util.stream.Collectors.toList;
+import static org.eclipse.scout.sdk.core.testing.CoreTestingUtils.normalizeWhitespace;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -34,6 +34,7 @@ import org.eclipse.scout.sdk.core.java.fixture.sub.ImportTestChildClass.ImportTe
 import org.eclipse.scout.sdk.core.java.fixture.sub.ImportTestClass2;
 import org.eclipse.scout.sdk.core.java.generator.compilationunit.CompilationUnitGenerator;
 import org.eclipse.scout.sdk.core.java.generator.compilationunit.ICompilationUnitGenerator;
+import org.eclipse.scout.sdk.core.java.generator.field.FieldGenerator;
 import org.eclipse.scout.sdk.core.java.generator.type.TypeGenerator;
 import org.eclipse.scout.sdk.core.java.model.api.ICompilationUnit;
 import org.eclipse.scout.sdk.core.java.model.api.IJavaEnvironment;
@@ -112,7 +113,8 @@ public class ImportValidatorTest {
     cu.generate(jsb);
 
     Collection<String> imports = toStringList(jsb.context().validator().importCollector().getImports());
-    assertEquals(2, imports.size());
+    assertEquals(3, imports.size());
+    assertTrue(imports.contains("test.External"));
     assertTrue(imports.contains("test.MyClass"));
     assertTrue(imports.contains("a.b.SuperClass"));
   }
@@ -154,6 +156,65 @@ public class ImportValidatorTest {
 
     Collection<String> importsToCreate = toStringList(iv.createImportDeclarations());
     assertEquals(singletonList("import " + ownClassFqn + ';'), importsToCreate);
+  }
+
+  @Test
+  public void testTypeArgInOwnPackageWithoutEnclosingType() {
+    var iv = createCompilationUnitImportCollector("test");
+    IImportValidator validator = new ImportValidator(iv);
+
+    assertEquals("List<External>", validator.useReference("java.util.List<test.External>"));
+    assertEquals("List<Inner>", validator.useReference("java.util.List<test.External.Inner>"));
+
+    Collection<String> importsToCreate = toStringList(iv.createImportDeclarations());
+    assertEquals(Arrays.asList("import java.util.List;", "", "import test.External.Inner;"), importsToCreate);
+  }
+
+  @Test
+  public void testTypeWithSameNameAsTypeArgInOwnPackageIsQualified() {
+    var iv = createCompilationUnitImportCollector("test");
+    IImportValidator validator = new ImportValidator(iv);
+
+    assertEquals("List<External>", validator.useReference("java.util.List<test.External>"));
+    assertEquals("other.External", validator.useReference("other.External"));
+    assertEquals("External", validator.useReference("test.External"));
+
+    Collection<String> importsToCreate = toStringList(iv.createImportDeclarations());
+    assertEquals(singletonList("import java.util.List;"), importsToCreate);
+  }
+
+  @Test
+  public void testTypeWithSameNameAsTypeInOwnPackageIsQualified() {
+    var iv = createCompilationUnitImportCollector("test");
+    IImportValidator validator = new ImportValidator(iv);
+
+    assertEquals("External", validator.useReference("test.External"));
+    assertEquals("other.External", validator.useReference("other.External"));
+    assertEquals("External", validator.useReference("test.External"));
+    assertEquals(0, iv.createImportDeclarations().count());
+  }
+
+  @Test
+  public void testTypeWithSameNameAsTypeInOwnPackageIsQualifiedInClassBody() {
+    assertEquals("package test; class MyClass { External m_first; other.External m_second; }",
+        generateClassWithFields("test.External", "other.External"));
+    assertEquals("package test; import java.util.List; class MyClass { List<External> m_first; other.External m_second; }",
+        generateClassWithFields("java.util.List<test.External>", "other.External"));
+    assertEquals("package test; import other.External; class MyClass { External m_first; test.External m_second; }",
+        generateClassWithFields("other.External", "test.External"));
+  }
+
+  protected static String generateClassWithFields(String firstType, String secondType) {
+    var source = MemorySourceBuilder.create();
+    CompilationUnitGenerator.create()
+        .withElementName("MyClass.java")
+        .withPackageName("test")
+        .withType(TypeGenerator.create()
+            .withElementName("MyClass")
+            .withField(FieldGenerator.create().withElementName("m_first").withDataType(firstType))
+            .withField(FieldGenerator.create().withElementName("m_second").withDataType(secondType)))
+        .generate(JavaSourceBuilder.create(source));
+    return normalizeWhitespace(source.source());
   }
 
   @Test
@@ -354,9 +415,7 @@ public class ImportValidatorTest {
   }
 
   protected static List<String> toStringList(Stream<StringBuilder> b) {
-    return b
-        .map(StringBuilder::toString)
-        .collect(toList());
+    return b.map(StringBuilder::toString).toList();
   }
 
   protected static IImportCollector createCompilationUnitImportCollector(ICompilationUnit cu) {

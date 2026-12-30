@@ -319,6 +319,101 @@ public class DoConvenienceMethodsUpdateOperationTest {
     assertGeneratedMethods(defaultPackage, "withValues", "withValues", "getValues");
   }
 
+  @Test
+  public void testTypesOfSamePackageAreNotImported(TestingEnvironment env) {
+    var type = registerSource(env, """
+        package dataobject;
+        
+        import org.eclipse.scout.rt.dataobject.DoEntity;
+        import org.eclipse.scout.rt.dataobject.DoList;
+        import org.eclipse.scout.rt.dataobject.DoValue;
+        
+        public class SamePackageDo extends DoEntity {
+          public DoValue<BaseDo> base() {
+            return doValue("base");
+          }
+        
+          public DoList<BaseDo> bases() {
+            return doList("bases");
+          }
+        
+          public DoValue<java.math.BigDecimal> number() {
+            return doValue("number");
+          }
+        }
+        """, "dataobject", "SamePackageDo");
+    updateConvenienceMethods(env, type);
+    assertNoCompileErrors(type);
+    var source = type.requireCompilationUnit().source().orElseThrow().asCharSequence().toString();
+    assertFalse(source.contains("import dataobject."), source);
+    assertTrue(source.contains("import java.math.BigDecimal;"), source);
+  }
+
+  @Test
+  public void testTypeWithSameNameAsInOwnPackageIsNotImported(TestingEnvironment env) {
+    registerSource(env, """
+        package other;
+        
+        public class BaseDo {
+        }
+        """, "other", "BaseDo");
+    var type = registerSource(env, """
+        package dataobject;
+        
+        import org.eclipse.scout.rt.dataobject.DoEntity;
+        import org.eclipse.scout.rt.dataobject.DoValue;
+        
+        public class NameClashDo extends DoEntity {
+          public DoValue<BaseDo> own() {
+            return doValue("own");
+          }
+        
+          public DoValue<other.BaseDo> foreign() {
+            return doValue("foreign");
+          }
+        }
+        """, "dataobject", "NameClashDo");
+    updateConvenienceMethods(env, type);
+    assertNoCompileErrors(type);
+    var source = type.requireCompilationUnit().source().orElseThrow().asCharSequence().toString();
+    assertFalse(source.contains("import other.BaseDo;"), source);
+    assertTrue(source.contains("withOwn(BaseDo own)"), source);
+    assertTrue(source.contains("withForeign(other.BaseDo foreign)"), source);
+  }
+
+  @Test
+  public void testExistingImportOfTypeWithSameNameAsInOwnPackage(TestingEnvironment env) {
+    registerSource(env, """
+        package other;
+        
+        public class BaseDo {
+        }
+        """, "other", "BaseDo");
+    var type = registerSource(env, """
+        package dataobject;
+        
+        import other.BaseDo;
+        
+        import org.eclipse.scout.rt.dataobject.DoEntity;
+        import org.eclipse.scout.rt.dataobject.DoValue;
+        
+        public class NameClashDo extends DoEntity {
+          public DoValue<dataobject.BaseDo> own() {
+            return doValue("own");
+          }
+        
+          public DoValue<BaseDo> foreign() {
+            return doValue("foreign");
+          }
+        }
+        """, "dataobject", "NameClashDo");
+    updateConvenienceMethods(env, type);
+    assertNoCompileErrors(type);
+    var source = type.requireCompilationUnit().source().orElseThrow().asCharSequence().toString();
+    assertTrue(source.contains("withOwn(dataobject.BaseDo own)"), source);
+    assertTrue(source.contains("withForeign(BaseDo foreign)"), source);
+  }
+
   private static IType registerSource(TestingEnvironment env, CharSequence source, String packageName, String simpleName) {
     var javaEnvironment = env.primaryEnvironment();
     javaEnvironment.registerCompilationUnitOverride(source, packageName, simpleName + JavaTypes.JAVA_FILE_SUFFIX);
