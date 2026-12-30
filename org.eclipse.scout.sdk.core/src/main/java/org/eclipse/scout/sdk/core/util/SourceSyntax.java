@@ -137,11 +137,11 @@ public final class SourceSyntax {
      * A comment that ends at the end of the line.
      */
     public Builder lineComment(String start) {
-      return add(new Block(RegionType.COMMENT, start, null, '\0', false, null));
+      return add(new Block(RegionType.LINE_COMMENT, start, null, '\0', false, null));
     }
 
     public Builder blockComment(String start, String end) {
-      return add(new Block(RegionType.COMMENT, start, end, '\0', true, null));
+      return add(new Block(RegionType.BLOCK_COMMENT, start, end, '\0', true, null));
     }
 
     /**

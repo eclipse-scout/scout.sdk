@@ -16,6 +16,7 @@ package org.eclipse.scout.sdk.core.util;
 import static java.util.stream.Collectors.joining;
 import static org.eclipse.scout.sdk.core.util.SourceSyntax.JAVA;
 import static org.eclipse.scout.sdk.core.util.SourceSyntax.JAVASCRIPT;
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -51,6 +52,21 @@ public class SourceRegionsTest {
           "// /*\n1/2\n// */\n",
           "KKKKK.....KKKKK.");
     });
+  }
+
+  @Test
+  public void testCommentTypes() {
+    var src = "/* a */// b */\n/* // c\n*/";
+    var lineCommentStart = src.indexOf("// b");
+    var lineCommentEnd = src.indexOf('\n');
+    Stream.of(JAVA, JAVASCRIPT)
+        .map(syntax -> SourceRegions.parse(src, syntax))
+        .forEach(regions -> {
+          for (var i = 0; i < src.length(); i++) {
+            assertEquals(i >= lineCommentStart && i < lineCommentEnd, regions.typeAt(i) == RegionType.LINE_COMMENT, "position " + i);
+            assertEquals(i != lineCommentEnd, regions.isInComment(i), "position " + i);
+          }
+        });
   }
 
   @Test
@@ -241,7 +257,7 @@ public class SourceRegionsTest {
   public void testPositionsOutsideSource() {
     var regions = SourceRegions.parse("'a' /*", JAVA);
     assertEquals(RegionType.STRING, regions.typeAt(-1));
-    assertEquals(RegionType.COMMENT, regions.typeAt(5));
+    assertEquals(RegionType.BLOCK_COMMENT, regions.typeAt(5));
     assertTrue(regions.isInCode(3));
     assertFalse(regions.isInCode(4));
     assertTrue(regions.isInComment(4));
@@ -249,6 +265,23 @@ public class SourceRegionsTest {
     assertTrue(SourceRegions.parse("a", JAVA).isInCode(100));
   }
 
+  @Test
+  public void testEndAt() {
+    var regions = SourceRegions.parse("a 'b' // c\nd", JAVA);
+    assertEquals(2, regions.endAt(-1));
+    assertEquals(2, regions.endAt(0));
+    assertEquals(5, regions.endAt(2));
+    assertEquals(5, regions.endAt(4));
+    assertEquals(6, regions.endAt(5));
+    assertEquals(10, regions.endAt(6));
+    assertEquals(12, regions.endAt(10));
+    assertEquals(12, regions.endAt(100));
+    assertEquals(0, SourceRegions.parse("", JAVA).endAt(0));
+  }
+
+  /**
+   * Checks that sources without a valid syntax can be parsed as well.
+   */
   @Test
   @SuppressWarnings("UnsecureRandomNumberGeneration")
   public void testInvalidSources() {
@@ -258,8 +291,7 @@ public class SourceRegionsTest {
       var src = random.ints(random.nextInt(16), 0, alphabet.length())
           .mapToObj(index -> String.valueOf(alphabet.charAt(index)))
           .collect(joining());
-      SourceRegions.parse(src, JAVA);
-      SourceRegions.parse(src, JAVASCRIPT);
+      Stream.of(JAVA, JAVASCRIPT).forEach(syntax -> assertDoesNotThrow(() -> SourceRegions.parse(src, syntax), src));
     }
   }
 
@@ -275,10 +307,16 @@ public class SourceRegionsTest {
     assertTimeoutPreemptively(Duration.ofSeconds(5), () -> SourceRegions.parse(src, JAVASCRIPT));
   }
 
+  @Test
+  public void testManyNestedParentheses() {
+    var src = "(".repeat(100_000) + 'a' + ")/b".repeat(100_000);
+    assertTimeoutPreemptively(Duration.ofSeconds(5), () -> SourceRegions.parse(src, JAVASCRIPT));
+  }
+
   /**
    * @param expected
-   *          One character per source character: '.' for code, 'K' for comments, 'S' for strings and 'R' for regular
-   *          expressions.
+   *     One character per source character: '.' for code, 'K' for comments, 'S' for strings and 'R' for regular
+   *     expressions.
    */
   private static void assertRegions(SourceSyntax syntax, String src, String expected) {
     var regions = SourceRegions.parse(src, syntax);
@@ -292,7 +330,7 @@ public class SourceRegionsTest {
   private static String toSymbol(RegionType type) {
     return switch (type) {
       case CODE -> ".";
-      case COMMENT -> "K";
+      case LINE_COMMENT, BLOCK_COMMENT -> "K";
       case STRING -> "S";
       case REGEX -> "R";
     };

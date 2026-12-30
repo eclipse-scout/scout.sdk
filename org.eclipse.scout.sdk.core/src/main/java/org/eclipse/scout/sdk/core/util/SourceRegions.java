@@ -18,24 +18,34 @@ import java.util.Arrays;
 public final class SourceRegions {
 
   /**
-   * Delimiters belong to the comment or literal they delimit. Line terminators after a line comment are {@link #CODE}.
+   * Delimiters belong to the comment or literal they delimit. The line terminator after a {@link #LINE_COMMENT} is {@link #CODE}.
    */
   public enum RegionType {
     CODE,
-    COMMENT,
+    /**
+     * Ends at the end of the line.
+     */
+    LINE_COMMENT,
+    BLOCK_COMMENT,
     /**
      * String, char and template literals. Expressions within templates are {@link #CODE}.
      */
     STRING,
-    REGEX
+    REGEX;
+
+    boolean isComment() {
+      return this == LINE_COMMENT || this == BLOCK_COMMENT;
+    }
   }
 
   private final int[] m_starts;
   private final RegionType[] m_types;
+  private final int m_length;
 
-  SourceRegions(int[] starts, RegionType[] types) {
+  SourceRegions(int[] starts, RegionType[] types, int length) {
     m_starts = starts;
     m_types = types;
+    m_length = length;
   }
 
   /**
@@ -52,13 +62,25 @@ public final class SourceRegions {
    * @return The {@link RegionType} at the given position. Positions outside the source belong to the nearest region.
    */
   public RegionType typeAt(int pos) {
+    return m_types[indexAt(pos)];
+  }
+
+  /**
+   * @return The position after the last character of the region at the given position.
+   */
+  public int endAt(int pos) {
+    var next = indexAt(pos) + 1;
+    return next < m_starts.length ? m_starts[next] : m_length;
+  }
+
+  private int indexAt(int pos) {
     var index = Arrays.binarySearch(m_starts, pos);
-    if (index < 0) {
-      // no region starts at pos: binarySearch returns (-insertionPoint - 1), where insertionPoint is the index of the first region starting after pos
-      var insertionPoint = -index - 1;
-      index = Math.max(0, insertionPoint - 1); // the region before contains pos
+    if (index >= 0) {
+      return index;
     }
-    return m_types[index];
+    // no region starts at pos: binarySearch returns (-insertionPoint - 1), where insertionPoint is the index of the first region starting after pos
+    var insertionPoint = -index - 1;
+    return Math.max(0, insertionPoint - 1); // the region before contains pos
   }
 
   public boolean isInCode(int pos) {
@@ -69,7 +91,10 @@ public final class SourceRegions {
     return typeAt(pos) == RegionType.STRING;
   }
 
+  /**
+   * @return {@code true} if the position is in a line or block comment.
+   */
   public boolean isInComment(int pos) {
-    return typeAt(pos) == RegionType.COMMENT;
+    return typeAt(pos).isComment();
   }
 }

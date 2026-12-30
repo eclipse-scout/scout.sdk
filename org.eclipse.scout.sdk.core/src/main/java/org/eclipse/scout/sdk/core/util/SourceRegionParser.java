@@ -27,7 +27,7 @@ import org.eclipse.scout.sdk.core.util.SourceSyntax.Block;
  * <pre>
  * a = 'b'; // c
  * |   |  | |
- * |   |  | COMMENT
+ * |   |  | LINE_COMMENT
  * |   |  CODE
  * |   STRING
  * CODE
@@ -63,9 +63,13 @@ final class SourceRegionParser {
    */
   private int m_noRegexBefore;
   /**
-   * Position after the last closing parenthesis known to have no opening parenthesis.
+   * Positions of the parentheses opened in the code but not closed yet.
    */
-  private int m_unmatchedParenthesisEnd;
+  private final Deque<Integer> m_openParentheses = new ArrayDeque<>();
+  /**
+   * Position of the opening parenthesis that belongs to the last closing parenthesis or -1 if there is none.
+   */
+  private int m_lastClosedParentheses = -1;
 
   /**
    * A template whose embedded code is currently parsed.
@@ -100,14 +104,21 @@ final class SourceRegionParser {
       if (m_syntax.isBlockStart(c)) {
         pos = parseBlock(pos);
       }
-      else if (!m_templates.isEmpty()) {
-        pos = parseTemplateCode(c, pos);
-      }
       else {
-        pos++;
+        trackParentheses(c, pos);
+        pos = m_templates.isEmpty() ? pos + 1 : parseTemplateCode(c, pos);
       }
     }
-    return new SourceRegions(Arrays.copyOf(m_starts, m_size), Arrays.copyOf(m_types, m_size));
+    return new SourceRegions(Arrays.copyOf(m_starts, m_size), Arrays.copyOf(m_types, m_size), m_src.length());
+  }
+
+  private void trackParentheses(char c, int pos) {
+    if (c == '(') {
+      m_openParentheses.push(pos);
+    }
+    else if (c == ')') {
+      m_lastClosedParentheses = m_openParentheses.isEmpty() ? -1 : m_openParentheses.pop();
+    }
   }
 
   /**
@@ -251,7 +262,7 @@ final class SourceRegionParser {
       if (regionStart >= pos) {
         region--; // region is completely processed
       }
-      else if (m_types[region] == RegionType.COMMENT) {
+      else if (m_types[region].isComment()) {
         pos = regionStart;
       }
       else if (m_types[region] != RegionType.CODE) {
@@ -279,7 +290,7 @@ final class SourceRegionParser {
       return m_syntax.isKeywordBeforeExpression(wordBefore(end));
     }
     return switch (last) {
-      case ')' -> isStatementExpectedAfter(end);
+      case ')' -> isStatementExpectedAfterParentheses();
       case ']', '<' -> false; // '<' followed by a slash is a closing tag
       case '+', '-' -> end < 2 || m_src.charAt(end - 2) != last; // a++ and a-- are values
       case '!' -> !isNonNullAssertion(end - 1);
@@ -301,56 +312,20 @@ final class SourceRegionParser {
   }
 
   /**
-   * Searches the opening parenthesis and checks the word before it:
+   * Checks the word before the parentheses closed last:
    *
    * <pre>
    * if (a) /b/      statement expected
    * (a) / b         operator expected
    * f(a) / b        operator expected
    * </pre>
-   *
-   * @param end
-   *     The position after the closing parenthesis.
    */
-  private boolean isStatementExpectedAfter(int end) {
-    var pos = openingParenthesis(end);
+  private boolean isStatementExpectedAfterParentheses() {
+    var pos = m_lastClosedParentheses;
     while (pos > 0 && Character.isWhitespace(m_src.charAt(pos - 1))) {
       pos--;
     }
     return pos > 0 && m_syntax.isKeywordBeforeParentheses(wordBefore(pos));
-  }
-
-  /**
-   * Searches backwards through the code. Parentheses in comments and literals are ignored.
-   *
-   * @param end
-   *     The position after the closing parenthesis.
-   * @return The position of the corresponding opening parenthesis or -1 if there is none.
-   */
-  private int openingParenthesis(int end) {
-    var depth = 0; // number of closing parentheses whose opening parenthesis is not found yet
-    var pos = end;
-    for (var region = m_size - 1; region >= 0 && pos > m_unmatchedParenthesisEnd; region--) {
-      var regionStart = m_starts[region];
-      if (m_types[region] == RegionType.CODE) {
-        while (pos > Math.max(regionStart, m_unmatchedParenthesisEnd)) {
-          pos--;
-          var c = m_src.charAt(pos);
-          if (c == ')') {
-            depth++;
-          }
-          else if (c == '(') {
-            depth--;
-            if (depth == 0) {
-              return pos;
-            }
-          }
-        }
-      }
-      pos = Math.min(pos, regionStart);
-    }
-    m_unmatchedParenthesisEnd = end;
-    return -1;
   }
 
   /**
