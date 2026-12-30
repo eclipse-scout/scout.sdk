@@ -17,7 +17,6 @@ import com.intellij.openapi.module.Module
 import com.intellij.openapi.project.DumbAware
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.startup.ProjectActivity
-import com.intellij.openapi.util.text.StringUtil
 import com.intellij.openapi.vfs.findVirtualFileOrDirectory
 import com.intellij.psi.PsiManager
 import com.maddyhome.idea.copyright.pattern.EntityUtil
@@ -75,7 +74,7 @@ open class IdeaSettingsCommentGenerator : IDefaultElementCommentGeneratorSpi, Pr
                 val fileType = JavaFileType.INSTANCE
                 val opts = copyrightManager.options.getMergedOptions(fileType.name)
                 val cmt = FileTypeUtil.buildComment(fileType, cuComment.toString(), opts)
-                val commentText = StringUtil.convertLineSeparators(cmt)
+                val commentText = Strings.normalizeNewLines(cmt)
                 it.append(commentText)
             }
         }

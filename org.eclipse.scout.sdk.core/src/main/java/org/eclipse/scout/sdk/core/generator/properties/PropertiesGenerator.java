@@ -11,14 +11,13 @@ package org.eclipse.scout.sdk.core.generator.properties;
 
 import static java.lang.System.lineSeparator;
 import static org.eclipse.scout.sdk.core.util.Strings.fromInputStream;
-import static org.eclipse.scout.sdk.core.util.Strings.toCharArray;
 
 import java.io.BufferedReader;
 import java.io.ByteArrayOutputStream;
-import java.io.CharArrayReader;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.Reader;
+import java.io.StringReader;
 import java.io.StringWriter;
 import java.nio.charset.Charset;
 import java.nio.charset.StandardCharsets;
@@ -118,11 +117,11 @@ public class PropertiesGenerator implements ISourceGenerator<ISourceBuilder<?>> 
    */
   public PropertiesGenerator load(InputStream input) throws IOException {
     var encoding = encoding().orElse(DEFAULT_ENCODING);
-    var content = toCharArray(fromInputStream(input, encoding));
-    try (var reader = new BufferedReader(new CharArrayReader(content))) {
+    var content = fromInputStream(input, encoding);
+    try (var reader = new BufferedReader(new StringReader(content))) {
       readHeaderLines(reader);
     }
-    try (var reader = new CharArrayReader(content)) {
+    try (var reader = new StringReader(content)) {
       readProperties(reader);
     }
     return this;

@@ -152,7 +152,7 @@ class NlsEditor(val project: Project, private val m_virtualFile: VirtualFile) : 
     private fun onLoadError(e: Throwable) = ApplicationManager.getApplication().invokeLater {
         SdkLog.warning("Error loading translations for '{}'.", m_virtualFile, e)
         val msg = Strings.escapeHtml(e.message)
-        val stackTrace = Strings.fromThrowable(e).replace("\r", "").replace("\n", "<br>")
+        val stackTrace = Strings.normalizeNewLines(Strings.fromThrowable(e)).replace("\n", "<br>")
         val labelString = "<html>$msg<br>$stackTrace</html>"
         m_root.add(JBLabel(labelString))
         m_root.revalidate()

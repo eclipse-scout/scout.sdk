@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2023 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -10,7 +10,8 @@
 package org.eclipse.scout.sdk.s2e.ui.internal.nls.proposal;
 
 import static org.eclipse.scout.sdk.core.util.Strings.escapeHtml;
-import static org.eclipse.scout.sdk.core.util.Strings.replaceEach;
+import static org.eclipse.scout.sdk.core.util.Strings.normalizeNewLines;
+import static org.eclipse.scout.sdk.core.util.Strings.replace;
 
 import org.eclipse.jface.text.BadLocationException;
 import org.eclipse.jface.text.DocumentEvent;
@@ -53,7 +54,7 @@ public class TranslationProposal extends AbstractTranslationProposal {
     var b = new StringBuilder();
     for (var e : allTranslations.entrySet()) {
       //noinspection HardcodedLineSeparator
-      var text = replaceEach(escapeHtml(e.getValue()), new String[]{"\n", "\r"}, new String[]{"<br>", ""});
+      var text = replace(normalizeNewLines(escapeHtml(e.getValue())), "\n", "<br>");
       b.append("<b>").append(text).append("</b> [").append(escapeHtml(e.getKey().displayName())).append("]<br>");
     }
     return b.toString();

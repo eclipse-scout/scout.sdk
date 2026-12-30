@@ -134,13 +134,13 @@ public final class WebModuleTranslationStores {
         .distinct();
   }
 
-  static Optional<CharSequence> loadPackageJson(Path modulePath) {
+  static Optional<String> loadPackageJson(Path modulePath) {
     var packageJsonFile = modulePath.resolve("package.json");
     if (!Files.isRegularFile(packageJsonFile) || !Files.isReadable(packageJsonFile)) {
       return Optional.empty();
     }
     try {
-      return Optional.of(Strings.fromFile(packageJsonFile, StandardCharsets.UTF_8));
+      return Optional.of(Files.readString(packageJsonFile, StandardCharsets.UTF_8));
     }
     catch (IOException e) {
       throw new SdkException("Cannot read package.json file to analyze dependency structure.", e);

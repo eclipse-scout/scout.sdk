@@ -55,6 +55,6 @@ class VelocityRunner {
         val out = StringWriter()
         val context = VelocityContext(m_properties)
         VelocityFactory.getVelocityEngine().evaluate(context, out, VelocityRunner::class.java.name, template)
-        return Strings.replace(out.buffer, "\r", "")
+        return Strings.normalizeNewLines(out.buffer)
     }
 }

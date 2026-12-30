@@ -11,6 +11,7 @@ package org.eclipse.scout.sdk.core.java.transformer;
 
 import static org.eclipse.scout.sdk.core.java.testing.SdkJavaAssertions.assertEqualsRefFile;
 import static org.eclipse.scout.sdk.core.java.testing.SdkJavaAssertions.assertNoCompileErrors;
+import static org.eclipse.scout.sdk.core.util.Strings.removeWhitespaceExceptBetweenWords;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -23,7 +24,6 @@ import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicInteger;
-import java.util.regex.Pattern;
 
 import org.eclipse.scout.sdk.core.generator.ISourceGenerator;
 import org.eclipse.scout.sdk.core.java.builder.expression.IExpressionBuilder;
@@ -225,7 +225,7 @@ public class WorkingCopyTransformerTest {
 
     var transformer = new P_TestingWorkingCopyTransformer();
     var generator = notExisting.toWorkingCopy(transformer);
-    assertEquals("classWhatEver{}", Pattern.compile("\\s").matcher(generator.toJavaSource(env)).replaceAll(""));
+    assertEquals("class WhatEver{}", removeWhitespaceExceptBetweenWords(generator.toJavaSource(env)));
 
     transformer = new P_TestingWorkingCopyTransformer();
     generator = existing.toWorkingCopy(transformer);

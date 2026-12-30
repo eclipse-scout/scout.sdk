@@ -147,7 +147,7 @@ public class TestingNodeModulesProviderSpi implements NodeModulesProviderSpi {
     return Optional.of(getOrCreateModule(name, version, null, emptyList(), emptyList(), null));
   }
 
-  private NodeModuleSpi getOrCreateModule(String name, String version, CharSequence index, Collection<Element> subModules, Collection<Element> exports, Path xmlFile) {
+  private NodeModuleSpi getOrCreateModule(String name, String version, String index, Collection<Element> subModules, Collection<Element> exports, Path xmlFile) {
     var existing = m_modules.get(name);
     if (existing != null) {
       return existing.module();
@@ -156,7 +156,7 @@ public class TestingNodeModulesProviderSpi implements NodeModulesProviderSpi {
     return Objects.requireNonNullElse(m_modules.putIfAbsent(name, created), created).module();
   }
 
-  private NodeModuleSpi createModule(String name, String version, CharSequence index, Collection<Element> subModules, Collection<Element> exports, Path xmlFile) {
+  private NodeModuleSpi createModule(String name, String version, String index, Collection<Element> subModules, Collection<Element> exports, Path xmlFile) {
     var moduleSpi = createNodeModule(name, version, index);
     var dependencies = subModules.stream()
         .map(subModule -> getOrCreateModule(subModule, xmlFile))
@@ -181,7 +181,7 @@ public class TestingNodeModulesProviderSpi implements NodeModulesProviderSpi {
     return moduleSpi;
   }
 
-  public static NodeModuleSpi createNodeModule(String name, String version, CharSequence index) {
+  public static NodeModuleSpi createNodeModule(String name, String version, String index) {
     var packageJsonSpi = mock(PackageJsonSpi.class);
     var packageJsonContent = """
         {
@@ -196,7 +196,7 @@ public class TestingNodeModulesProviderSpi implements NodeModulesProviderSpi {
 
     var packageJsonApi = new PackageJsonImplementor(packageJsonSpi) {
       @Override
-      public Optional<CharSequence> mainContent() {
+      public Optional<String> mainContent() {
         return Optional.ofNullable(index);
       }
     };

@@ -402,7 +402,7 @@ public class EclipseWorkspaceWalker {
     private final Path m_projectPath;
     private final Charset m_charset;
     private final FinalValue<List<IFile>> m_workspaceFiles; // loaded on request
-    private CharSequence m_content; // loaded on request
+    private String m_content; // loaded on request
 
     public WorkspaceFile(Path file, Path projectPath, Charset charset) {
       m_file = Ensure.notNull(file);
@@ -447,10 +447,10 @@ public class EclipseWorkspaceWalker {
     /**
      * @return The content of the file
      */
-    public CharSequence content() {
+    public String content() {
       if (m_content == null) {
         try {
-          m_content = Strings.fromFile(path(), charset());
+          m_content = Files.readString(path(), charset());
         }
         catch (IOException e) {
           throw new SdkException("Unable to read content of file '{}'.", path(), e);

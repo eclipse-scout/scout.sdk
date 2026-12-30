@@ -19,7 +19,6 @@ import static org.eclipse.scout.sdk.core.util.Strings.countMatches;
 import static org.eclipse.scout.sdk.core.util.Strings.decapitalize;
 import static org.eclipse.scout.sdk.core.util.Strings.endsWith;
 import static org.eclipse.scout.sdk.core.util.Strings.escapeHtml;
-import static org.eclipse.scout.sdk.core.util.Strings.fromFile;
 import static org.eclipse.scout.sdk.core.util.Strings.fromInputStream;
 import static org.eclipse.scout.sdk.core.util.Strings.fromThrowable;
 import static org.eclipse.scout.sdk.core.util.Strings.hasText;
@@ -29,10 +28,12 @@ import static org.eclipse.scout.sdk.core.util.Strings.isEmpty;
 import static org.eclipse.scout.sdk.core.util.Strings.lastIndexOf;
 import static org.eclipse.scout.sdk.core.util.Strings.levenshteinDistance;
 import static org.eclipse.scout.sdk.core.util.Strings.nextLineEnd;
+import static org.eclipse.scout.sdk.core.util.Strings.normalizeNewLines;
 import static org.eclipse.scout.sdk.core.util.Strings.notBlank;
 import static org.eclipse.scout.sdk.core.util.Strings.notEmpty;
 import static org.eclipse.scout.sdk.core.util.Strings.removePrefix;
 import static org.eclipse.scout.sdk.core.util.Strings.removeSuffix;
+import static org.eclipse.scout.sdk.core.util.Strings.removeWhitespaceExceptBetweenWords;
 import static org.eclipse.scout.sdk.core.util.Strings.repeat;
 import static org.eclipse.scout.sdk.core.util.Strings.replace;
 import static org.eclipse.scout.sdk.core.util.Strings.replaceEach;
@@ -49,13 +50,11 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
+import java.io.PrintWriter;
 import java.nio.CharBuffer;
 import java.nio.charset.IllegalCharsetNameException;
 import java.nio.charset.StandardCharsets;
 import java.nio.charset.UnsupportedCharsetException;
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.nio.file.Paths;
 import java.util.Collection;
 import java.util.List;
 import java.util.Objects;
@@ -63,7 +62,6 @@ import java.util.Objects;
 import javax.swing.text.Segment;
 
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.io.TempDir;
 
 /**
  * <h3>{@link StringsTest}</h3>
@@ -86,8 +84,8 @@ public class StringsTest {
   @Test
   public void testInputStreamToString() throws IOException {
     var testData = "my test data";
-    assertEquals(testData, fromInputStream(new ByteArrayInputStream(testData.getBytes(StandardCharsets.UTF_16LE)), StandardCharsets.UTF_16LE).toString());
-    assertEquals(testData, fromInputStream(new ByteArrayInputStream(testData.getBytes(StandardCharsets.UTF_16BE)), StandardCharsets.UTF_16BE.name()).toString());
+    assertEquals(testData, fromInputStream(new ByteArrayInputStream(testData.getBytes(StandardCharsets.UTF_16LE)), StandardCharsets.UTF_16LE));
+    assertEquals(testData, fromInputStream(new ByteArrayInputStream(testData.getBytes(StandardCharsets.UTF_16BE)), StandardCharsets.UTF_16BE.name()));
   }
 
   @SuppressWarnings("DataFlowIssue")
@@ -107,17 +105,38 @@ public class StringsTest {
     var s = fromThrowable(new Exception());
     assertFalse(s.startsWith(lineSeparator()));
     assertFalse(s.endsWith(lineSeparator()));
+
+    assertEquals("", fromThrowable(new P_ExceptionWithStackTrace("")));
+    assertEquals("abc", fromThrowable(new P_ExceptionWithStackTrace("abc")));
+    assertEquals("abc", fromThrowable(new P_ExceptionWithStackTrace("abc" + lineSeparator())));
+  }
+
+  private static final class P_ExceptionWithStackTrace extends Exception {
+    private static final long serialVersionUID = 1L;
+    private final String m_stackTrace;
+
+    private P_ExceptionWithStackTrace(String stackTrace) {
+      m_stackTrace = stackTrace;
+    }
+
+    @Override
+    public void printStackTrace(PrintWriter s) {
+      s.print(m_stackTrace);
+    }
   }
 
   @Test
-  public void testFromFile(@TempDir Path tempDir) throws IOException {
-    assertThrows(IOException.class, () -> fromFile(Paths.get("not.existing.file"), StandardCharsets.UTF_8));
-    assertThrows(IllegalArgumentException.class, () -> fromFile(Paths.get("not.existing.file"), null));
-    assertThrows(IllegalArgumentException.class, () -> fromFile(null, StandardCharsets.UTF_8));
-
-    var testFileContent = "testcontent\nnewline\n👌👌";
-    var testFile = Files.writeString(tempDir.resolve("scoutSdkTestFile.txt"), testFileContent);
-    assertEquals(testFileContent, fromFile(testFile, StandardCharsets.UTF_8).toString());
+  public void testIgnoreCaseIsConsistent() {
+    for (var other : List.of("I", "i", "ı", "İ")) {
+      assertTrue("I".equalsIgnoreCase(other));
+      assertTrue(Strings.equals("I", other, false));
+      assertTrue(Strings.equals("I".toCharArray(), other.toCharArray(), false));
+      assertEquals(1, indexOf(other.toCharArray(), "aI".toCharArray(), 0, 2, false));
+      assertTrue(Strings.startsWith("Ia", other, false));
+      assertTrue(Strings.startsWith(new StringBuilder("Ia"), other, false));
+      assertTrue(Strings.startsWith("Ia", other.charAt(0), false));
+      assertTrue(endsWith("aI", other, false));
+    }
   }
 
   @Test
@@ -496,6 +515,26 @@ public class StringsTest {
   }
 
   @Test
+  public void testNormalizeNewLines() {
+    assertNull(normalizeNewLines(null));
+    assertEquals("", normalizeNewLines(""));
+    assertEquals("a\nb", normalizeNewLines("a\nb"));
+    assertEquals("\na\n\nb\n", normalizeNewLines("\r\na\r\n\nb\r\n"));
+    assertEquals("a\nb\n\nc", normalizeNewLines("a\rb\r\rc"));
+    assertEquals("a\nb", normalizeNewLines(new StringBuilder("a\r\nb")));
+  }
+
+  @Test
+  public void testRemoveWhitespaceExceptBetweenWords() {
+    assertNull(removeWhitespaceExceptBetweenWords(null));
+    assertEquals("", removeWhitespaceExceptBetweenWords(""));
+    assertEquals("", removeWhitespaceExceptBetweenWords(" \r\n\t\0"));
+    assertEquals("int a=1;", removeWhitespaceExceptBetweenWords("  int \n a = 1 ; "));
+    assertEquals("a b$ _c 1 ü", removeWhitespaceExceptBetweenWords("a\u2003b$ _c\t\t1  ü"));
+    assertEquals("a++ +b- -c-+d", removeWhitespaceExceptBetweenWords(new StringBuilder("a++ + b - -c - + d")));
+  }
+
+  @Test
   public void testLastIndexOf() {
     assertEquals(-1, lastIndexOf('x', "abc"));
     assertEquals(1, lastIndexOf('x', "axc"));
@@ -506,6 +545,10 @@ public class StringsTest {
     assertEquals(3, lastIndexOf('x', "axcxd", 0, 4));
     assertEquals(5, lastIndexOf('x', "axcbbxd", 2));
     assertEquals(-1, lastIndexOf('x', "axcbbxd", 2, 4));
+
+    assertEquals(1, lastIndexOf('x', "axc", -1, 10));
+    assertEquals(-1, lastIndexOf('x', "abc", -1, 10));
+    assertEquals(-1, lastIndexOf('x', "axc", 2, 1));
   }
 
   @Test
@@ -642,6 +685,10 @@ public class StringsTest {
     assertEquals("FOO_BAR_SEE", camelCaseToScreamingSnakeCase("fooBarSee"));
     assertEquals("FOO_BAR_SEE", camelCaseToScreamingSnakeCase("fooBARSee"));
     assertEquals("FOO BAR SEE", camelCaseToScreamingSnakeCase("foo bar see"));
+    assertEquals("FOO_BAR", camelCaseToScreamingSnakeCase("FOO_BAR"));
+    assertEquals("FOO_BAR", camelCaseToScreamingSnakeCase("Foo_Bar"));
+    assertEquals("FOO_BAR_SEE", camelCaseToScreamingSnakeCase("foo_barSee"));
+    assertEquals("_FOO", camelCaseToScreamingSnakeCase("_Foo"));
   }
 
   @Test

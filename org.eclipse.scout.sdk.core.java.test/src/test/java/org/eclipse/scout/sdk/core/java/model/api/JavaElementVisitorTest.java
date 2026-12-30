@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2023 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -14,6 +14,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.util.Objects;
 import java.util.StringJoiner;
 import java.util.function.Consumer;
 import java.util.function.Function;
@@ -283,8 +284,8 @@ public class JavaElementVisitorTest {
     }
 
     default void assertEqualsRefFile(String refFile) {
-      try (var in = JavaElementVisitorTest.class.getResourceAsStream(refFile)) {
-        var expected = Strings.fromInputStream(in, StandardCharsets.UTF_8).toString();
+      try (var in = Objects.requireNonNull(JavaElementVisitorTest.class.getResourceAsStream(refFile))) {
+        var expected = Strings.fromInputStream(in, StandardCharsets.UTF_8);
         assertEquals(expected, protocol().toString());
       }
       catch (IOException e) {

@@ -9,18 +9,18 @@
  */
 package org.eclipse.scout.sdk.core.s.widgetmap;
 
-import static org.eclipse.scout.sdk.core.testing.CoreTestingUtils.removeWhitespaceExceptBetweenWords;
+import static org.eclipse.scout.sdk.core.util.Strings.removeWhitespaceExceptBetweenWords;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 
 import java.util.List;
 
-import org.eclipse.scout.sdk.core.testing.CoreTestingUtils;
 import org.eclipse.scout.sdk.core.typescript.builder.imports.IES6ImportCollector.ES6ImportDescriptor;
 import org.eclipse.scout.sdk.core.typescript.model.api.IES6Class;
 import org.eclipse.scout.sdk.core.typescript.model.api.IFunction;
 import org.eclipse.scout.sdk.core.typescript.model.api.INodeModule;
 import org.eclipse.scout.sdk.core.typescript.testing.ExtendWithNodeModules;
+import org.eclipse.scout.sdk.core.util.Strings;
 import org.junit.jupiter.api.Test;
 
 public class WidgetMapCreateOperationTest {
@@ -469,8 +469,8 @@ public class WidgetMapCreateOperationTest {
     }
 
     assertEquals(
-        expected.stream().map(CoreTestingUtils::removeWhitespaceExceptBetweenWords).toList(),
-        actual.stream().map(CoreTestingUtils::removeWhitespaceExceptBetweenWords).toList());
+        expected.stream().map(Strings::removeWhitespaceExceptBetweenWords).toList(),
+        actual.stream().map(Strings::removeWhitespaceExceptBetweenWords).toList());
   }
 
   @Test

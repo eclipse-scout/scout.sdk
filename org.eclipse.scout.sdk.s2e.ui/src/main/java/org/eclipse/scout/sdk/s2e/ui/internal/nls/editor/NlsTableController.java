@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2025 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -282,7 +282,7 @@ public class NlsTableController extends ViewerComparator {
         var lang = languageOfColumn(columnIndex);
         var text = element.text(lang).orElse("");
         //noinspection HardcodedLineSeparator
-        return Strings.replaceEach(text, new String[]{"\n", "\r"}, new String[]{" ", ""}).toString();
+        return Strings.replace(Strings.normalizeNewLines(text), '\n', ' ').toString();
     }
   }
 

@@ -46,12 +46,12 @@ public class PackageJsonImplementor extends AbstractNodeElement<PackageJsonSpi> 
     m_main = new FinalValue<>();
   }
 
-  protected static CharSequence loadContent(Path file) {
+  protected static String loadContent(Path file) {
     if (!Files.isRegularFile(file)) {
       return null;
     }
     try {
-      return Strings.fromFile(file, StandardCharsets.UTF_8);
+      return Files.readString(file, StandardCharsets.UTF_8);
     }
     catch (IOException e) {
       throw new SdkException("Unable to read '{}'.", file, e);
@@ -79,7 +79,7 @@ public class PackageJsonImplementor extends AbstractNodeElement<PackageJsonSpi> 
   }
 
   @Override
-  public Optional<CharSequence> mainContent() {
+  public Optional<String> mainContent() {
     return mainLocation().map(PackageJsonImplementor::loadContent);
   }
 

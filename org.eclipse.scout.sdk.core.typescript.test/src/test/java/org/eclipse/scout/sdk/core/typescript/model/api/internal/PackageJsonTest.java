@@ -121,7 +121,7 @@ public class PackageJsonTest {
     var packageJson = TestingPackageJsonHelper.parse(dir);
     assertTrue(packageJson.mainContent().isEmpty());
     Files.writeString(dir.resolve("main.js"), "content");
-    assertEquals("content", packageJson.mainContent().orElseThrow().toString());
+    assertEquals("content", packageJson.mainContent().orElseThrow());
   }
 
   @Test

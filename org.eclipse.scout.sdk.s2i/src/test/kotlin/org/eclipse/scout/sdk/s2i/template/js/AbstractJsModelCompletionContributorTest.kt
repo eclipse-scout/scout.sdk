@@ -22,10 +22,10 @@ import org.eclipse.scout.sdk.core.s.model.js.objects.IScoutJsObject
 import org.eclipse.scout.sdk.core.s.model.js.prop.ScoutJsProperty
 import org.eclipse.scout.sdk.core.s.model.js.prop.ScoutJsPropertySubType
 import org.eclipse.scout.sdk.core.s.nls.query.TranslationPatterns
-import org.eclipse.scout.sdk.core.testing.CoreTestingUtils.removeWhitespaceExceptBetweenWords
 import org.eclipse.scout.sdk.core.typescript.TypeScriptTypes
 import org.eclipse.scout.sdk.core.typescript.model.api.IES6Class
 import org.eclipse.scout.sdk.core.util.Ensure
+import org.eclipse.scout.sdk.core.util.Strings.removeWhitespaceExceptBetweenWords
 import org.eclipse.scout.sdk.s2i.model.js.JsModelManager
 import org.eclipse.scout.sdk.s2i.template.TemplateHelper
 import java.util.stream.Collectors.toSet

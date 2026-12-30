@@ -93,7 +93,7 @@ open class IdeaLogger : ISdkConsoleSpi, ProjectActivity, DumbAware {
     /**
      * Notifications interpret their content as HTML
      */
-    private fun toHtml(text: String) = Strings.escapeHtml(text).toString().replace("\r", "").replace("\n", "<br>")
+    private fun toHtml(text: String) = Strings.normalizeNewLines(Strings.escapeHtml(text)).replace("\n", "<br>")
 
     private class ShowThrowableAction(private val m_throwable: Throwable) : NotificationAction(message("details") + "...") {
         override fun actionPerformed(e: AnActionEvent, notification: Notification) {

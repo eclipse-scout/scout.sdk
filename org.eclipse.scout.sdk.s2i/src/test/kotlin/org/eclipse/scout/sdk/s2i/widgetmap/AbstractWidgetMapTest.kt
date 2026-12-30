@@ -10,10 +10,10 @@
 package org.eclipse.scout.sdk.s2i.widgetmap
 
 import com.intellij.openapi.vfs.VirtualFile
-import org.eclipse.scout.sdk.core.testing.CoreTestingUtils
 import org.eclipse.scout.sdk.core.typescript.model.api.NodeModulesProvider
 import org.eclipse.scout.sdk.core.typescript.model.spi.NodeModuleSpi
 import org.eclipse.scout.sdk.core.typescript.model.spi.NodeModulesProviderSpi
+import org.eclipse.scout.sdk.core.util.Strings
 import org.eclipse.scout.sdk.s2i.model.AbstractModelTest
 import java.nio.file.Files
 import java.nio.file.Path
@@ -68,6 +68,6 @@ abstract class AbstractWidgetMapTest(val modelPath: String, fixturePath: String 
         WidgetMapUpdater.update(myModelFile, myFixture.project)
         val expected = Files.readString(Paths.get("$testDataPath/$modelPath/${expectedModelFileName()}"))
         val actual = psiManager.findFile(myModelFile)!!.text
-        assertEquals(CoreTestingUtils.removeWhitespaceExceptBetweenWords(expected), CoreTestingUtils.removeWhitespaceExceptBetweenWords(actual))
+        assertEquals(Strings.removeWhitespaceExceptBetweenWords(expected), Strings.removeWhitespaceExceptBetweenWords(actual))
     }
 }

@@ -66,7 +66,7 @@ public interface IPackageJson extends INodeElement {
    * @return The content of the "main" entry of the package.json file. This is the content of a JavaScript or TypeScript
    *         file typically declaring the exports of {@link INodeModule}. The content is read from the file on each call.
    */
-  Optional<CharSequence> mainContent();
+  Optional<String> mainContent();
 
   /**
    * Gets the top-level property from the package.json having given name as {@link String}.

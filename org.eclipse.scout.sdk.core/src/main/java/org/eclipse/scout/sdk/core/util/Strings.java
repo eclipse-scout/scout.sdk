@@ -13,22 +13,16 @@ import static java.lang.System.lineSeparator;
 import static java.util.Collections.emptyList;
 import static java.util.function.Predicate.not;
 import static java.util.stream.Collectors.joining;
-import static java.util.stream.Collectors.toList;
 import static org.eclipse.scout.sdk.core.util.Ensure.newFail;
 
 import java.beans.Introspector;
 import java.io.IOException;
 import java.io.InputStream;
-import java.io.InputStreamReader;
 import java.io.PrintWriter;
-import java.io.Reader;
 import java.io.StringWriter;
 import java.nio.charset.Charset;
 import java.nio.charset.IllegalCharsetNameException;
-import java.nio.charset.StandardCharsets;
 import java.nio.charset.UnsupportedCharsetException;
-import java.nio.file.Files;
-import java.nio.file.Path;
 import java.util.Arrays;
 import java.util.Collection;
 import java.util.List;
@@ -46,7 +40,7 @@ import java.util.regex.Pattern;
 public final class Strings {
 
   private static final int INDEX_NOT_FOUND = -1;
-  private static final Pattern CAMEL_TO_SCREAMING_SNAKE_PAT = Pattern.compile("(?<!(^|[A-Z]))(?=[A-Z])|(?<!^)(?=[A-Z][a-z])");
+  private static final Pattern CAMEL_TO_SCREAMING_SNAKE_PAT = Pattern.compile("(?<!(^|[A-Z_]))(?=[A-Z])|(?<!(^|_))(?=[A-Z][a-z])");
   private static final Pattern SCREAMING_SNAKE_TO_CAMEL_PAT = Pattern.compile("_");
 
   private Strings() {
@@ -63,9 +57,9 @@ public final class Strings {
    * </pre>
    *
    * @param first
-   *          The first array
+   *     The first array
    * @param second
-   *          The second array
+   *     The second array
    * @return {@code true} if both have equal content or both are {@code null}.
    */
   public static boolean equals(char[] first, char[] second) {
@@ -77,13 +71,13 @@ public final class Strings {
    * {@link #equals(char[], char[])} for more details.
    *
    * @param first
-   *          The first array
+   *     The first array
    * @param second
-   *          The second array
+   *     The second array
    * @param isCaseSensitive
-   *          specifies whether the equality should be case-sensitive
+   *     specifies whether the equality should be case-sensitive
    * @return {@code true} if the two arrays are identical character by character according to the value of
-   *         isCaseSensitive or if both are {@code null}.
+   * isCaseSensitive or if both are {@code null}.
    */
   public static boolean equals(char[] first, char[] second, boolean isCaseSensitive) {
     if (isCaseSensitive) {
@@ -101,7 +95,7 @@ public final class Strings {
     }
     //noinspection Convert2streamapi
     for (var i = first.length - 1; i >= 0; i--) {
-      if (Character.toLowerCase(first[i]) != Character.toLowerCase(second[i])) {
+      if (!equalsIgnoreCase(first[i], second[i])) {
         return false;
       }
     }
@@ -119,9 +113,9 @@ public final class Strings {
    * </pre>
    *
    * @param first
-   *          The first {@link CharSequence}
+   *     The first {@link CharSequence}
    * @param second
-   *          The second {@link CharSequence}
+   *     The second {@link CharSequence}
    * @return {@code true} if both have equal content or both are {@code null}.
    */
   public static boolean equals(CharSequence first, CharSequence second) {
@@ -145,31 +139,32 @@ public final class Strings {
    * given. See {@link #equals(CharSequence, CharSequence)} for more details.
    *
    * @param first
-   *          The first {@link CharSequence}
+   *     The first {@link CharSequence}
    * @param second
-   *          The second {@link CharSequence}
+   *     The second {@link CharSequence}
    * @param isCaseSensitive
-   *          specifies whether the equality should be case-sensitive
+   *     specifies whether the equality should be case-sensitive
    * @return {@code true} if the two sequences are identical character by character according to the value of
-   *         isCaseSensitive or if both are {@code null}.
+   * isCaseSensitive or if both are {@code null}.
    */
   public static boolean equals(CharSequence first, CharSequence second, boolean isCaseSensitive) {
     if (isCaseSensitive) {
       return equals(first, second);
     }
-
     if (first == second) {
       return true;
     }
-    if (first == null || second == null) {
-      return false;
-    }
-    if (first.length() != second.length()) {
-      return false;
-    }
-    //noinspection Convert2streamapi
-    for (var i = first.length() - 1; i >= 0; i--) {
-      if (Character.toLowerCase(first.charAt(i)) != Character.toLowerCase(second.charAt(i))) {
+    return first != null && second != null && first.length() == second.length() && regionMatches(first, 0, second, false);
+  }
+
+  /**
+   * @return {@code true} if text contains the characters of region at the given offset. The text must be long enough.
+   */
+  private static boolean regionMatches(CharSequence text, int offset, CharSequence region, boolean isCaseSensitive) {
+    for (var i = 0; i < region.length(); i++) {
+      var a = text.charAt(offset + i);
+      var b = region.charAt(i);
+      if (a != b && (isCaseSensitive || !equalsIgnoreCase(a, b))) {
         return false;
       }
     }
@@ -177,15 +172,27 @@ public final class Strings {
   }
 
   /**
+   * Compares like {@link String#equalsIgnoreCase(String)}.
+   */
+  private static boolean equalsIgnoreCase(char a, char b) {
+    if (a == b) {
+      return true;
+    }
+    var upperA = Character.toUpperCase(a);
+    var upperB = Character.toUpperCase(b);
+    return upperA == upperB || Character.toLowerCase(upperA) == Character.toLowerCase(upperB);
+  }
+
+  /**
    * Gets the first index having the character given.
    *
    * @param toBeFound
-   *          The character to search
+   *     The character to search
    * @param searchIn
-   *          The array to search in. Must not be {@code null}.
+   *     The array to search in. Must not be {@code null}.
    * @return The first zero based index having the character given.
    * @throws NullPointerException
-   *           if the array is {@code null}.
+   *     if the array is {@code null}.
    */
   public static int indexOf(char toBeFound, char[] searchIn) {
     return indexOf(toBeFound, searchIn, 0);
@@ -196,14 +203,14 @@ public final class Strings {
    * end of the array.
    *
    * @param toBeFound
-   *          The character to search
+   *     The character to search
    * @param searchIn
-   *          The array to search in. Must not be {@code null}.
+   *     The array to search in. Must not be {@code null}.
    * @param start
-   *          The first index to consider.
+   *     The first index to consider.
    * @return The first zero based index between start and the end of the array.
    * @throws NullPointerException
-   *           if the array is {@code null}.
+   *     if the array is {@code null}.
    */
   public static int indexOf(char toBeFound, char[] searchIn, int start) {
     return indexOf(toBeFound, searchIn, start, searchIn.length);
@@ -214,16 +221,16 @@ public final class Strings {
    * index end (exclusive).
    *
    * @param toBeFound
-   *          The character to search
+   *     The character to search
    * @param searchIn
-   *          The array to search in. Must not be {@code null}.
+   *     The array to search in. Must not be {@code null}.
    * @param start
-   *          The first index to consider.
+   *     The first index to consider.
    * @param end
-   *          Where to stop searching (exclusive)
+   *     Where to stop searching (exclusive)
    * @return The first zero based index between start and end having the character given.
    * @throws NullPointerException
-   *           if the array is {@code null}.
+   *     if the array is {@code null}.
    */
   public static int indexOf(char toBeFound, char[] searchIn, int start, int end) {
     if (start < 0) {
@@ -243,12 +250,12 @@ public final class Strings {
    * Gets the first index having the character given.
    *
    * @param toBeFound
-   *          The character to search
+   *     The character to search
    * @param searchIn
-   *          The {@link CharSequence} to search in. Must not be {@code null}.
+   *     The {@link CharSequence} to search in. Must not be {@code null}.
    * @return The first zero based index having the character given.
    * @throws NullPointerException
-   *           if the {@link CharSequence} is {@code null}.
+   *     if the {@link CharSequence} is {@code null}.
    */
   public static int indexOf(char toBeFound, CharSequence searchIn) {
     return indexOf(toBeFound, searchIn, 0);
@@ -259,14 +266,14 @@ public final class Strings {
    * end of the array.
    *
    * @param toBeFound
-   *          The character to search
+   *     The character to search
    * @param searchIn
-   *          The {@link CharSequence} to search in. Must not be {@code null}.
+   *     The {@link CharSequence} to search in. Must not be {@code null}.
    * @param start
-   *          The first index to consider.
+   *     The first index to consider.
    * @return The first zero based index between start and the end of the array.
    * @throws NullPointerException
-   *           if the {@link CharSequence} is {@code null}.
+   *     if the {@link CharSequence} is {@code null}.
    */
   public static int indexOf(char toBeFound, CharSequence searchIn, int start) {
     return indexOf(toBeFound, searchIn, start, searchIn.length());
@@ -277,16 +284,16 @@ public final class Strings {
    * index end (exclusive).
    *
    * @param toBeFound
-   *          The character to search
+   *     The character to search
    * @param searchIn
-   *          The {@link CharSequence} to search in. Must not be {@code null}.
+   *     The {@link CharSequence} to search in. Must not be {@code null}.
    * @param start
-   *          The first index to consider.
+   *     The first index to consider.
    * @param end
-   *          Where to stop searching (exclusive)
+   *     Where to stop searching (exclusive)
    * @return The first zero based index between start and end having the character given.
    * @throws NullPointerException
-   *           if the {@link CharSequence} is {@code null}.
+   *     if the {@link CharSequence} is {@code null}.
    */
   public static int indexOf(char toBeFound, CharSequence searchIn, int start, int end) {
     var limit = Math.clamp(end, 0, searchIn.length());
@@ -343,24 +350,11 @@ public final class Strings {
 
     var firstChar = toBeFound.charAt(0);
     for (var i = start; i <= lastCandidate; i++) {
-      if (searchIn.charAt(i) == firstChar && isAt(toBeFound, searchIn, i)) {
+      if (searchIn.charAt(i) == firstChar && regionMatches(searchIn, i, toBeFound, true)) {
         return i;
       }
     }
     return INDEX_NOT_FOUND;
-  }
-
-  /**
-   * @return {@code true} if searchIn contains toBeFound at the given offset. The first character is not compared.
-   */
-  @SuppressWarnings("Convert2streamapi")
-  private static boolean isAt(CharSequence toBeFound, CharSequence searchIn, int offset) {
-    for (var i = 1; i < toBeFound.length(); i++) {
-      if (searchIn.charAt(offset + i) != toBeFound.charAt(i)) {
-        return false;
-      }
-    }
-    return true;
   }
 
   /**
@@ -420,19 +414,19 @@ public final class Strings {
    * </ol>
    *
    * @param toBeFound
-   *          the subarray to search. Must not be {@code null}.
+   *     the subarray to search. Must not be {@code null}.
    * @param searchIn
-   *          the array to be searched in. Must not be {@code null}.
+   *     the array to be searched in. Must not be {@code null}.
    * @param start
-   *          the starting index (inclusive) describing where in searchIn to begin searching.
+   *     the starting index (inclusive) describing where in searchIn to begin searching.
    * @param end
-   *          the end index (exclusive) describing where in searchIn to stop searching.
+   *     the end index (exclusive) describing where in searchIn to stop searching.
    * @param isCaseSensitive
-   *          describes if the comparison should be case-sensitive or not.
+   *     describes if the comparison should be case-sensitive or not.
    * @return the first index in searchIn for which the toBeFound array is a matching followup array or -1 if it cannot
-   *         be found. If toBeFound is empty, the start index (limited to the end of the search range) is returned.
+   * be found. If toBeFound is empty, the start index (limited to the end of the search range) is returned.
    * @throws NullPointerException
-   *           if searchIn is {@code null} or toBeFound is {@code null}
+   *     if searchIn is {@code null} or toBeFound is {@code null}
    */
   public static int indexOf(char[] toBeFound, char[] searchIn, int start, int end, boolean isCaseSensitive) {
     var toBeFoundLength = toBeFound.length;
@@ -460,11 +454,10 @@ public final class Strings {
       }
     }
     else {
-      var firstChar = Character.toLowerCase(toBeFound[0]);
       for (var i = start; i <= lastCandidate; i++) {
-        if (Character.toLowerCase(searchIn[i]) == firstChar) {
+        if (equalsIgnoreCase(searchIn[i], toBeFound[0])) {
           var numMatching = 1;
-          while (numMatching < toBeFoundLength && Character.toLowerCase(searchIn[i + numMatching]) == Character.toLowerCase(toBeFound[numMatching])) {
+          while (numMatching < toBeFoundLength && equalsIgnoreCase(searchIn[i + numMatching], toBeFound[numMatching])) {
             numMatching++;
           }
           if (numMatching == toBeFoundLength) {
@@ -480,12 +473,12 @@ public final class Strings {
    * Searches for the last index in the {@link CharSequence} which has the character given.
    *
    * @param toBeFound
-   *          The character to find
+   *     The character to find
    * @param searchIn
-   *          The {@link CharSequence} to search in.
+   *     The {@link CharSequence} to search in.
    * @return The last zero based index or -1 if it could not be found.
    * @throws NullPointerException
-   *           if the sequence is {@code null}.
+   *     if the sequence is {@code null}.
    */
   public static int lastIndexOf(char toBeFound, CharSequence searchIn) {
     return lastIndexOf(toBeFound, searchIn, 0);
@@ -495,14 +488,14 @@ public final class Strings {
    * Searches for the last index after the given startIndex which has the character specified.
    *
    * @param toBeFound
-   *          The character to find.
+   *     The character to find.
    * @param searchIn
-   *          The {@link CharSequence} to search in.
+   *     The {@link CharSequence} to search in.
    * @param startIndex
-   *          The index to start.
+   *     The index to start.
    * @return The last zero based index after the startIndex or -1 if it could not be found.
    * @throws NullPointerException
-   *           if the sequence is {@code null}.
+   *     if the sequence is {@code null}.
    */
   public static int lastIndexOf(char toBeFound, CharSequence searchIn, int startIndex) {
     return lastIndexOf(toBeFound, searchIn, startIndex, searchIn.length());
@@ -512,21 +505,22 @@ public final class Strings {
    * Searches for the last index between the startIndex and the endIndex having the given character.
    *
    * @param toBeFound
-   *          The character to find.
+   *     The character to find.
    * @param searchIn
-   *          The {@link CharSequence} to search in.
+   *     The {@link CharSequence} to search in.
    * @param startIndex
-   *          The index where to start the search.
+   *     The index where to start the search.
    * @param endIndex
-   *          The index where to end the search.
+   *     The index where to end the search.
    * @return The last zero based index between the startIndex and the endIndex or -1 if it could not be found in this
-   *         section.
+   * section.
    * @throws NullPointerException
-   *           if the sequence is {@code null}.
+   *     if the sequence is {@code null}.
    */
-  @SuppressWarnings("squid:S881")
   public static int lastIndexOf(char toBeFound, CharSequence searchIn, int startIndex, int endIndex) {
-    for (var i = endIndex; --i >= startIndex;) {
+    var first = Math.max(startIndex, 0);
+    //noinspection Convert2streamapi
+    for (var i = Math.min(endIndex, searchIn.length()) - 1; i >= first; i--) {
       if (toBeFound == searchIn.charAt(i)) {
         return i;
       }
@@ -539,11 +533,11 @@ public final class Strings {
    * {@link CharSequence} length (end) is returned.
    *
    * @param searchIn
-   *          The {@link CharSequence} to search in.
+   *     The {@link CharSequence} to search in.
    * @param offset
-   *          The offset within the {@link CharSequence} where to start the search.
+   *     The offset within the {@link CharSequence} where to start the search.
    * @return The next line end character after the given offset. If no one can be found the {@link CharSequence} length
-   *         is returned.
+   * is returned.
    */
   @SuppressWarnings("HardcodedLineSeparator")
   public static int nextLineEnd(CharSequence searchIn, int offset) {
@@ -558,14 +552,74 @@ public final class Strings {
   }
 
   /**
+   * Normalizes all new lines to unix style.
+   *
+   * @param text
+   *     The text in which the new line characters should be normalized.
+   * @return The input text with all {@code \r\n} and {@code \r} replaced with {@code \n} or {@code null} if the input
+   * text is {@code null}.
+   */
+  @SuppressWarnings("HardcodedLineSeparator")
+  public static String normalizeNewLines(CharSequence text) {
+    if (text == null) {
+      return null;
+    }
+    return text.toString().replace("\r\n", "\n").replace('\r', '\n');
+  }
+
+  /**
+   * Removes all invisible characters (see {@link #isBlank(CharSequence)}) except those separating two words or two equal
+   * plus or minus signs. These are normalized to one space.
+   * <p>
+   * <b>Examples:</b>
+   *
+   * <pre>
+   * removeWhitespaceExceptBetweenWords(null)           = null
+   * removeWhitespaceExceptBetweenWords(" int  a = 1;") = "int a=1;"
+   * removeWhitespaceExceptBetweenWords("a++ + b")      = "a++ +b"
+   * </pre>
+   *
+   * @param text
+   *     The text in which the white spaces should be removed.
+   * @return The text without white spaces that do not separate words.
+   */
+  public static String removeWhitespaceExceptBetweenWords(CharSequence text) {
+    if (text == null) {
+      return null;
+    }
+    var result = new StringBuilder(text.length());
+    var previous = ' '; // last visible character
+    var isSeparated = false;
+    for (var i = 0; i < text.length(); i++) {
+      var c = text.charAt(i);
+      if (isInvisible(c)) {
+        isSeparated = true;
+        continue;
+      }
+      if (isSeparated && isSeparatorRequired(previous, c)) {
+        result.append(' ');
+      }
+      result.append(c);
+      previous = c;
+      isSeparated = false;
+    }
+    return result.toString();
+  }
+
+  private static boolean isSeparatorRequired(char left, char right) {
+    return Character.isJavaIdentifierPart(left) && Character.isJavaIdentifierPart(right)
+        || left == right && (left == '+' || left == '-');
+  }
+
+  /**
    * Replaces all occurrences of a character in the specified {@link CharSequence} with another character.
    *
    * @param text
-   *          The text in which the characters should be replaced.
+   *     The text in which the characters should be replaced.
    * @param search
-   *          The character to be replaced.
+   *     The character to be replaced.
    * @param replacement
-   *          The new character to insert instead.
+   *     The new character to insert instead.
    * @return A {@link CharSequence} with the new content or {@code null} if the input text is {@code null}.
    */
   public static CharSequence replace(CharSequence text, char search, char replacement) {
@@ -579,10 +633,10 @@ public final class Strings {
    * Converts the {@link CharSequence} specified into a {@code char[]}.
    *
    * @param s
-   *          The {@link CharSequence} to convert. Must not be {@code null}.
+   *     The {@link CharSequence} to convert. Must not be {@code null}.
    * @return The full contents as {@code char[]}.
    * @throws NullPointerException
-   *           if the {@link CharSequence} is {@code null}.
+   *     if the {@link CharSequence} is {@code null}.
    */
   public static char[] toCharArray(CharSequence s) {
     var result = new char[s.length()];
@@ -606,9 +660,9 @@ public final class Strings {
    * </pre>
    *
    * @param str
-   *          the {@link CharSequence} to repeat, may be {@code null}.
+   *     the {@link CharSequence} to repeat, may be {@code null}.
    * @param n
-   *          number of times to repeat, negative treated as zero.
+   *     number of times to repeat, negative treated as zero.
    * @return a new {@link CharSequence} consisting of the original CharSequence repeated
    */
   public static CharSequence repeat(CharSequence str, int n) {
@@ -643,11 +697,11 @@ public final class Strings {
    * </pre>
    *
    * @param text
-   *          text to search and replace in, may be {@code null}.
+   *     text to search and replace in, may be {@code null}.
    * @param searchString
-   *          the {@link CharSequence} to search for, may be {@code null}.
+   *     the {@link CharSequence} to search for, may be {@code null}.
    * @param replacement
-   *          the {@link CharSequence} to replace it with, may be {@code null}.
+   *     the {@link CharSequence} to replace it with, may be {@code null}.
    * @return the text with any replacements processed, {@code null} if {@code null} input.
    */
   public static CharSequence replace(CharSequence text, CharSequence searchString, CharSequence replacement) {
@@ -694,9 +748,9 @@ public final class Strings {
    * </pre>
    *
    * @param str
-   *          the {@link CharSequence} to check, may be {@code null}.
+   *     the {@link CharSequence} to check, may be {@code null}.
    * @param sub
-   *          the substring to count, may be {@code null}.
+   *     the substring to count, may be {@code null}.
    * @return the number of occurrences, 0 if either {@link CharSequence} is {@code null}.
    */
   public static int countMatches(CharSequence str, CharSequence sub) {
@@ -729,7 +783,7 @@ public final class Strings {
    * </pre>
    *
    * @param cs
-   *          the CharSequence to check, may be {@code null}
+   *     the CharSequence to check, may be {@code null}
    * @return {@code true} if the CharSequence is empty or {@code null}
    */
   public static boolean isEmpty(CharSequence cs) {
@@ -737,97 +791,42 @@ public final class Strings {
   }
 
   /**
-   * Creates a {@link StringBuilder} holding the content of the file specified.
-   *
-   * @param file
-   *          The file to load. Must not be {@code null}.
-   * @param charset
-   *          The {@link Charset} to use to transform the bytes in the file into characters. Consider using one of the
-   *          {@link StandardCharsets} constants. Must not be {@code null}.
-   * @return A {@link StringBuilder} holding the content.
-   * @apiNote This method is intended for simple cases where it is convenient to read all chars. It is not intended for
-   *          reading large files.
-   * @throws IOException
-   *           If {@link Path} does not point to a readable file or there was an error during read.
-   */
-  public static StringBuilder fromFile(Path file, Charset charset) throws IOException {
-    Ensure.notNull(file);
-    Ensure.notNull(charset);
-    //noinspection NumericCastThatLosesPrecision
-    var size = (int) Files.size(file);
-    try (Reader reader = Files.newBufferedReader(file, charset)) {
-      return read(reader, size);
-    }
-  }
-
-  /**
-   * Reads all bytes from the given {@link InputStream} and converts them into a {@link StringBuilder} using the given
-   * charset name.<br>
+   * Reads all bytes from the given {@link InputStream} and converts them into a {@link String} using the given charset name.
    *
    * @param is
-   *          The data source. Must not be {@code null}.
+   *     The data source. Must not be {@code null}.
    * @param charsetName
-   *          The name of the {@link Charset} to use. Must be supported by the platform.
-   * @return A {@link StringBuilder} holding the contents.
+   *     The name of the {@link Charset} to use. Must be supported by the platform.
+   * @return A {@link String} holding the contents.
    * @throws IOException
-   *           While reading data from the stream.
+   *     While reading data from the stream.
    * @throws IllegalCharsetNameException
-   *           If the given charset name is illegal.
+   *     If the given charset name is illegal.
    * @throws IllegalArgumentException
-   *           If the given charset name is null.
+   *     If the given charset name is null.
    * @throws UnsupportedCharsetException
-   *           If no support for the named charset is available in this instance of the Java virtual machine.
+   *     If no support for the named charset is available in this instance of the Java virtual machine.
    * @see Charset#isSupported(String)
    * @see Charset#forName(String)
    */
-  public static StringBuilder fromInputStream(InputStream is, String charsetName) throws IOException {
+  public static String fromInputStream(InputStream is, String charsetName) throws IOException {
     return fromInputStream(is, Charset.forName(charsetName));
   }
 
   /**
-   * Reads all bytes from the given {@link InputStream} and converts them into a {@link StringBuilder} using the given
-   * {@link Charset}.<br>
+   * Reads all bytes from the given {@link InputStream} and converts them into a {@link String} using the given {@link Charset}.<br>
    * The specified {@link InputStream} is not closed!
    *
    * @param is
-   *          The data source. Must not be {@code null}.
+   *     The data source. Must not be {@code null}.
    * @param charset
-   *          The {@link Charset} to use for the byte-to-char conversion.
-   * @return A {@link StringBuilder} holding the contents.
+   *     The {@link Charset} to use for the byte-to-char conversion.
+   * @return A {@link String} holding the contents.
    * @throws IOException
-   *           While reading data from the stream.
+   *     While reading data from the stream.
    */
-  public static StringBuilder fromInputStream(InputStream is, Charset charset) throws IOException {
-    return fromInputStream(is, charset, -1);
-  }
-
-  /**
-   * Reads all bytes from the given {@link InputStream} and converts them into a {@link StringBuilder} using the given
-   * {@link Charset}.<br>
-   * The specified {@link InputStream} is not closed!
-   *
-   * @param is
-   *          The data source. Must not be {@code null}.
-   * @param charset
-   *          The {@link Charset} to use for the byte-to-char conversion.
-   * @param estimatedSize
-   *          The estimated number of bytes returned by the {@link InputStream} or -1 if unknown.
-   * @return A {@link StringBuilder} holding the contents.
-   * @throws IOException
-   *           While reading data from the stream.
-   */
-  public static StringBuilder fromInputStream(InputStream is, Charset charset, int estimatedSize) throws IOException {
-    return read(new InputStreamReader(is, charset), estimatedSize);
-  }
-
-  private static StringBuilder read(Reader in, int estimatedSize) throws IOException {
-    int length;
-    var buffer = new char[8192];
-    var out = new StringBuilder(estimatedSize > 0 ? estimatedSize : buffer.length);
-    while ((length = in.read(buffer)) != -1) {
-      out.append(buffer, 0, length);
-    }
-    return out;
+  public static String fromInputStream(InputStream is, Charset charset) throws IOException {
+    return new String(is.readAllBytes(), charset);
   }
 
   /**
@@ -836,27 +835,21 @@ public final class Strings {
    * The resulting {@link String} contains no leading or trailing line separators.
    *
    * @param t
-   *          The {@link Throwable}. Must not be {@code null}.
+   *     The {@link Throwable}. Must not be {@code null}.
    * @return The {@link String} describing the given {@link Throwable}.
    */
-  @SuppressWarnings({"squid:S1148", "squid:S1166"})
+  @SuppressWarnings("squid:S1148")
   public static String fromThrowable(Throwable t) {
-    try (var w = new StringWriter(); var p = new PrintWriter(w)) {
-      t.printStackTrace(p);
-      var buffer = w.getBuffer();
-      buffer.delete(buffer.length() - lineSeparator().length(), buffer.length());
-      return w.toString();
-    }
-    catch (IOException e) {
-      return '[' + e.toString() + ']' + t;
-    }
+    var w = new StringWriter();
+    t.printStackTrace(new PrintWriter(w));
+    return removeSuffix(w.toString(), lineSeparator());
   }
 
   /**
    * Removes leading or trailing double quotes ("), single quotes (') or back ticks (`) from the input.
    *
    * @param literal
-   *          The literal from which the quotes should be removed.
+   *     The literal from which the quotes should be removed.
    * @return The input with removed quotes.
    */
   public static CharSequence withoutQuotes(CharSequence literal) {
@@ -868,13 +861,13 @@ public final class Strings {
    * Only the first quotes are removed. If there are nested quotes, they are part of the result.
    *
    * @param literal
-   *          The literal from which the quotes should be removed.
+   *     The literal from which the quotes should be removed.
    * @param removeDouble
-   *          {@code true} if double quotes (") should be removed if found.
+   *     {@code true} if double quotes (") should be removed if found.
    * @param removeSingle
-   *          {@code true} if single quotes (') should be removed if found.
+   *     {@code true} if single quotes (') should be removed if found.
    * @param removeBackTick
-   *          {@code true} if back ticks (`) should be removed if found.
+   *     {@code true} if back ticks (`) should be removed if found.
    * @return The input with removed leading and trailing quotes respecting the enabled quote types.
    */
   public static CharSequence withoutQuotes(CharSequence literal, boolean removeDouble, boolean removeSingle, boolean removeBackTick) {
@@ -899,9 +892,9 @@ public final class Strings {
    * To ensure the first char starts with a lower case letter use {@link Introspector#decapitalize(String)}
    *
    * @param name
-   *          The name to handle.
-   * @return null if the input is null, an empty string if the given string is empty or only contains white spaces.
-   *         Otherwise, the input string is returned with the first character modified to upper case.
+   *     The name to handle.
+   * @return The input with the first character modified to upper case. If the input is {@code null}, empty or already
+   * starts with an upper case character, it is returned unchanged.
    */
   public static CharSequence capitalize(CharSequence name) {
     if (isEmpty(name) || Character.isUpperCase(name.charAt(0))) {
@@ -916,7 +909,7 @@ public final class Strings {
    * Ensures the given names all start with an upper case character.<br>
    *
    * @param names
-   *          The names to handle.
+   *     The names to handle.
    * @return a list with all elements of the given names with the first character modified to upper case.
    */
   public static List<CharSequence> capitalize(Collection<? extends CharSequence> names) {
@@ -927,24 +920,24 @@ public final class Strings {
   }
 
   /**
-   * Ensures the given names all start with a lower case character.<br>
+   * Applies {@link Introspector#decapitalize(String)} to all names given. Names starting with several upper case
+   * characters (e.g. {@code URL}) are therefore not changed.
    *
    * @param names
-   *          The names to handle.
-   * @return a list with all elements of the given names with the first character modified to lower case.
+   *     The names to handle.
+   * @return a list with all decapitalized names.
    */
-  public static List<CharSequence> decapitalize(Collection<? extends CharSequence> names) {
-    return Optional.ofNullable(names).orElse(emptyList())
-        .stream()
+  public static List<String> decapitalize(Collection<? extends CharSequence> names) {
+    return Optional.ofNullable(names).orElse(emptyList()).stream()
         .map(s -> s != null ? Introspector.decapitalize(s.toString()) : null)
-        .collect(toList());
+        .toList();
   }
 
   /**
    * Returns the given input HTML with all necessary characters escaped.
    *
    * @param html
-   *          The input HTML.
+   *     The input HTML.
    * @return The escaped version.
    */
   public static CharSequence escapeHtml(CharSequence html) {
@@ -978,14 +971,14 @@ public final class Strings {
    * </pre>
    *
    * @param text
-   *          text to search and replace in, no-op if {@code null}.
+   *     text to search and replace in, no-op if {@code null}.
    * @param searchList
-   *          the strings to search for, no-op if {@code null}.
+   *     the strings to search for, no-op if {@code null}.
    * @param replacementList
-   *          the strings to replace them with, no-op if {@code null}.
+   *     the strings to replace them with, no-op if {@code null}.
    * @return the text with any replacements processed, {@code null} if {@code null} input.
    * @throws IllegalArgumentException
-   *           if the lengths of the arrays are not the same ({@code null} is ok, and/or size 0)
+   *     if the lengths of the arrays are not the same ({@code null} is ok, and/or size 0)
    */
   public static CharSequence replaceEach(CharSequence text, CharSequence[] searchList, CharSequence[] replacementList) {
     if (text == null || text.isEmpty()) {
@@ -1077,13 +1070,13 @@ public final class Strings {
    * isBlank("bob")     = false
    * isBlank("  bob  ") = false
    * </pre>
-   * 
+   * <p>
    * Unlike {@link String#isBlank()} and {@link Character#isWhitespace(char)} this method also returns {@code true} for
    * control characters ({@code '\0'} - {@code '\8'}). For these characters it behaves more like {@link String#trim()}
    * which also removes such control characters.
    *
    * @param cs
-   *          the CharSequence to check, may be null
+   *     the CharSequence to check, may be null
    * @return {@code true} if the CharSequence is null, empty or whitespace
    * @see #hasText(CharSequence)
    */
@@ -1111,9 +1104,9 @@ public final class Strings {
    * Please note: While {@link String#trim()} does not correctly handle Unicode whitespace characters and
    * {@link String#strip()} does not remove invisible control characters ({@code '\0'} - {@code '\8'}), this method
    * removes both types of invisible characters.
-   * 
+   *
    * @param cs
-   *          The input {@link CharSequence}. May be {@code null}.
+   *     The input {@link CharSequence}. May be {@code null}.
    * @return The trimmed {@link CharSequence} or {@code null} if the input is {@code null}.
    */
   public static CharSequence trim(CharSequence cs) {
@@ -1135,11 +1128,11 @@ public final class Strings {
    * Case-sensitively checks if str starts with the given prefix
    *
    * @param str
-   *          The {@link CharSequence} to check, may be {@code null}.
+   *     The {@link CharSequence} to check, may be {@code null}.
    * @param prefix
-   *          The prefix, may be {@code null}.
+   *     The prefix, may be {@code null}.
    * @return {@code true} if both sequences are not {@code null} and str case-sensitively starts with the given prefix
-   *         or the prefix has length 0.
+   * or the prefix has length 0.
    */
   public static boolean startsWith(CharSequence str, CharSequence prefix) {
     return startsWith(str, prefix, true);
@@ -1150,66 +1143,38 @@ public final class Strings {
   }
 
   public static boolean startsWith(CharSequence str, char c, boolean isCaseSensitive) {
-    if (str == null || str.isEmpty()) {
+    if (isEmpty(str)) {
       return false;
     }
     var first = str.charAt(0);
-    var prefix = c;
-    if (!isCaseSensitive) {
-      prefix = Character.toLowerCase(prefix);
-      first = Character.toLowerCase(first);
-    }
-    return first == prefix;
+    return first == c || !isCaseSensitive && equalsIgnoreCase(first, c);
   }
 
   /**
    * Checks if str starts with the given prefix
    *
    * @param str
-   *          The {@link CharSequence} to check, may be {@code null}.
+   *     The {@link CharSequence} to check, may be {@code null}.
    * @param prefix
-   *          The prefix, may be {@code null}.
+   *     The prefix, may be {@code null}.
    * @param isCaseSensitive
-   *          Specifies if a case-sensitive check should be performed ({@code true}) or not ({@code false}).
+   *     Specifies if a case-sensitive check should be performed ({@code true}) or not ({@code false}).
    * @return {@code true} if both sequences are not {@code null} and str starts with the given prefix or the prefix has
-   *         length 0.
+   * length 0.
    */
-  @SuppressWarnings({"DuplicatedCode", "Convert2streamapi"})
   public static boolean startsWith(CharSequence str, CharSequence prefix, boolean isCaseSensitive) {
-    if (str == null || prefix == null) {
-      return false;
-    }
-    var strLength = str.length();
-    var prefixLength = prefix.length();
-    if (strLength < prefixLength) {
-      return false;
-    }
-    if (isCaseSensitive) {
-      for (var i = 0; i < prefixLength; i++) {
-        if (str.charAt(i) != prefix.charAt(i)) {
-          return false;
-        }
-      }
-    }
-    else {
-      for (var i = 0; i < prefixLength; i++) {
-        if (Character.toLowerCase(str.charAt(i)) != Character.toLowerCase(prefix.charAt(i))) {
-          return false;
-        }
-      }
-    }
-    return true;
+    return str != null && prefix != null && str.length() >= prefix.length() && regionMatches(str, 0, prefix, isCaseSensitive);
   }
 
   /**
    * Case-sensitively checks if str starts with the given prefix
    *
    * @param str
-   *          The {@link String} to check, may be {@code null}.
+   *     The {@link String} to check, may be {@code null}.
    * @param prefix
-   *          The prefix, may be {@code null}.
+   *     The prefix, may be {@code null}.
    * @return {@code true} if both strings are not {@code null} and str case-sensitively starts with the given prefix or
-   *         the prefix has length 0.
+   * the prefix has length 0.
    */
   public static boolean startsWith(String str, String prefix) {
     return startsWith(str, prefix, true);
@@ -1219,13 +1184,13 @@ public final class Strings {
    * Checks if str starts with the given prefix
    *
    * @param str
-   *          The {@link String} to check, may be {@code null}.
+   *     The {@link String} to check, may be {@code null}.
    * @param prefix
-   *          The prefix, may be {@code null}.
+   *     The prefix, may be {@code null}.
    * @param isCaseSensitive
-   *          Specifies if a case-sensitive check should be performed ({@code true}) or not ({@code false}).
+   *     Specifies if a case-sensitive check should be performed ({@code true}) or not ({@code false}).
    * @return {@code true} if both sequences are not {@code null} and str starts with the given prefix or the prefix has
-   *         length 0.
+   * length 0.
    */
   public static boolean startsWith(String str, String prefix, boolean isCaseSensitive) {
     if (str == null || prefix == null) {
@@ -1238,11 +1203,11 @@ public final class Strings {
    * Tests if the string specified ends with the specified suffix (case-sensitive).
    *
    * @param string
-   *          The {@link CharSequence}, may be {@code null}.
+   *     The {@link CharSequence}, may be {@code null}.
    * @param suffix
-   *          The suffix to search, may be {@code null}.
+   *     The suffix to search, may be {@code null}.
    * @return {@code true} if both sequences are not {@code null} and the string ends with the specified suffix or the
-   *         suffix has length 0.
+   * suffix has length 0.
    */
   public static boolean endsWith(CharSequence string, CharSequence suffix) {
     return endsWith(string, suffix, true);
@@ -1252,39 +1217,20 @@ public final class Strings {
    * Tests if the string specified ends with the specified suffix.
    *
    * @param string
-   *          The {@link CharSequence} to test, or
+   *     The {@link CharSequence} to test, or
    * @param suffix
-   *          The suffix to search
+   *     The suffix to search
    * @param isCaseSensitive
-   *          Specifies if a case-sensitive check should be performed ({@code true}) or not ({@code false}).
+   *     Specifies if a case-sensitive check should be performed ({@code true}) or not ({@code false}).
    * @return {@code true} if both sequences are not {@code null} and the string ends with the specified suffix or the
-   *         suffix has length 0.
+   * suffix has length 0.
    */
-  @SuppressWarnings("DuplicatedCode")
   public static boolean endsWith(CharSequence string, CharSequence suffix, boolean isCaseSensitive) {
     if (string == null || suffix == null) {
       return false;
     }
-    var stringLength = string.length();
-    var suffixLength = suffix.length();
-    if (stringLength < suffixLength) {
-      return false;
-    }
-    if (isCaseSensitive) {
-      for (int i = stringLength - 1, j = suffixLength - 1; j >= 0; i--, j--) {
-        if (string.charAt(i) != suffix.charAt(j)) {
-          return false;
-        }
-      }
-    }
-    else {
-      for (int i = stringLength - 1, j = suffixLength - 1; j >= 0; i--, j--) {
-        if (Character.toLowerCase(string.charAt(i)) != Character.toLowerCase(suffix.charAt(j))) {
-          return false;
-        }
-      }
-    }
-    return true;
+    var offset = string.length() - suffix.length();
+    return offset >= 0 && regionMatches(string, offset, suffix, isCaseSensitive);
   }
 
   /**
@@ -1300,9 +1246,9 @@ public final class Strings {
    * </pre>
    *
    * @param cs
-   *          the CharSequence to check, may be null
+   *     the CharSequence to check, may be null
    * @return {@code true} if the CharSequence contains at least one visible character. {@code false} if it is
-   *         {@code null}, empty or only contains invisible characters.
+   * {@code null}, empty or only contains invisible characters.
    * @see #isBlank(CharSequence)
    */
   public static boolean hasText(CharSequence cs) {
@@ -1313,9 +1259,9 @@ public final class Strings {
    * Wraps a {@link CharSequence} into an {@link Optional} holding a value if the given sequence is not empty.
    *
    * @param value
-   *          The {@link CharSequence} to wrap
+   *     The {@link CharSequence} to wrap
    * @return If the given {@link CharSequence} is neither {@code null} nor of length zero, an {@link Optional} holding
-   *         the value. Otherwise, an empty {@link Optional} is returned.
+   * the value. Otherwise, an empty {@link Optional} is returned.
    * @see #isEmpty(CharSequence)
    */
   public static <T extends CharSequence> Optional<T> notEmpty(T value) {
@@ -1329,9 +1275,9 @@ public final class Strings {
    * Wraps a {@link CharSequence} into an {@link Optional} holding a value if the given sequence is not blank.
    *
    * @param value
-   *          The {@link CharSequence} to wrap
+   *     The {@link CharSequence} to wrap
    * @return An {@link Optional} holding the value if the given {@link CharSequence} contains visible characters.
-   *         Otherwise, an empty {@link Optional} is returned.
+   * Otherwise, an empty {@link Optional} is returned.
    * @see #isBlank(CharSequence)
    */
   public static <T extends CharSequence> Optional<T> notBlank(T value) {
@@ -1342,15 +1288,15 @@ public final class Strings {
   }
 
   /**
-   * Compares two {@link CharSequence}s lexicographically.
+   * Compares two {@link CharSequence}s lexicographically. {@code null} is less than any other value.
    *
    * @param a
-   *          The first {@link CharSequence}. Must not be {@code null}.
+   *     The first {@link CharSequence}. May be {@code null}.
    * @param b
-   *          The second {@link CharSequence}. Must not be {@code null}.
+   *     The second {@link CharSequence}. May be {@code null}.
    * @return the value {@code 0} if the two {@link CharSequence}s are equal on every character they contain. A value
-   *         less than {@code 0} if the first {@link CharSequence} is lexicographically less than the second. A value
-   *         greater than {@code 0} if the first {@link CharSequence} is lexicographically greater than the second.
+   * less than {@code 0} if the first {@link CharSequence} is lexicographically less than the second. A value
+   * greater than {@code 0} if the first {@link CharSequence} is lexicographically greater than the second.
    * @see String#compareTo(String)
    */
   public static int compareTo(CharSequence a, CharSequence b) {
@@ -1370,9 +1316,9 @@ public final class Strings {
    * Method calculates the levenshtein distance, also known as string edit distance.
    *
    * @param s1
-   *          The first string.
+   *     The first string.
    * @param s2
-   *          The second string.
+   *     The second string.
    * @return Amount of edit operations to transform s1 into s2. {@code null} is handled like an empty string.
    */
   public static int levenshteinDistance(CharSequence s1, CharSequence s2) {
@@ -1412,9 +1358,9 @@ public final class Strings {
    * (case-sensitive), the string is returned unchanged.
    *
    * @param string
-   *          The string in which the suffix should be removed. May be {@code null}, then {@code null} is returned.
+   *     The string in which the suffix should be removed. May be {@code null}, then {@code null} is returned.
    * @param suffix
-   *          The suffix to remove (case-sensitive) or {@code null} if nothing should be removed.
+   *     The suffix to remove (case-sensitive) or {@code null} if nothing should be removed.
    * @return The string with the suffix removed.
    */
   public static String removeSuffix(String string, CharSequence suffix) {
@@ -1426,11 +1372,11 @@ public final class Strings {
    * returned unchanged.
    *
    * @param string
-   *          The string in which the suffix should be removed. May be {@code null}, then {@code null} is returned.
+   *     The string in which the suffix should be removed. May be {@code null}, then {@code null} is returned.
    * @param suffix
-   *          The suffix to remove or {@code null} if nothing should be removed.
+   *     The suffix to remove or {@code null} if nothing should be removed.
    * @param isCaseSensitive
-   *          Specifies if the suffix should match case-sensitive or not.
+   *     Specifies if the suffix should match case-sensitive or not.
    * @return The string with the suffix removed.
    */
   public static String removeSuffix(String string, CharSequence suffix, boolean isCaseSensitive) {
@@ -1445,9 +1391,9 @@ public final class Strings {
    * (case-sensitive), the string is returned unchanged.
    *
    * @param string
-   *          The string in which the prefix should be removed. May be {@code null}, then {@code null} is returned.
+   *     The string in which the prefix should be removed. May be {@code null}, then {@code null} is returned.
    * @param prefix
-   *          The prefix to remove (case-sensitive) or {@code null} if nothing should be removed.
+   *     The prefix to remove (case-sensitive) or {@code null} if nothing should be removed.
    * @return The string with the prefix removed.
    */
   public static String removePrefix(String string, CharSequence prefix) {
@@ -1459,11 +1405,11 @@ public final class Strings {
    * returned unchanged.
    *
    * @param string
-   *          The string in which the prefix should be removed. May be {@code null}, then {@code null} is returned.
+   *     The string in which the prefix should be removed. May be {@code null}, then {@code null} is returned.
    * @param prefix
-   *          The prefix to remove or {@code null} if nothing should be removed.
+   *     The prefix to remove or {@code null} if nothing should be removed.
    * @param isCaseSensitive
-   *          Specifies if the prefix should match case-sensitive or not.
+   *     Specifies if the prefix should match case-sensitive or not.
    * @return The string with the prefix removed.
    */
   public static String removePrefix(String string, CharSequence prefix, boolean isCaseSensitive) {

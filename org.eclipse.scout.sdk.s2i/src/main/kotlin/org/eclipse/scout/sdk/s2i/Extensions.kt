@@ -350,17 +350,17 @@ fun IStackedTranslation.resolveProperty(language: Language, psiManager: PsiManag
 fun VirtualFile.resolveLocalPath() = PathUtil.getLocalPath(this)?.let { Paths.get(it) }
 
 /**
- * Gets the content of this [VirtualFile] as [java.lang.StringBuilder].
+ * Gets the content of this [VirtualFile] as [java.lang.String].
  *
- * The StringBuilder does not contain a BOM if there is any in the [VirtualFile].
+ * The String does not contain a BOM if there is any in the [VirtualFile].
  * See [Unicode Byte Order Mark FAQ](https://unicode.org/faq/utf_bom.html) for an explanation.
  *
- * @return The content of this [VirtualFile] as [java.lang.StringBuilder]
+ * @return The content of this [VirtualFile] as [java.lang.String]
  * @throws java.io.IOException if an I/O error occurs
  * @see [VirtualFile.contentsToByteArray]
  */
-fun VirtualFile.contentAsText(): StringBuilder = inputStream.use {
-    Strings.fromInputStream(it, charset, length.toInt())
+fun VirtualFile.contentAsText(): String = inputStream.use {
+    Strings.fromInputStream(it, charset)
 }
 
 /**
