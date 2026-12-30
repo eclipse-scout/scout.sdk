@@ -123,8 +123,6 @@
 
     <projectService serviceInterface="org.eclipse.scout.sdk.s2i.derived.DerivedResourceManager"
                     serviceImplementation="org.eclipse.scout.sdk.s2i.derived.DerivedResourceManagerImplementor"/>
-    <projectService serviceInterface="org.eclipse.scout.sdk.s2i.dataobject.DataObjectManager"
-                    serviceImplementation="org.eclipse.scout.sdk.s2i.dataobject.DataObjectManagerImpl"/>
     <projectService serviceInterface="org.eclipse.scout.sdk.s2i.classid.ClassIdCache"
                     serviceImplementation="org.eclipse.scout.sdk.s2i.classid.ClassIdCacheImplementor"/>
     <applicationService serviceInterface="org.eclipse.scout.sdk.s2i.element.ElementCreationManager"

@@ -35,7 +35,6 @@ class TransactionManager(val project: Project, val transactionName: String? = nu
 
     companion object {
 
-        const val BULK_UPDATE_LIMIT = 100 // see also com.intellij.openapi.application.impl.NonBlockingReadActionImpl.Submission.preventTooManySubmissions
         private val CURRENT: ScopedValue<TransactionManager> = ScopedValue.newInstance()
 
         /**
