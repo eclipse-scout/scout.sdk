@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2023 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2027 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -115,8 +115,9 @@ public class SdkFuture<V> extends CompletableFuture<Supplier<V>> implements IFut
    * Waits until all the futures specified have completed. A future is completed if it ends successfully, threw an
    * exception or was canceled.<br>
    * Futures that end exceptionally are logged with level error. The log is only written when all the futures have
-   * completed.
-   * 
+   * completed. If the logger throws an exception (e.g. to propagate a cancellation), it is rethrown after all errors have
+   * been logged.
+   *
    * @param futures
    *          The futures to wait for
    */
@@ -126,7 +127,22 @@ public class SdkFuture<V> extends CompletableFuture<Supplier<V>> implements IFut
       awaitAll(futures);
     }
     catch (CompositeException e) {
-      e.exceptions().forEach(SdkLog::error);
+      logAll(e.exceptions());
+    }
+  }
+
+  private static void logAll(Iterable<Throwable> errors) {
+    RuntimeException thrownByLogger = null;
+    for (var error : errors) {
+      try {
+        SdkLog.error(error);
+      }
+      catch (RuntimeException e) {
+        thrownByLogger = Objects.requireNonNullElse(thrownByLogger, e);
+      }
+    }
+    if (thrownByLogger != null) {
+      throw thrownByLogger;
     }
   }
 

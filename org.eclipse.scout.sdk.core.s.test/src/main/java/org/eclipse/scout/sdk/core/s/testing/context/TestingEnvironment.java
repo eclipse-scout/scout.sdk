@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2023 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2027 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -277,7 +277,15 @@ public class TestingEnvironment extends AbstractEnvironment {
 
   @Override
   public void close() {
-    super.close();
+    try {
+      super.close();
+    }
+    finally {
+      closeJavaEnvironments();
+    }
+  }
+
+  private void closeJavaEnvironments() {
     var iterator = javaEnvironments().iterator();
     while (iterator.hasNext()) {
       var javaEnv = iterator.next();

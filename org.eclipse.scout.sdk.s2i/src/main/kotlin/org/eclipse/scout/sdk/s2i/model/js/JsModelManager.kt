@@ -40,6 +40,7 @@ import org.eclipse.scout.sdk.core.typescript.model.spi.NodeModuleSpi
 import org.eclipse.scout.sdk.core.typescript.model.spi.NodeModulesProviderSpi
 import org.eclipse.scout.sdk.core.util.CoreUtils
 import org.eclipse.scout.sdk.core.util.DelayedBuffer
+import org.eclipse.scout.sdk.s2i.controlFlowCause
 import org.eclipse.scout.sdk.s2i.environment.IdeaEnvironment.Factory.computeInReadAction
 import org.eclipse.scout.sdk.s2i.model.typescript.IdeaNodeModules
 import org.eclipse.scout.sdk.s2i.resolveLocalPath
@@ -89,7 +90,11 @@ class JsModelManager(val project: Project) : NodeModulesProviderSpi, Disposable 
             return computeInReadAction(module.project) { module.takeIf { !it.isDisposed }?.let { getOrCreateNodeModule(it) } }
         }
 
+        /**
+         * Logs the given error. Exceptions that are no errors (e.g. cancellations or missing indexes) are rethrown.
+         */
         fun handleJsModelLoadError(t: Throwable, moduleName: String) {
+            t.controlFlowCause()?.let { throw it }
             val msg = "Error creating Scout JS model for module '{}'."
             val root = CoreUtils.getRootCause(t)
             when (root) {
@@ -163,7 +168,7 @@ class JsModelManager(val project: Project) : NodeModulesProviderSpi, Disposable 
             } catch (e: TimeoutException) {
                 SdkLog.debug("Waiting for changed node modules to be removed.", e)
             } catch (e: ExecutionException) {
-                SdkLog.debug("All node modules have been removed because the changed ones could not be removed.", e)
+                SdkLog.debug("All node modules have been removed because the changed ones could not be removed: {}", e.toString()) // as text because the logger rethrows a cancellation
                 return
             }
         }

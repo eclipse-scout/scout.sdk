@@ -15,8 +15,10 @@ package org.eclipse.scout.sdk.s2i.model.js
 
 import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.command.WriteCommandAction
+import com.intellij.openapi.diagnostic.ControlFlowException
 import com.intellij.openapi.fileEditor.FileDocumentManager
 import com.intellij.openapi.progress.ProcessCanceledException
+import com.intellij.openapi.project.IndexNotReadyException
 import com.intellij.openapi.vfs.LocalFileSystem
 import com.intellij.psi.PsiDocumentManager
 import com.intellij.testFramework.PlatformTestUtil
@@ -55,6 +57,14 @@ class JsModelManagerTest : AbstractTestCaseWithRunningClasspathModule() {
     fun testExternalRename() = assertModuleRemovedBy { Files.move(m_moduleDir.resolve("src"), m_moduleDir.resolve("renamed")) }
 
     fun testFileDeleted() = assertModuleRemovedBy { Files.delete(m_moduleDir.resolve("src/index.js")) }
+
+    fun testControlFlowIsNotHandledAsLoadError() {
+        val controlFlow = object : RuntimeException(), ControlFlowException {}
+        listOf(ProcessCanceledException(), controlFlow, IndexNotReadyException.create()).forEach { expected ->
+            val thrown = runCatching { JsModelManager.handleJsModelLoadError(expected, "test") }.exceptionOrNull()
+            assertSame(expected, thrown)
+        }
+    }
 
     fun testUpToDateModuleWaitsForChangesBeingProcessed() {
         val processing = CountDownLatch(1)

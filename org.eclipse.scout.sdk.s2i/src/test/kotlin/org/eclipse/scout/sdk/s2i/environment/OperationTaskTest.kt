@@ -9,13 +9,17 @@
  */
 package org.eclipse.scout.sdk.s2i.environment
 
+import com.intellij.openapi.progress.ProcessCanceledException
+import com.intellij.testFramework.LoggedErrorProcessor
 import com.intellij.testFramework.fixtures.BasePlatformTestCase
 import org.eclipse.scout.sdk.core.util.FinalValue
+import org.eclipse.scout.sdk.s2i.useIdeaLogger
 import org.junit.jupiter.api.Assertions
 import java.util.concurrent.CancellationException
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicInteger
 
 class OperationTaskTest : BasePlatformTestCase() {
 
@@ -84,5 +88,25 @@ class OperationTaskTest : BasePlatformTestCase() {
         t.schedule<Any>().awaitDoneThrowingOnErrorOrCancel()
         val result = t.cancel()
         assertTrue(result)
+    }
+
+    fun testFailingListenerDoesNotPreventOthersIfCanceled() {
+        val notified = AtomicInteger()
+        val t = OperationTask("Test", project) {}
+        repeat(2) {
+            t.addListener(object : OperationTaskListener {
+                override fun onFinished(task: OperationTask) = Unit
+                override fun onCancel(task: OperationTask) = Unit
+                override fun onThrowable(task: OperationTask, throwable: Throwable) {
+                    notified.incrementAndGet()
+                    throw IllegalStateException("expected")
+                }
+            })
+        }
+        useIdeaLogger(testRootDisposable)
+        LoggedErrorProcessor.executeWith<RuntimeException>(object : LoggedErrorProcessor() {
+            override fun processWarn(category: String, message: String, t: Throwable?) = false
+        }) { t.onThrowable(ProcessCanceledException()) }
+        assertEquals(2, notified.get())
     }
 }

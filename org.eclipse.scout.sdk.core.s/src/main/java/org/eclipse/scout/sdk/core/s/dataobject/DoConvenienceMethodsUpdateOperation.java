@@ -24,6 +24,7 @@ import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Optional;
+import java.util.concurrent.CancellationException;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.BiConsumer;
 import java.util.regex.MatchResult;
@@ -82,6 +83,9 @@ public class DoConvenienceMethodsUpdateOperation implements BiConsumer<IEnvironm
         .flatMap(e -> updateCompilationUnit(e.getKey(), e.getValue(), environment, progress.newChild(1)).stream())
         .toList();
     SdkFuture.awaitAll(writeOperations);
+    if (writeOperations.stream().anyMatch(IFuture::isCancelled)) {
+      throw new CancellationException("The update of the DO convenience methods was canceled.");
+    }
   }
 
   /**

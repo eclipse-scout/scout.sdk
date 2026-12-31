@@ -36,11 +36,13 @@ class ReportErrorsTest : BasePlatformTestCase() {
     fun testFailuresAreReported() {
         assertReported(RuntimeException("expected"), true)
         assertReported(IndexNotReadyException.create(), true)
+        assertReported(RuntimeException(IndexNotReadyException.create()), true)
     }
 
     fun testControlFlowIsIgnored() {
         assertReported(ProcessCanceledException(), false)
         assertReported(ControlFlowTestException(), false)
+        assertReported(RuntimeException(ProcessCanceledException()), false)
     }
 
     private fun assertReported(error: Throwable, expected: Boolean) {

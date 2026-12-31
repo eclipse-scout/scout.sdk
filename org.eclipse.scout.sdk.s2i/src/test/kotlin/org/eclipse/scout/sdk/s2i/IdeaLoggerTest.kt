@@ -13,12 +13,18 @@
  */
 package org.eclipse.scout.sdk.s2i
 
+import com.intellij.openapi.progress.ProcessCanceledException
+import com.intellij.openapi.project.IndexNotReadyException
 import com.intellij.testFramework.PlatformTestUtil
 import com.intellij.testFramework.fixtures.BasePlatformTestCase
 import org.eclipse.scout.sdk.core.log.LogMessage
+import org.eclipse.scout.sdk.core.log.SdkLog
+import org.eclipse.scout.sdk.core.util.SdkException
 import org.mockito.Mockito.`when`
 import org.mockito.Mockito.mock
+import java.lang.reflect.InvocationTargetException
 import java.util.Optional
+import java.util.concurrent.CancellationException
 import java.util.logging.Level
 
 class IdeaLoggerTest : BasePlatformTestCase() {
@@ -33,5 +39,13 @@ class IdeaLoggerTest : BasePlatformTestCase() {
         IdeaLogger().println(message)
         PlatformTestUtil.dispatchAllInvocationEventsInIdeEventQueue()
         assertEquals(listOf("&#60;a href=&#34;x&#34;&#62;link&#60;&#47;a&#62;<br>next<br>last"), contents.toList())
+    }
+
+    fun testControlFlowIsRethrown() {
+        useIdeaLogger(testRootDisposable)
+        listOf(ProcessCanceledException(), ProcessCanceledException(RuntimeException()), CancellationException(), IndexNotReadyException.create()).forEach {
+            assertSame(it, runCatching { SdkLog.warning("direct", it) }.exceptionOrNull())
+            assertSame(it, runCatching { SdkLog.warning("wrapped", SdkException(InvocationTargetException(it))) }.exceptionOrNull())
+        }
     }
 }

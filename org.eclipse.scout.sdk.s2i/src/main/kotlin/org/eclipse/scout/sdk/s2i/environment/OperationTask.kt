@@ -18,6 +18,7 @@ import org.eclipse.scout.sdk.core.log.SdkLog
 import org.eclipse.scout.sdk.core.s.environment.IFuture
 import org.eclipse.scout.sdk.core.util.EventListenerList
 import org.eclipse.scout.sdk.core.util.FinalValue
+import org.eclipse.scout.sdk.s2i.controlFlowCause
 import org.eclipse.scout.sdk.s2i.environment.TransactionManager.Companion.callInExistingTransaction
 import org.eclipse.scout.sdk.s2i.environment.TransactionManager.Companion.callInNewTransaction
 import org.eclipse.scout.sdk.s2i.toScoutProgress
@@ -126,7 +127,7 @@ open class OperationTask(title: String, project: Project, private val m_transact
             try {
                 it.onThrowable(this, error)
             } catch (e: RuntimeException) {
-                SdkLog.error("Unable to complete task. Original error:", error)
+                if (error.controlFlowCause() == null) SdkLog.error("Unable to complete task. Original error:", error) // otherwise the logger would rethrow it
                 SdkLog.error("Error in {} '{}' when finishing task {} exceptionally. See previous log for details about the original error of the task.", OperationTaskListener::class.java.simpleName, it, title, e)
             }
         }

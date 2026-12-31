@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2023 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2027 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -13,6 +13,7 @@ import static org.eclipse.scout.sdk.core.util.Ensure.newFail;
 
 import java.nio.file.Path;
 import java.util.Collection;
+import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
@@ -167,9 +168,13 @@ public abstract class AbstractEnvironment implements IEnvironment {
 
   @Override
   public void close() {
-    SdkFuture.awaitAllLoggingOnError(m_uncompletedFutures.keySet());
-    m_uncompletedFutures.clear();
-    m_createdCompilationUnits.clear();
+    try {
+      SdkFuture.awaitAllLoggingOnError(List.copyOf(m_uncompletedFutures.keySet())); // copy because completed futures are removed from the map
+    }
+    finally {
+      m_uncompletedFutures.clear();
+      m_createdCompilationUnits.clear();
+    }
   }
 
   protected abstract Collection<? extends JavaEnvironmentSpi> javaEnvironments();

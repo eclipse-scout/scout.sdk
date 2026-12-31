@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2027 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -121,9 +121,12 @@ open class IdeaEnvironment protected constructor(val project: Project) : Abstrac
     private val m_envs = ConcurrentHashMap<String, JavaEnvironmentWithIdea>()
 
     override fun close() {
-        super.close()
-        m_envs.values.forEach(this::closeSafe)
-        m_envs.clear()
+        try {
+            super.close()
+        } finally {
+            m_envs.values.forEach(this::closeSafe)
+            m_envs.clear()
+        }
     }
 
     private fun closeSafe(closable: AutoCloseable) {

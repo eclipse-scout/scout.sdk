@@ -17,9 +17,11 @@ import com.intellij.lang.properties.psi.PropertiesFile
 import com.intellij.openapi.actionSystem.AnActionEvent
 import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.application.ReadAction
+import com.intellij.openapi.diagnostic.isControlFlowException
 import com.intellij.openapi.module.Module
 import com.intellij.openapi.module.ModuleUtilCore
 import com.intellij.openapi.progress.ProgressIndicator
+import com.intellij.openapi.project.IndexNotReadyException
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.project.guessModuleDir
 import com.intellij.openapi.project.rootManager
@@ -68,6 +70,14 @@ import java.nio.file.Path
 import java.nio.file.Paths
 
 private const val MAX_FILES_PER_READ_ACTION = 20
+
+/**
+ * Finds the exception that must be rethrown instead of logged. These are the control flow exceptions of the platform (see [isControlFlowException], e.g. a cancellation)
+ * and additionally [IndexNotReadyException] so that the caller can repeat the task as soon as the indexes are ready.
+ * @return The first such exception in the cause chain (including the receiver) or `null` if there is none.
+ */
+fun Throwable.controlFlowCause(): Throwable? = generateSequence(this) { current -> current.cause?.takeIf { it !== current } }
+    .firstOrNull { it.isControlFlowException || it is IndexNotReadyException }
 
 /**
  * @return The [PsiClass] corresponding to this [IType].

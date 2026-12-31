@@ -14,11 +14,9 @@ import com.intellij.notification.NotificationAction
 import com.intellij.notification.NotificationGroupManager
 import com.intellij.notification.NotificationType
 import com.intellij.openapi.actionSystem.AnActionEvent
-import com.intellij.openapi.diagnostic.ControlFlowException
 import com.intellij.openapi.diagnostic.LogLevel
 import com.intellij.openapi.diagnostic.Logger
 import com.intellij.openapi.project.DumbAware
-import com.intellij.openapi.project.IndexNotReadyException
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.startup.ProjectActivity
 import com.intellij.openapi.ui.popup.Balloon
@@ -114,12 +112,9 @@ open class IdeaLogger : ISdkConsoleSpi, ProjectActivity, DumbAware {
         }
     }
 
-    protected fun shouldBeRethrown(t: Throwable) = t is ControlFlowException // ControlFlowExceptions should not be logged. See com.intellij.openapi.diagnostic.Logger.checkException
-            || t is IndexNotReadyException
-
     protected fun logToTextFile(msg: LogMessage) {
-        val toRethrow = msg.throwableList().firstOrNull { shouldBeRethrown(it) }
-        val toLog = msg.throwableList().firstOrNull { !shouldBeRethrown(it) }
+        val toRethrow = msg.throwableList().firstNotNullOfOrNull { it.controlFlowCause() } // should not be logged. See com.intellij.openapi.diagnostic.Logger.shouldRethrow
+        val toLog = msg.throwableList().firstOrNull { it.controlFlowCause() == null }
         if (toRethrow != null && toLog == null) {
             throw toRethrow
         }

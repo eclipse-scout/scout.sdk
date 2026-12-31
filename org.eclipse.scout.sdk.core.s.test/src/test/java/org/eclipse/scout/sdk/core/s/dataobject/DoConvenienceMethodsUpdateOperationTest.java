@@ -21,10 +21,12 @@ import static org.eclipse.scout.sdk.core.java.testing.SdkJavaAssertions.assertNo
 import static org.eclipse.scout.sdk.core.s.testing.ScoutSdkAssertions.assertEqualsVersionedRefFile;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.CancellationException;
 
 import org.eclipse.scout.sdk.core.java.JavaTypes;
 import org.eclipse.scout.sdk.core.java.model.api.Flags;
@@ -412,6 +414,21 @@ public class DoConvenienceMethodsUpdateOperationTest {
     var source = type.requireCompilationUnit().source().orElseThrow().asCharSequence().toString();
     assertTrue(source.contains("withOwn(dataobject.BaseDo own)"), source);
     assertTrue(source.contains("withForeign(BaseDo foreign)"), source);
+  }
+
+  @Test
+  public void testCanceledWriteIsReported(TestingEnvironment env) {
+    var canceled = new SdkFuture<IType>();
+    canceled.cancel(false);
+    var operation = new DoConvenienceMethodsUpdateOperation() {
+      @Override
+      protected IFuture<IType> write(CharSequence newSource, IType dataObjectType, IEnvironment environment, IProgress progress) {
+        return canceled;
+      }
+    }
+        .withLineSeparator("\n")
+        .withDataObjects(singletonList(env.primaryEnvironment().requireType(ChildDo.class.getName())));
+    assertThrows(CancellationException.class, () -> operation.accept(env, new NullProgress()));
   }
 
   private static IType registerSource(TestingEnvironment env, CharSequence source, String packageName, String simpleName) {

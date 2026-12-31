@@ -28,6 +28,7 @@ import org.eclipse.scout.sdk.core.s.nls.manager.TranslationManager
 import org.eclipse.scout.sdk.core.util.SdkException
 import org.eclipse.scout.sdk.s2i.EclipseScoutBundle.translationStoreManagerCache
 import org.eclipse.scout.sdk.s2i.containingModule
+import org.eclipse.scout.sdk.s2i.controlFlowCause
 import org.eclipse.scout.sdk.s2i.moduleDirPath
 import org.eclipse.scout.sdk.s2i.nls.TranslationLanguageSpec.Companion.translationDependencyScope
 import org.eclipse.scout.sdk.s2i.nls.TranslationManagerLoader
@@ -82,8 +83,11 @@ abstract class AbstractNlsFoldingBuilder : FoldingBuilderEx() {
         } catch (e: ProcessCanceledException) {
             throw e // folding computation canceled
         } catch (e: ExecutionException) {
-            if (e.cause is ProcessCanceledException) return null
-            throw SdkException("Error loading translations for module '{}'.", module.name, e)
+            when (val controlFlow = e.controlFlowCause()) {
+                null -> throw SdkException("Error loading translations for module '{}'.", module.name, e)
+                is CancellationException -> null // only the loading has been canceled, not the folding computation
+                else -> throw controlFlow
+            }
         } catch (_: CancellationException) {
             null
         } catch (_: InterruptedException) {
