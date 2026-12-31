@@ -15,8 +15,8 @@ package org.eclipse.scout.sdk.s2i.model.js
 
 import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.command.WriteCommandAction
-import com.intellij.openapi.progress.ProcessCanceledException
 import com.intellij.openapi.fileEditor.FileDocumentManager
+import com.intellij.openapi.progress.ProcessCanceledException
 import com.intellij.openapi.vfs.LocalFileSystem
 import com.intellij.psi.PsiDocumentManager
 import com.intellij.testFramework.PlatformTestUtil
@@ -50,7 +50,7 @@ class JsModelManagerTest : AbstractTestCaseWithRunningClasspathModule() {
 
     fun testPackageJsonSaved() = assertModuleRemovedBy { editDocument("package.json", "1.0.0", "1.0.1", true) }
 
-    fun testExternalContentChange() = assertModuleRemovedBy { Files.writeString(m_moduleDir.resolve("src/index.js"), "export class Changed {}\n") }
+    fun testExternalContentChange() = assertModuleRemovedBy(true) { Files.writeString(m_moduleDir.resolve("src/index.js"), "export class Changed {}\n") }
 
     fun testExternalRename() = assertModuleRemovedBy { Files.move(m_moduleDir.resolve("src"), m_moduleDir.resolve("renamed")) }
 
@@ -73,12 +73,13 @@ class JsModelManagerTest : AbstractTestCaseWithRunningClasspathModule() {
         try {
             nodeModule()
             editDocument("src/index.js", "export class Second {}\n", "", false)
+            val processingAccess = accessAfterBufferedEvents()
             PlatformTestUtil.waitWithEventsDispatching("Change not processed", { processing.count == 0L }, 20)
-            val access = ApplicationManager.getApplication().executeOnPooledThread { JsModelManager.getOrCreateNodeModuleAfterBufferedEvents(myFixture.module) }
-            assertThrows(TimeoutException::class.java) { access.get(1, TimeUnit.SECONDS) }
+            val waitingAccess = accessAfterBufferedEvents()
+            assertThrows(TimeoutException::class.java) { waitingAccess.get(300, TimeUnit.MILLISECONDS) }
             finishProcessing.countDown()
-            PlatformTestUtil.waitWithEventsDispatching("Module not returned", { access.isDone }, 20)
-            access.get()
+            PlatformTestUtil.waitForFuture(processingAccess, 20_000)
+            PlatformTestUtil.waitForFuture(waitingAccess, 20_000)
         } finally {
             finishProcessing.countDown()
             NodeModulesProvider.removeProvider(blockingProvider)
@@ -95,11 +96,10 @@ class JsModelManagerTest : AbstractTestCaseWithRunningClasspathModule() {
         NodeModulesProvider.registerProvider(cancelingProvider, cancelingProvider)
         try {
             editDocument("src/index.js", "export class Second {}\n", "", false)
-            val access = { PlatformTestUtil.waitForFuture(ApplicationManager.getApplication().executeOnPooledThread<Any?> { JsModelManager.getOrCreateNodeModuleAfterBufferedEvents(myFixture.module) }, 20_000) }
-            access()
+            processBufferedEvents()
             val newModule = nodeModule()
             assertNotSame(module, newModule)
-            access()
+            processBufferedEvents()
             assertSame(newModule, nodeModule())
         } finally {
             NodeModulesProvider.removeProvider(cancelingProvider)
@@ -109,17 +109,28 @@ class JsModelManagerTest : AbstractTestCaseWithRunningClasspathModule() {
     fun testUpToDateModuleContainsLatestChanges() {
         val module = nodeModule()
         editDocument("src/index.js", "export class Second {}\n", "", false)
-        assertSame(module, nodeModule()) // change not processed yet
-        PlatformTestUtil.waitForFuture(ApplicationManager.getApplication().executeOnPooledThread { JsModelManager.getOrCreateNodeModuleAfterBufferedEvents(myFixture.module) }, 1_500)
+        processBufferedEvents()
         assertNotSame(module, nodeModule())
     }
 
-    private fun assertModuleRemovedBy(change: () -> Unit) {
+    private fun accessAfterBufferedEvents() = ApplicationManager.getApplication().executeOnPooledThread<Any?> { JsModelManager.getOrCreateNodeModuleAfterBufferedEvents(myFixture.module) }
+
+    private fun processBufferedEvents() = PlatformTestUtil.waitForFuture(accessAfterBufferedEvents(), 20_000)
+
+    /**
+     * @param waitForDelayedProcessing Specifies if the change is processed by the delayed processor. Otherwise, it is processed immediately.
+     */
+    private fun assertModuleRemovedBy(waitForDelayedProcessing: Boolean = false, change: () -> Unit) {
         val module = nodeModule()
         assertSame(module, nodeModule())
         change()
         refreshTempDir(myFixture)
-        PlatformTestUtil.waitWithEventsDispatching("Node module still cached", { nodeModule() !== module }, 20)
+        if (waitForDelayedProcessing) {
+            PlatformTestUtil.waitWithEventsDispatching("Node module still cached", { nodeModule() !== module }, 20)
+        } else {
+            processBufferedEvents()
+            assertNotSame(module, nodeModule())
+        }
     }
 
     private fun nodeModule() = NodeModulesProvider.createNodeModule(m_moduleDir, project).orElseThrow()

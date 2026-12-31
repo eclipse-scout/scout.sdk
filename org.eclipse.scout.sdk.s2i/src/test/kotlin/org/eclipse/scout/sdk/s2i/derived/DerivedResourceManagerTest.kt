@@ -29,12 +29,16 @@ import java.util.concurrent.atomic.AtomicInteger
 
 class DerivedResourceManagerTest : JavaCodeInsightFixtureTestCase() {
 
+    private companion object {
+        const val SILENT_TIME_MILLIS = 500L
+    }
+
     private val m_executed = ConcurrentLinkedQueue<String>()
     private lateinit var m_manager: DerivedResourceManagerImplementor
 
     override fun setUp() {
         super.setUp()
-        m_manager = DerivedResourceManagerImplementor(project)
+        m_manager = DerivedResourceManagerImplementor(project, SILENT_TIME_MILLIS)
         Disposer.register(testRootDisposable, m_manager)
     }
 
@@ -55,6 +59,8 @@ class DerivedResourceManagerTest : JavaCodeInsightFixtureTestCase() {
         editAndSave(source)
         editAndSave(source)
         waitFor { m_executed.isNotEmpty() }
+        val end = System.currentTimeMillis() + 2 * SILENT_TIME_MILLIS
+        waitFor { System.currentTimeMillis() > end } // there must not be another update
         assertEquals(listOf("a.txt"), m_executed.toList())
         assertEquals(2, factory.searches.get())
     }

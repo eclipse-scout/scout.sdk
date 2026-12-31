@@ -20,16 +20,25 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.job
-import org.eclipse.scout.sdk.s2i.EclipseScoutBundle
 import org.jetbrains.idea.maven.project.MavenProjectsManager
 
 class AutoUpdateIdeSettingsListenerTest : BasePlatformTestCase() {
 
     fun testEnableAndDisable() {
-        val listener = EclipseScoutBundle.autoUpdateIdeSettingsListener(project)
-        repeat(2) {
-            listener.enable()
-            listener.disable()
+        val scope = CoroutineScope(Job())
+        val numActiveUpdaters = { scope.coroutineContext.job.children.count { it.isActive } }
+        val listener = AutoUpdateIdeSettingsListener(project, scope)
+        try {
+            repeat(2) {
+                listener.enable()
+                listener.enable() // has no effect if already enabled
+                assertEquals(1, numActiveUpdaters())
+                listener.disable()
+                assertEquals(0, numActiveUpdaters())
+            }
+        } finally {
+            Disposer.dispose(listener)
+            scope.cancel()
         }
     }
 

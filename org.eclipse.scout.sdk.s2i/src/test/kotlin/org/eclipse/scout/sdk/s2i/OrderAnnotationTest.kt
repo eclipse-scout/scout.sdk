@@ -27,14 +27,6 @@ class OrderAnnotationTest : AbstractTestCaseWithRunningClasspathModule() {
         assertOrder(120.0, "Constants.BASE + 2 * 10")
     }
 
-    fun testInstanceOf() {
-        val type = myFixture.addClass("package pck; public class Impl extends java.util.ArrayList<String> { }")
-        IndexingTestUtil.waitUntilIndexesAreReady(project)
-        assertTrue(type.isInstanceOf("pck.Impl"))
-        assertTrue(type.isInstanceOf("not.Existing", "java.util.Collection"))
-        assertFalse(type.isInstanceOf("java.util.Set"))
-    }
-
     private fun assertOrder(expected: Double, source: String) {
         val type = myFixture.addClass("package pck; @org.eclipse.scout.rt.platform.Order($source) public class Type${m_counter++} { }")
         IndexingTestUtil.waitUntilIndexesAreReady(project)

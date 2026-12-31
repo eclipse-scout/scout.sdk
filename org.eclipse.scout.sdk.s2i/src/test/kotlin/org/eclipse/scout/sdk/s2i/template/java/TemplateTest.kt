@@ -22,8 +22,9 @@ import org.eclipse.scout.sdk.s2i.template.TemplateHelper
 
 class TemplateTest : AbstractTestCaseWithRunningClasspathModule() {
 
-    override fun getTestDataPath() = "src/test/resources/template/java"
     private var m_oldAutoCreateClassId: Boolean = false
+
+    override fun getTestDataPath() = "src/test/resources/template/java"
 
     override fun setUp() {
         super.setUp()
@@ -32,149 +33,82 @@ class TemplateTest : AbstractTestCaseWithRunningClasspathModule() {
     }
 
     override fun tearDown() {
-        ClassIds.setAutomaticallyCreateClassIdAnnotation(m_oldAutoCreateClassId)
-        super.tearDown()
+        try {
+            ClassIds.setAutomaticallyCreateClassIdAnnotation(m_oldAutoCreateClassId)
+        } finally {
+            super.tearDown()
+        }
     }
 
-    fun testCompletionStringField() {
-        doCompletionAndAssertNoCompileErrors("TestForm", message("template.StringField"))
-    }
+    fun testCompletionStringField() = assertCompletion("TestForm", "StringField")
 
-    fun testCompletionBigDecimalField() {
-        doCompletionAndAssertNoCompileErrors("TestForm", message("template.BigDecimalField"))
-    }
+    fun testCompletionBigDecimalField() = assertCompletion("TestForm", "BigDecimalField")
 
-    fun testCompletionBooleanField() {
-        doCompletionAndAssertNoCompileErrors("TestForm", message("template.BooleanField"))
-    }
+    fun testCompletionBooleanField() = assertCompletion("TestForm", "BooleanField")
 
-    fun testCompletionButton() {
-        doCompletionAndAssertNoCompileErrors("TestForm", message("template.Button"))
-    }
+    fun testCompletionButton() = assertCompletion("TestForm", "Button")
 
-    fun testCompletionCalendarField() {
-        doCompletionAndAssertNoCompileErrors("TestForm", message("template.CalendarField"))
-    }
+    fun testCompletionCalendarField() = assertCompletion("TestForm", "CalendarField")
 
-    fun testCompletionDateField() {
-        doCompletionAndAssertNoCompileErrors("TestForm", message("template.DateField"))
-    }
+    fun testCompletionDateField() = assertCompletion("TestForm", "DateField")
 
-    fun testCompletionFileChooserField() {
-        doCompletionAndAssertNoCompileErrors("TestForm", message("template.FileChooserField"))
-    }
+    fun testCompletionFileChooserField() = assertCompletion("TestForm", "FileChooserField")
 
-    fun testCompletionGroupBox() {
-        doCompletionAndAssertNoCompileErrors("TestForm", message("template.GroupBox"))
-    }
+    fun testCompletionGroupBox() = assertCompletion("TestForm", "GroupBox")
 
-    fun testCompletionHtmlField() {
-        doCompletionAndAssertNoCompileErrors("TestForm", message("template.HtmlField"))
-    }
+    fun testCompletionHtmlField() = assertCompletion("TestForm", "HtmlField")
 
-    fun testCompletionLabelField() {
-        doCompletionAndAssertNoCompileErrors("TestForm", message("template.LabelField"))
-    }
+    fun testCompletionLabelField() = assertCompletion("TestForm", "LabelField")
 
-    fun testCompletionListBox() {
-        doCompletionAndAssertNoCompileErrors("TestForm", message("template.ListBox"))
-    }
+    fun testCompletionListBox() = assertCompletion("TestForm", "ListBox")
 
-    fun testCompletionProposalField() {
-        doCompletionAndAssertNoCompileErrors("TestForm", message("template.ProposalField"))
-    }
+    fun testCompletionProposalField() = assertCompletion("TestForm", "ProposalField")
 
-    fun testCompletionSmartField() {
-        doCompletionAndAssertNoCompileErrors("TestForm", message("template.SmartField"))
-    }
+    fun testCompletionSmartField() = assertCompletion("TestForm", "SmartField")
 
-    fun testCompletionLongField() {
-        doCompletionAndAssertNoCompileErrors("TestForm", message("template.LongField"))
-    }
+    fun testCompletionLongField() = assertCompletion("TestForm", "LongField")
 
-    fun testCompletionRadioButtonGroup() {
-        doCompletionAndAssertNoCompileErrors("TestForm", message("template.RadioButtonGroup"))
-    }
+    fun testCompletionRadioButtonGroup() = assertCompletion("TestForm", "RadioButtonGroup")
 
-    fun testCompletionSequenceBox() {
-        doCompletionAndAssertNoCompileErrors("TestForm", message("template.SequenceBox"))
-    }
+    fun testCompletionSequenceBox() = assertCompletion("TestForm", "SequenceBox")
 
-    fun testCompletionTabBox() {
-        doCompletionAndAssertNoCompileErrors("TestForm", message("template.TabBox"))
-    }
+    fun testCompletionTabBox() = assertCompletion("TestForm", "TabBox")
 
-    fun testCompletionTableField() {
-        doCompletionAndAssertNoCompileErrors("TestForm", message("template.TableField"))
-    }
+    fun testCompletionTableField() = assertCompletion("TestForm", "TableField")
 
-    fun testCompletionTreeField() {
-        doCompletionAndAssertNoCompileErrors("TestForm", message("template.TreeField"))
-    }
+    fun testCompletionTreeField() = assertCompletion("TestForm", "TreeField")
 
-    fun testCompletionRadioButton() {
-        doCompletionAndAssertNoCompileErrors("TestRadioButtonGroupForm", message("template.RadioButton"))
-    }
+    fun testCompletionRadioButton() = assertCompletion("TestRadioButtonGroupForm", "RadioButton")
 
-    fun testCompletionImageField() {
-        doCompletionAndAssertNoCompileErrors("TestForm", message("template.ImageField"))
-    }
+    fun testCompletionImageField() = assertCompletion("TestForm", "ImageField")
 
-    fun testCompletionFileChooserButton() {
-        doCompletionAndAssertNoCompileErrors("TestForm", message("template.FileChooserButton"))
-    }
+    fun testCompletionFileChooserButton() = assertCompletion("TestForm", "FileChooserButton")
 
-    fun testCompletionTagField() {
-        doCompletionAndAssertNoCompileErrors("TestForm", message("template.TagField"))
-    }
+    fun testCompletionTagField() = assertCompletion("TestForm", "TagField")
 
-    fun testCompletionModeSelectorField() {
-        doCompletionAndAssertNoCompileErrors("TestForm", message("template.ModeSelectorField"))
-    }
+    fun testCompletionModeSelectorField() = assertCompletion("TestForm", "ModeSelectorField")
 
-    fun testCompletionBrowserField() {
-        doCompletionAndAssertNoCompileErrors("TestForm", message("template.BrowserField"))
-    }
+    fun testCompletionBrowserField() = assertCompletion("TestForm", "BrowserField")
 
-    fun testCompletionTileField() {
-        doCompletionAndAssertNoCompileErrors("TestForm", message("template.TileField"))
-    }
+    fun testCompletionTileField() = assertCompletion("TestForm", "TileField")
 
-    fun testCompletionAccordionField() {
-        doCompletionAndAssertNoCompileErrors("TestForm", message("template.AccordionField"))
-    }
+    fun testCompletionAccordionField() = assertCompletion("TestForm", "AccordionField")
 
-    fun testCompletionMenu() {
-        doCompletionAndAssertNoCompileErrors("TestRadioButtonGroupForm", message("template.Menu"))
-    }
+    fun testCompletionMenu() = assertCompletion("TestRadioButtonGroupForm", "Menu")
 
-    fun testCompletionMenuWithoutMenuTypes() {
-        doCompletionAndAssertNoCompileErrors("TestForm", message("template.Menu"))
-    }
+    fun testCompletionMenuWithoutMenuTypes() = assertCompletion("TestForm", "Menu")
 
-    fun testCompletionKeyStroke() {
-        doCompletionAndAssertNoCompileErrors("TestForm", message("template.KeyStroke"))
-    }
+    fun testCompletionKeyStroke() = assertCompletion("TestForm", "KeyStroke")
 
-    fun testCompletionCode() {
-        doCompletionAndAssertNoCompileErrors("TestCodeType", message("template.Code"))
-    }
+    fun testCompletionCode() = assertCompletion("TestCodeType", "Code")
 
-    fun testCompletionFormHandler() {
-        doCompletionAndAssertNoCompileErrors("TestFormExtension", message("template.FormHandler"))
-    }
+    fun testCompletionFormHandler() = assertCompletion("TestFormExtension", "FormHandler")
 
-    fun testCompletionColumn() {
-        doCompletionAndAssertNoCompileErrors("TestTableFieldForm", message("template.Column"))
-    }
+    fun testCompletionColumn() = assertCompletion("TestTableFieldForm", "Column")
 
-    fun testCompletionTile() {
-        doCompletionAndAssertNoCompileErrors("TestTileFieldForm", message("template.Tile"))
-    }
+    fun testCompletionTile() = assertCompletion("TestTileFieldForm", "Tile")
 
-    fun testCompletionGroup() {
-        doCompletionAndAssertNoCompileErrors("TestAccordionFieldForm", message("template.Group"))
-    }
+    fun testCompletionGroup() = assertCompletion("TestAccordionFieldForm", "Group")
 
     fun testCompletionExtension() {
         val source = doCompletion("TestFormExtension", message("template.Extension")) // the owner must be entered by the user
@@ -182,8 +116,8 @@ class TemplateTest : AbstractTestCaseWithRunningClasspathModule() {
         assertTrue(source, source.contains("import org.eclipse.scout.rt.shared.extension.AbstractExtension;"))
     }
 
-    private fun doCompletionAndAssertNoCompileErrors(testClassName: String, finishLookupName: String) =
-        assertNoCompileErrors(testClassName, doCompletion(testClassName, finishLookupName))
+    private fun assertCompletion(testClassName: String, templateName: String) =
+        assertNoCompileErrors(testClassName, doCompletion(testClassName, message("template.$templateName")))
 
     private fun doCompletion(testClassName: String, finishLookupName: String): String {
         val psiFile = myFixture.configureByFile(testClassName + JavaTypes.JAVA_FILE_SUFFIX)
@@ -201,8 +135,6 @@ class TemplateTest : AbstractTestCaseWithRunningClasspathModule() {
         // exclude IntelliJ jars as these are not required
         JavaEnvironmentWithEcjBuilder.create()
             .withoutScoutSdk()
-            .excludeIfContains("/com.jetbrains.intellij.idea/")
-            .excludeIfContains("/org.jetbrains.kotlin/")
             .excludeIfContains("/xml-apis/xml-apis/") // because also present in the JRE
             .excludeIfContains("/org.eclipse.scout.sdk/org.eclipse.scout.sdk.s2i/") // exclude s2i
             .excludeIfContains("/.gradle/caches/") // exclude IJ

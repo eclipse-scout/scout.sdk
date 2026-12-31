@@ -38,12 +38,12 @@ import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.locks.ReentrantLock
 
-class DerivedResourceManagerImplementor(val project: Project) : DerivedResourceManager, SettingsChangedListener {
+class DerivedResourceManagerImplementor @JvmOverloads constructor(val project: Project, silentTimeMillis: Long = 2_000) : DerivedResourceManager, SettingsChangedListener {
 
     private val m_updateHandlerFactories = ConcurrentHashMap<Class<*>, DerivedResourceHandlerFactory>() // use a map so that there is always only one factory of the same type
     private val m_updateLocks = ConcurrentHashMap<Class<*>, ReentrantLock>()
     private val m_filesBeingWritten = ConcurrentHashMap.newKeySet<Path>()
-    private val m_delayedProcessor = DelayedBuffer(2, TimeUnit.SECONDS, AppExecutorUtil.getAppScheduledExecutorService(), true) { files: List<VirtualFile> ->
+    private val m_delayedProcessor = DelayedBuffer(silentTimeMillis, TimeUnit.MILLISECONDS, AppExecutorUtil.getAppScheduledExecutorService(), true) { files: List<VirtualFile> ->
         trigger(GlobalSearchScope.filesWithoutLibrariesScope(project, files.filter { it.isValid }.distinct()))
     }
     private var m_busConnection: MessageBusConnection? = null

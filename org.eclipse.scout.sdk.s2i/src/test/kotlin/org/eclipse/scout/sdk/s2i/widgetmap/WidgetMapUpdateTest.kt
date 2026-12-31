@@ -13,9 +13,6 @@
  */
 package org.eclipse.scout.sdk.s2i.widgetmap
 
-import com.intellij.notification.Notification
-import com.intellij.notification.Notifications
-import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.components.service
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.psi.search.GlobalSearchScope.fileScope
@@ -23,36 +20,24 @@ import com.intellij.psi.search.GlobalSearchScope.projectScope
 import com.intellij.psi.search.SearchScope
 import com.intellij.testFramework.PlatformTestUtil
 import com.intellij.testFramework.fixtures.JavaCodeInsightFixtureTestCase
-import org.eclipse.scout.sdk.core.log.SdkConsole
 import org.eclipse.scout.sdk.core.testing.CoreTestingUtils.normalizeWhitespace
-import org.eclipse.scout.sdk.s2i.IdeaLogger
+import org.eclipse.scout.sdk.s2i.recordNotifications
+import org.eclipse.scout.sdk.s2i.useIdeaLogger
 import java.nio.file.Files
 import java.nio.file.Paths
-import java.util.concurrent.ConcurrentLinkedQueue
+import java.util.*
 
 class WidgetMapUpdateTest : JavaCodeInsightFixtureTestCase() {
 
-    private val m_notifications = ConcurrentLinkedQueue<String>()
+    private lateinit var m_notifications: Queue<String>
 
     override fun getTestDataPath() = Paths.get("src/test/resources/widgetmap").toAbsolutePath().toString()
 
     override fun setUp() {
         super.setUp()
-        SdkConsole.setConsoleSpi(IdeaLogger())
-        ApplicationManager.getApplication().messageBus.connect(testRootDisposable).subscribe(Notifications.TOPIC, object : Notifications {
-            override fun notify(notification: Notification) {
-                m_notifications.add(notification.content)
-            }
-        })
+        useIdeaLogger(testRootDisposable)
+        m_notifications = recordNotifications(testRootDisposable)
         myFixture.addFileToProject("package.json", """{"name": "@test/app", "version": "1.0.0", "main": "./src/index.ts", "dependencies": {"@eclipse-scout/core": "1.0.0"}}""")
-    }
-
-    override fun tearDown() {
-        try {
-            SdkConsole.setConsoleSpi(null)
-        } finally {
-            super.tearDown()
-        }
     }
 
     fun testMapsAndDeclarationsAreCreated() {

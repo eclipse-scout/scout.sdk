@@ -27,8 +27,8 @@ class EcjCompilerTest {
         val expectedFiles = ScoutApi.allKnown()
             .map { it.ecjVersion() }
             .distinct()
-            .sorted()
             .map { "ecj-$it.jar" }
+            .sorted()
             .toList()
         val actualFiles = Path.of("src/main/resources/ecj")
             .listDirectoryEntries()

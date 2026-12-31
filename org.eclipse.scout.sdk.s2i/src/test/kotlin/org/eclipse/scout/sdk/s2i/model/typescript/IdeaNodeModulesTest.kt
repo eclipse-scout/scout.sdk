@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2023 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -9,12 +9,18 @@
  */
 package org.eclipse.scout.sdk.s2i.model.typescript
 
-import com.intellij.openapi.vfs.VirtualFile
 import org.eclipse.scout.sdk.core.typescript.model.api.*
 import org.eclipse.scout.sdk.s2i.model.AbstractModelTest
 
 
 class IdeaNodeModulesTest : AbstractModelTest("javascript/moduleWithExternalImports") {
+
+    private companion object {
+        const val ENUMS_MODULE = "@eclipse-scout/sdk-enums-js"
+        const val EXPORT_MODULE = "@eclipse-scout/sdk-export-js"
+        const val IMPORT_MODULE = "@eclipse-scout/sdk-external-imports-js"
+        val MODULE_DIRS = mapOf(ENUMS_MODULE to "node_modules/$ENUMS_MODULE", EXPORT_MODULE to "node_modules/$EXPORT_MODULE", IMPORT_MODULE to "")
+    }
 
     fun testResolveReferencedElement() {
         val moduleSpi = myIdeaNodeModule.spi() as IdeaNodeModule
@@ -140,125 +146,66 @@ class IdeaNodeModulesTest : AbstractModelTest("javascript/moduleWithExternalImpo
         assertEquals("WildcardClass", referencedTypeProp.constantValue().asES6Class().orElseThrow().name())
     }
 
-    fun testRemoveModulesByDir() {
-        val enumsModuleDir = myFixture.findFileInTempDir("node_modules/@eclipse-scout/sdk-enums-js")
-        val exportModuleDir = myFixture.findFileInTempDir("node_modules/@eclipse-scout/sdk-export-js")
-        val importModuleDir = myFixture.findFileInTempDir("")
+    fun testRemoveModulesByDir() = testRemoveModulesByPath(MODULE_DIRS)
 
-        testRemoveModules(enumsModuleDir, exportModuleDir, importModuleDir)
-    }
+    fun testRemoveModulesByFile() = testRemoveModulesByPath(
+        mapOf(
+            ENUMS_MODULE to "node_modules/$ENUMS_MODULE/src/enums.js",
+            EXPORT_MODULE to "node_modules/$EXPORT_MODULE/src/Util.js",
+            IMPORT_MODULE to "src/SomeClass.js"
+        )
+    )
 
-    fun testRemoveModulesByFile() {
-        val enumsModuleFile = myFixture.findFileInTempDir("node_modules/@eclipse-scout/sdk-enums-js/src/enums.js")
-        val exportModuleFile = myFixture.findFileInTempDir("node_modules/@eclipse-scout/sdk-export-js/src/Util.js")
-        val importModuleFile = myFixture.findFileInTempDir("src/SomeClass.js")
-
-        testRemoveModules(enumsModuleFile, exportModuleFile, importModuleFile)
-    }
+    private fun testRemoveModulesByPath(paths: Map<String, String>) = testRemoveModules(paths, { myNodeModules.remove(myFixture.findFileInTempDir(paths.getValue(it))) })
 
     fun testRemoveModulesByModule() {
-        val enumsModuleName = "@eclipse-scout/sdk-enums-js"
-        val exportModuleName = "@eclipse-scout/sdk-export-js"
-        val importModuleName = "@eclipse-scout/sdk-external-imports-js"
-
-        val enumsModuleDir = myFixture.findFileInTempDir("node_modules/$enumsModuleName")
-        val exportModuleDir = myFixture.findFileInTempDir("node_modules/$exportModuleName")
-        val importModuleDir = myFixture.findFileInTempDir("")
-
-        createModules(setOf(enumsModuleDir))
-        val notExistingEnumsModule = getModule(enumsModuleName)
-        removeModule(notExistingEnumsModule)
+        createModules(MODULE_DIRS, ENUMS_MODULE)
+        val notExistingEnumsModule = getModule(ENUMS_MODULE)
+        myNodeModules.remove(notExistingEnumsModule)
         assertTrue(notExistingEnumsModule !in myNodeModules.getModules())
 
-        testRemoveModules(
-            enumsModuleDir, exportModuleDir, importModuleDir,
-            enumsModuleName, exportModuleName, importModuleName,
-            notExistingEnumsModule
-        )
+        testRemoveModules(MODULE_DIRS, { myNodeModules.remove(getModule(it)) }, { myNodeModules.remove(notExistingEnumsModule) })
     }
 
-    private fun testRemoveModules(
-        enumsModuleFile: VirtualFile, exportModuleFile: VirtualFile, importModuleFile: VirtualFile,
-        enumsModuleToRemove: Any = enumsModuleFile, exportModuleToRemove: Any = exportModuleFile, importModuleToRemove: Any = importModuleFile,
-        notExistingModuleToRemove: Any = enumsModuleToRemove
-    ) {
-        val enumsModuleName = "@eclipse-scout/sdk-enums-js"
-        val exportModuleName = "@eclipse-scout/sdk-export-js"
-        val importModuleName = "@eclipse-scout/sdk-external-imports-js"
+    /**
+     * The import module depends on the export module which depends on the enums module.
+     *
+     * @param paths The files or directories by module name used to create the modules.
+     * @param remove Removes the module with the given name and returns all removed modules.
+     */
+    private fun testRemoveModules(paths: Map<String, String>, remove: (String) -> Collection<IdeaNodeModule>, removeNotExisting: () -> Collection<IdeaNodeModule> = { remove(ENUMS_MODULE) }) {
+        createModules(paths, ENUMS_MODULE, EXPORT_MODULE, IMPORT_MODULE)
+        assertModules(setOf(ENUMS_MODULE, EXPORT_MODULE, IMPORT_MODULE))
+        assertRemoved({ remove(IMPORT_MODULE) }, setOf(IMPORT_MODULE), setOf(ENUMS_MODULE, EXPORT_MODULE)) // no dependent modules
 
-        // create all 3 modules
-        // -> all 3 modules exist
-        createAndAssertModules(setOf(enumsModuleFile, exportModuleFile, importModuleFile), setOf(enumsModuleName, exportModuleName, importModuleName))
-        // remove importModule, it has no dependent modules
-        // -> only importModule is removed, enumsModule and exportModule remain
-        removeAndAssertModules(importModuleToRemove, setOf(importModuleName), setOf(enumsModuleName, exportModuleName))
+        createModules(paths, IMPORT_MODULE)
+        assertModules(setOf(ENUMS_MODULE, EXPORT_MODULE, IMPORT_MODULE))
+        assertRemoved({ remove(EXPORT_MODULE) }, setOf(EXPORT_MODULE, IMPORT_MODULE), setOf(ENUMS_MODULE))
 
-        // create importModule again
-        // -> all 3 modules exist
-        createAndAssertModules(setOf(importModuleFile), setOf(enumsModuleName, exportModuleName, importModuleName))
-        // remove exportModule, importModule dependents on it
-        // -> exportModule and importModule are removed, only enumsModule remains
-        removeAndAssertModules(exportModuleToRemove, setOf(exportModuleName, importModuleName), setOf(enumsModuleName))
+        createModules(paths, EXPORT_MODULE, IMPORT_MODULE)
+        assertModules(setOf(ENUMS_MODULE, EXPORT_MODULE, IMPORT_MODULE))
+        assertRemoved({ remove(ENUMS_MODULE) }, setOf(ENUMS_MODULE, EXPORT_MODULE, IMPORT_MODULE), emptySet())
 
-        // create exportModule and importModule again
-        // -> all 3 modules exist
-        createAndAssertModules(setOf(exportModuleFile, importModuleFile), setOf(enumsModuleName, exportModuleName, importModuleName))
-        // remove enumsModule, exportModule and importModule dependent on it
-        // -> all 3 modules are removed, no module remains
-        removeAndAssertModules(enumsModuleToRemove, setOf(enumsModuleName, exportModuleName, importModuleName), emptySet())
+        createModules(paths, EXPORT_MODULE)
+        assertModules(setOf(EXPORT_MODULE))
+        assertRemoved(removeNotExisting, emptySet(), setOf(EXPORT_MODULE))
 
-        // create only exportModule
-        // -> only exportModule exists
-        createAndAssertModules(setOf(exportModuleFile), setOf(exportModuleName))
-        // remove a not existing module
-        // -> no module is removed, exportModule remains
-        removeAndAssertModules(notExistingModuleToRemove, emptySet(), setOf(exportModuleName))
-
-        // create only enumsModule
-        // -> enumsModule and exportModule exist
-        createAndAssertModules(setOf(enumsModuleFile), setOf(enumsModuleName, exportModuleName))
-        // remove enumsModule, exportModule and importModule dependent on it, but importModule was not created yet
-        // -> enumsModule and exportModule are removed, no module remains
-        removeAndAssertModules(enumsModuleToRemove, setOf(enumsModuleName, exportModuleName), emptySet())
+        createModules(paths, ENUMS_MODULE)
+        assertModules(setOf(ENUMS_MODULE, EXPORT_MODULE))
+        assertRemoved({ remove(ENUMS_MODULE) }, setOf(ENUMS_MODULE, EXPORT_MODULE), emptySet()) // the import module does not exist
     }
 
-    private fun createModules(vfs: Collection<VirtualFile>) {
-        vfs.forEach { myNodeModules.getOrCreateModule(it) }
+    private fun createModules(paths: Map<String, String>, vararg names: String) = names.forEach { myNodeModules.getOrCreateModule(myFixture.findFileInTempDir(paths.getValue(it))) }
+
+    private fun getModule(name: String) = myNodeModules.getModules().first { it.packageJson().api().name() == name }
+
+    private fun assertRemoved(remove: () -> Collection<IdeaNodeModule>, expectedRemoved: Set<String>, expectedRemaining: Set<String>) {
+        assertModules(expectedRemoved, remove())
+        assertModules(expectedRemaining)
     }
 
-    private fun getModule(moduleName: String) = myNodeModules.getModules().first { it.packageJson().api().name() == moduleName }
-
-    private fun removeModule(module: IdeaNodeModule): Collection<IdeaNodeModule> {
-        return myNodeModules.remove(module)
-    }
-
-    private fun removeModule(moduleName: String): Collection<IdeaNodeModule> {
-        return removeModule(getModule(moduleName))
-    }
-
-    private fun removeModule(vf: VirtualFile): Collection<IdeaNodeModule> {
-        return myNodeModules.remove(vf)
-    }
-
-    private fun assertModules(expectedModuleNames: Set<String>, modules: Collection<IdeaNodeModule> = myNodeModules.getModules()) {
-        assertEquals(expectedModuleNames.size, modules.size)
-        assertEquals(expectedModuleNames, modules.map { it.packageJson().api().name() }.toSet())
-    }
-
-    private fun createAndAssertModules(modulesToCreate: Collection<VirtualFile>, expectedModuleNames: Set<String>) {
-        createModules(modulesToCreate)
-        assertModules(expectedModuleNames)
-    }
-
-    private fun removeAndAssertModules(moduleToRemove: Any, expectedRemovedModuleNames: Set<String>, expectedRemainingModuleNames: Set<String>) {
-        assertModules(
-            expectedRemovedModuleNames, when (moduleToRemove) {
-                is IdeaNodeModule -> removeModule(moduleToRemove)
-                is String -> removeModule(moduleToRemove)
-                is VirtualFile -> removeModule(moduleToRemove)
-                else -> emptySet()
-            }
-        )
-        assertModules(expectedRemainingModuleNames)
+    private fun assertModules(expectedNames: Set<String>, modules: Collection<IdeaNodeModule> = myNodeModules.getModules()) {
+        assertEquals(expectedNames.size, modules.size)
+        assertEquals(expectedNames, modules.map { it.packageJson().api().name() }.toSet())
     }
 }

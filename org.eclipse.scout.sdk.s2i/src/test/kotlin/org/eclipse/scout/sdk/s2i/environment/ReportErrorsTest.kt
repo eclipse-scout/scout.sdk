@@ -13,38 +13,24 @@
  */
 package org.eclipse.scout.sdk.s2i.environment
 
-import com.intellij.notification.Notification
-import com.intellij.notification.Notifications
-import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.diagnostic.ControlFlowException
 import com.intellij.openapi.progress.ProcessCanceledException
 import com.intellij.openapi.project.IndexNotReadyException
 import com.intellij.testFramework.LoggedErrorProcessor
 import com.intellij.testFramework.fixtures.BasePlatformTestCase
-import org.eclipse.scout.sdk.core.log.SdkConsole
 import org.eclipse.scout.sdk.core.s.environment.SdkFuture
-import org.eclipse.scout.sdk.s2i.IdeaLogger
+import org.eclipse.scout.sdk.s2i.recordNotifications
+import org.eclipse.scout.sdk.s2i.useIdeaLogger
+import java.util.*
 
 class ReportErrorsTest : BasePlatformTestCase() {
 
-    private val m_notifications = ArrayList<String>()
+    private lateinit var m_notifications: Queue<String>
 
     override fun setUp() {
         super.setUp()
-        SdkConsole.setConsoleSpi(IdeaLogger())
-        ApplicationManager.getApplication().messageBus.connect(testRootDisposable).subscribe(Notifications.TOPIC, object : Notifications {
-            override fun notify(notification: Notification) {
-                m_notifications.add(notification.content)
-            }
-        })
-    }
-
-    override fun tearDown() {
-        try {
-            SdkConsole.setConsoleSpi(null)
-        } finally {
-            super.tearDown()
-        }
+        useIdeaLogger(testRootDisposable)
+        m_notifications = recordNotifications(testRootDisposable)
     }
 
     fun testFailuresAreReported() {

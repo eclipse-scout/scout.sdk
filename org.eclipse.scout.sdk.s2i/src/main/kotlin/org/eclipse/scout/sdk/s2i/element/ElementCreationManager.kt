@@ -43,6 +43,10 @@ interface ElementCreationManager {
             m_map[opClass] = opStrategy
         }
 
+        fun remove(opClass: Class<out BiConsumer<IEnvironment, IProgress>>) {
+            m_map.remove(opClass)
+        }
+
         fun <OP : BiConsumer<IEnvironment, IProgress>> get(opClass: Class<OP>): OperationStrategy<OP>? {
             val operationStrategy = m_map[opClass] ?: return null
             @Suppress("UNCHECKED_CAST")

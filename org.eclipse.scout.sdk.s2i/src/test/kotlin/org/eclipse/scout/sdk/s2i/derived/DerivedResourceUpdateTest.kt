@@ -14,8 +14,6 @@
 package org.eclipse.scout.sdk.s2i.derived
 
 import com.intellij.ide.highlighter.JavaFileType
-import com.intellij.notification.Notification
-import com.intellij.notification.Notifications
 import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.application.WriteAction
 import com.intellij.openapi.editor.Document
@@ -54,7 +52,9 @@ import org.eclipse.scout.sdk.s2i.IdeaLogger
 import org.eclipse.scout.sdk.s2i.derived.java.DerivedResourceInputWithIdea
 import org.eclipse.scout.sdk.s2i.derived.java.JavaDependentSourceSearch
 import org.eclipse.scout.sdk.s2i.environment.IdeaEnvironment.Factory.computeInReadAction
+import org.eclipse.scout.sdk.s2i.recordNotifications
 import org.eclipse.scout.sdk.s2i.toScoutProgress
+import org.eclipse.scout.sdk.s2i.useIdeaLogger
 import java.io.IOException
 import java.nio.file.Files
 import java.nio.file.Path
@@ -70,26 +70,14 @@ import java.util.concurrent.atomic.AtomicInteger
 class DerivedResourceUpdateTest : JavaCodeInsightFixtureTestCase() {
 
     private val m_executed = ConcurrentLinkedQueue<String>()
-    private val m_notifications = ConcurrentLinkedQueue<String>()
+    private lateinit var m_notifications: Queue<String>
     private val m_filesBeingWritten = ConcurrentHashMap.newKeySet<Path>()
     private val m_indicator by lazy { EmptyProgressIndicator() }
 
     override fun setUp() {
         super.setUp()
-        SdkConsole.setConsoleSpi(IdeaLogger())
-        ApplicationManager.getApplication().messageBus.connect(testRootDisposable).subscribe(Notifications.TOPIC, object : Notifications {
-            override fun notify(notification: Notification) {
-                m_notifications.add(notification.content)
-            }
-        })
-    }
-
-    override fun tearDown() {
-        try {
-            SdkConsole.setConsoleSpi(null)
-        } finally {
-            super.tearDown()
-        }
+        useIdeaLogger(testRootDisposable)
+        m_notifications = recordNotifications(testRootDisposable)
     }
 
     fun testCreatesAndUpdatesFiles() {
@@ -238,49 +226,33 @@ class DerivedResourceUpdateTest : JavaCodeInsightFixtureTestCase() {
         assertEquals(listOf(error), reportedErrors.filterIsInstance<SdkFuture.CompositeException>().flatMap { it.exceptions() })
     }
 
-    fun testUnsavedChangesAreNotLost() {
-        val a = addClass("A", "int a;")
-        val target = myFixture.addFileToProject("Target.java", "class Target { }").virtualFile
-        val factory = TestingFactory { type, env ->
-            m_executed.add(type)
-            val existing = Files.readString(target.toNioPath())
-            if (m_executed.size == 1) ApplicationManager.getApplication().invokeAndWait { edit(target, "class Target { int user; }") }
-            env.writeResource(existing.replace("}", "int a; }"), target.toNioPath(), null)
-        }
-        runUpdate(fileScope(project, a), factory)
-        assertEquals("class Target { int user; int a; }", contentOf(a, "Target"))
-        assertEquals(2, m_executed.size)
-        assertTrue(m_notifications.isEmpty())
+    fun testUnsavedChangesAreNotLost() = assertConcurrentChangeIsNotLost { target ->
+        ApplicationManager.getApplication().invokeAndWait { edit(target, "class Target { int user; }") }
     }
 
-    fun testChangesOutsideTheIdeAreNotLost() {
-        val a = addClass("A", "int a;")
-        val target = myFixture.addFileToProject("Target.java", "class Target { }").virtualFile.toNioPath()
-        val factory = TestingFactory { type, env ->
-            m_executed.add(type)
-            val existing = savedContent(target)!!
-            if (m_executed.size == 1) Files.writeString(target, "class Target { int external; }")
-            env.writeResource(existing.replace("}", "int a; }"), target, null)
-        }
-        runUpdate(fileScope(project, a), factory)
-        assertEquals("class Target { int external; int a; }", contentOf(a, "Target"))
-        assertEquals(2, m_executed.size)
-        assertTrue(m_notifications.isEmpty())
+    fun testChangesOutsideTheIdeAreNotLost() = assertConcurrentChangeIsNotLost { target ->
+        Files.writeString(target.toNioPath(), "class Target { int user; }")
     }
 
-    fun testChangeAfterContentHasBeenCheckedIsNotLost() {
+    fun testChangeAfterContentHasBeenCheckedIsNotLost() = assertConcurrentChangeIsNotLost(true) { target ->
+        ApplicationManager.getApplication().invokeAndWait {
+            edit(target, "class Target { int user; }")
+            FileDocumentManager.getInstance().saveAllDocuments()
+        }
+    }
+
+    /**
+     * @param checkContent Specifies if the handler checks the content before the [change].
+     * @param change Adds a field "user" to the file after the handler has read it.
+     */
+    private fun assertConcurrentChangeIsNotLost(checkContent: Boolean = false, change: (VirtualFile) -> Unit) {
         val a = addClass("A", "int a;")
         val target = myFixture.addFileToProject("Target.java", "class Target { }").virtualFile
         val factory = TestingFactory { type, env ->
             m_executed.add(type)
             val existing = savedContent(target.toNioPath())!!
-            (env as DerivedResourceEnvironment).requireContent(target.toNioPath(), existing)
-            if (m_executed.size == 1) {
-                ApplicationManager.getApplication().invokeAndWait {
-                    edit(target, "class Target { int user; }")
-                    FileDocumentManager.getInstance().saveAllDocuments()
-                }
-            }
+            if (checkContent) (env as DerivedResourceEnvironment).requireContent(target.toNioPath(), existing)
+            if (m_executed.size == 1) change(target)
             env.writeResource(existing.replace("}", "int a; }"), target.toNioPath(), null)
         }
         runUpdate(fileScope(project, a), factory)

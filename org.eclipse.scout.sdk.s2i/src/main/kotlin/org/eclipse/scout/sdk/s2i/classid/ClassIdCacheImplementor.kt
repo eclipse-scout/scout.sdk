@@ -54,7 +54,7 @@ import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicLong
 import kotlin.streams.asSequence
 
-class ClassIdCacheImplementor(val project: Project) : ClassIdCache {
+class ClassIdCacheImplementor @JvmOverloads constructor(val project: Project, silentTimeMillis: Long = 2_000) : ClassIdCache {
 
     private companion object {
         const val SETUP_CHUNK_SIZE = 50 // number of files
@@ -62,7 +62,7 @@ class ClassIdCacheImplementor(val project: Project) : ClassIdCache {
 
     private val m_fileCache = ConcurrentHashMap<String /* file path */, MutableMap<String /* fqn */, String /* classid */>>()
     private val m_stopTypes: Array<Class<out PsiElement>> = arrayOf(PsiClass::class.java, PsiModifierList::class.java, PsiTypeElement::class.java, PsiTypeParameter::class.java, PsiJavaFile::class.java)
-    private val m_delayedProcessor = DelayedBuffer(2, TimeUnit.SECONDS, AppExecutorUtil.getAppScheduledExecutorService(), true, this::processChangedFiles)
+    private val m_delayedProcessor = DelayedBuffer(silentTimeMillis, TimeUnit.MILLISECONDS, AppExecutorUtil.getAppScheduledExecutorService(), true, this::processChangedFiles)
     private var m_listenersRegistered = false // guarded by m_fileCache
 
     private val m_modificationCount = AtomicLong() // incremented after each change of m_fileCache

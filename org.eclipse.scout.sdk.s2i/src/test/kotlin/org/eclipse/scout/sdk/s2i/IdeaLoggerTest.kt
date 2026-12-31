@@ -13,9 +13,6 @@
  */
 package org.eclipse.scout.sdk.s2i
 
-import com.intellij.notification.Notification
-import com.intellij.notification.Notifications
-import com.intellij.openapi.application.ApplicationManager
 import com.intellij.testFramework.PlatformTestUtil
 import com.intellij.testFramework.fixtures.BasePlatformTestCase
 import org.eclipse.scout.sdk.core.log.LogMessage
@@ -27,13 +24,7 @@ import java.util.logging.Level
 class IdeaLoggerTest : BasePlatformTestCase() {
 
     fun testNotificationIsNoHtml() {
-        val contents = ArrayList<String>()
-        val connection = ApplicationManager.getApplication().messageBus.connect(testRootDisposable)
-        connection.subscribe(Notifications.TOPIC, object : Notifications {
-            override fun notify(notification: Notification) {
-                contents.add(notification.content)
-            }
-        })
+        val contents = recordNotifications(testRootDisposable)
         val message = mock(LogMessage::class.java)
         `when`(message.severity()).thenReturn(Level.WARNING)
         `when`(message.text()).thenReturn("<a href=\"x\">link</a>\nnext\r\nlast")
@@ -41,6 +32,6 @@ class IdeaLoggerTest : BasePlatformTestCase() {
         `when`(message.throwableList()).thenReturn(emptyList())
         IdeaLogger().println(message)
         PlatformTestUtil.dispatchAllInvocationEventsInIdeEventQueue()
-        assertEquals(listOf("&#60;a href=&#34;x&#34;&#62;link&#60;&#47;a&#62;<br>next<br>last"), contents)
+        assertEquals(listOf("&#60;a href=&#34;x&#34;&#62;link&#60;&#47;a&#62;<br>next<br>last"), contents.toList())
     }
 }

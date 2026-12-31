@@ -20,6 +20,7 @@ import com.intellij.codeInspection.ProblemDescriptionsProcessor
 import com.intellij.codeInspection.reference.RefEntity
 import com.intellij.openapi.roots.ModuleRootModificationUtil
 import com.intellij.openapi.roots.OrderEnumerator
+import com.intellij.openapi.util.io.IoTestUtil
 import com.intellij.openapi.vfs.VfsUtil
 import com.intellij.testFramework.IndexingTestUtil
 import com.intellij.testFramework.PlatformTestUtil
@@ -80,11 +81,11 @@ class UnusedTranslationInspectionTest : AbstractTranslationFileTest() {
     }
 
     fun testUnreadableFileIsSkipped() {
+        if (!IoTestUtil.isSymLinkCreationSupported) return // requires special privileges on Windows
         createTranslations("unusedKey=a\n")
         val link = Path.of(myFixture.tempDirPath, "broken.js")
         Files.createSymbolicLink(link, link.resolveSibling("missing.js"))
         refreshTempDir(myFixture)
-        IndexingTestUtil.waitUntilIndexesAreReady(project)
         assertEquals(listOf(message("translation.x.not.used", "unusedKey")), runInspection().map { it.descriptionTemplate })
     }
 

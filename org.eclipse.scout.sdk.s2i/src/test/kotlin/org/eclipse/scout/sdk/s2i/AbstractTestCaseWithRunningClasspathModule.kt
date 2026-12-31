@@ -21,6 +21,10 @@ import kotlin.io.path.isRegularFile
 
 abstract class AbstractTestCaseWithRunningClasspathModule : JavaCodeInsightFixtureTestCase() {
 
+    private companion object {
+        val REQUIRED_LIBRARIES = listOf("org.eclipse.scout.rt.", "jakarta.")
+    }
+
     private val m_jreInfo = JreInfo.runningJreInfo()
     private val m_javaLanguageLevel = LanguageLevel.parse(m_jreInfo.version()) ?: throw newFail("Unknown Java version: '{}'.", m_jreInfo.version())
 
@@ -38,12 +42,12 @@ abstract class AbstractTestCaseWithRunningClasspathModule : JavaCodeInsightFixtu
         moduleBuilder
             .addJdk(jreHome.toString())
             .setLanguageLevel(m_javaLanguageLevel)
-        val ideHome = PathManager.getHomeDir()
         val pluginsDir = PathManager.getPluginsDir()
-        // all libraries of the running classpath except the IDE and the plugins
+        // only the libraries used by the sources in the tests because each one makes the setup slower
         JreInfo.runningUserClassPath(jreHome)
             .filter { it.isRegularFile() }
-            .filter { !it.startsWith(ideHome) && !it.startsWith(pluginsDir) }
+            .filter { !it.startsWith(pluginsDir) } // contains copies of the libraries
+            .filter { path -> REQUIRED_LIBRARIES.any { path.fileName.toString().startsWith(it) } }
             .forEach { moduleBuilder.addLibrary(it.fileName.toString(), it.toString()) }
     }
 }

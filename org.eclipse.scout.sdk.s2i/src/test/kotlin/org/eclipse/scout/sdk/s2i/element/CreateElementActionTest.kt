@@ -53,6 +53,14 @@ class CreateElementActionTest : AbstractTestCaseWithRunningClasspathModule() {
         })
     }
 
+    override fun tearDown() {
+        try {
+            EclipseScoutBundle.elementCreationManager().operationMap.remove(TestingOperation::class.java)
+        } finally {
+            super.tearDown()
+        }
+    }
+
     fun testPackage() {
         val root = directory("")
         val pck = directory("pck")

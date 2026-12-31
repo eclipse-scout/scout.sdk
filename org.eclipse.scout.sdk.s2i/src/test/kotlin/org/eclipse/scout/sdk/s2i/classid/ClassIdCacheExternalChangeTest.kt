@@ -28,7 +28,7 @@ class ClassIdCacheExternalChangeTest : AbstractTestCaseWithRunningClasspathModul
     override fun setUp() {
         super.setUp()
         IndexingTestUtil.waitUntilIndexesAreReady(project)
-        m_cache = ClassIdCacheImplementor(project)
+        m_cache = ClassIdCacheImplementor(project, 100)
         m_cache.setup()
         assertTrue(m_cache.isCacheReady())
     }
