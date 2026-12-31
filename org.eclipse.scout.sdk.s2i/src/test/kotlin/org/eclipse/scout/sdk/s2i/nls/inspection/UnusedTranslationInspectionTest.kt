@@ -18,9 +18,13 @@ import com.intellij.codeInspection.CommonProblemDescriptor
 import com.intellij.codeInspection.InspectionManager
 import com.intellij.codeInspection.ProblemDescriptionsProcessor
 import com.intellij.codeInspection.reference.RefEntity
+import com.intellij.openapi.roots.ModuleRootModificationUtil
+import com.intellij.openapi.roots.OrderEnumerator
+import com.intellij.openapi.vfs.VfsUtil
 import com.intellij.testFramework.IndexingTestUtil
 import com.intellij.testFramework.PlatformTestUtil
 import org.eclipse.scout.sdk.s2i.EclipseScoutBundle.message
+import org.eclipse.scout.sdk.s2i.findTypesByName
 import org.eclipse.scout.sdk.s2i.nls.AbstractTranslationFileTest
 import org.eclipse.scout.sdk.s2i.refreshTempDir
 import java.nio.file.Files
@@ -62,6 +66,17 @@ class UnusedTranslationInspectionTest : AbstractTranslationFileTest() {
         val stores = runInspection().map { (it.fixes!!.single() as RemoveUnusedTranslationQuickFix).store.service().type().name() }
         assertEquals(setOf("texts.MyTextProviderService", "other.OtherTextProviderService"), stores.toSet())
         assertEquals(2, stores.size)
+    }
+
+    fun testKeyIsReportedOnceWithSeveralScoutVersions() {
+        createTranslations("unusedKey=a\n")
+        val platformJar = OrderEnumerator.orderEntries(module).classes().pathsList.pathList.first { it.contains("org.eclipse.scout.rt.platform-") }
+        val otherVersion = Files.copy(Path.of(platformJar), Path.of(myFixture.tempDirPath, "other-version.jar"))
+        refreshTempDir(myFixture)
+        ModuleRootModificationUtil.addModuleLibrary(module, VfsUtil.getUrlForLibraryRoot(otherVersion))
+        IndexingTestUtil.waitUntilIndexesAreReady(project)
+        assertEquals(2, project.findTypesByName("org.eclipse.scout.rt.platform.text.AbstractDynamicNlsTextProviderService").count())
+        assertEquals(listOf(message("translation.x.not.used", "unusedKey")), runInspection().map { it.descriptionTemplate })
     }
 
     fun testUnreadableFileIsSkipped() {

@@ -106,6 +106,7 @@ open class UnusedTranslationInspection : GlobalInspectionTool() {
             .distinct()
             .flatMap { project.findTypesByName(it) }
             .flatMap { it.newSubTypeHierarchy(scope, true, includeAnonymous = false, includeRoot = false).asSequence() }
+            .distinct() // the super class exists several times if the project contains several Scout versions
             .filter { it.name?.endsWith(ISdkConstants.SUFFIX_PERMISSION_TEXT_PROVIDER_SERVICE) == false }
             .mapNotNull { it.toScoutType(env, false) }
             .mapNotNull { Translations.createStore(it, progress).orElse(null) }
