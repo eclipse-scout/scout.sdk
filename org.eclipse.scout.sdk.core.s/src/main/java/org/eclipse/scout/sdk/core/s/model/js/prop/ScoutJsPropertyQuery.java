@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2023 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2027 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -9,13 +9,18 @@
  */
 package org.eclipse.scout.sdk.core.s.model.js.prop;
 
+import static java.util.function.Function.identity;
+import static java.util.stream.Collectors.toMap;
+
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.Objects;
 import java.util.function.BiFunction;
 import java.util.stream.Stream;
 
 import org.eclipse.scout.sdk.core.model.query.AbstractQuery;
 import org.eclipse.scout.sdk.core.s.model.js.objects.IScoutJsObject;
+import org.eclipse.scout.sdk.core.typescript.model.api.IES6Class;
 
 /**
  * Query that finds {@link ScoutJsProperty properties} of a {@link IScoutJsObject}. By default, all
@@ -76,12 +81,16 @@ public class ScoutJsPropertyQuery extends AbstractQuery<ScoutJsProperty> {
 
     // for each property also check the super classes (it may contain the same property but with a more detailed data-type)
     // choose the one which is better, even no super-classes should be considered in this query
-    var superClasses = obj.declaringClass().supers().stream().toList();
+    var superClasses = obj.declaringClass().supers().stream().map(IES6Class::withoutTypeArguments).toList();
     if (!superClasses.isEmpty()) {
-      obj.scoutJsModel().findScoutObjects()
+      var superObjects = obj.scoutJsModel().findScoutObjects()
           .withIncludeDependencies(true)
           .withDeclaringClasses(superClasses)
           .stream()
+          .collect(toMap(IScoutJsObject::declaringClass, identity(), (a, b) -> a));
+      superClasses.stream() // from the closest to the most distant super class
+          .map(superObjects::get)
+          .filter(Objects::nonNull)
           .flatMap(superObject -> superObject.properties().values().stream())
           .forEach(inheritedProperty -> updateOrAddSuperPropertyIfNecessary(properties, inheritedProperty));
     }

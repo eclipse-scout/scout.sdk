@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2023 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2027 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -8,6 +8,8 @@
  * SPDX-License-Identifier: EPL-2.0
  */
 package org.eclipse.scout.sdk.core.s.model.js.prop;
+
+import static java.util.function.Function.identity;
 
 import java.util.stream.Stream;
 
@@ -107,8 +109,9 @@ public class ScoutJsProperty {
   }
 
   /**
-   * Computes possible values for this {@link ScoutJsProperty} if possible.
-   * 
+   * Computes possible values for this {@link ScoutJsProperty} if possible. For a union the values of all its parts are
+   * returned.
+   *
    * @param scope
    *          The {@link ScoutJsModel} scope for which the values should be computed. It specifies which possible values
    *          are accessible. These are all elements in this scope model and all exported elements from all
@@ -117,21 +120,20 @@ public class ScoutJsProperty {
    */
   public Stream<? extends IScoutJsPropertyValue> computePossibleValues(ScoutJsModel scope) {
     var type = type();
-    if (type.isBoolean()) {
-      return Stream.of(true, false)
-          .map(v -> new ScoutJsBooleanPropertyValue(v, this));
-    }
-    if (type.isEnumLike()) {
-      return type.scoutJsEnums().flatMap(scoutJsEnum -> scoutJsEnum.createPropertyValues(this));
-    }
+    var booleanValues = type.isBoolean() ? Stream.of(true, false).map(v -> new ScoutJsBooleanPropertyValue(v, this)) : Stream.<IScoutJsPropertyValue>empty();
+    var enumValues = type.scoutJsEnums().flatMap(scoutJsEnum -> scoutJsEnum.createPropertyValues(this));
+    var objectValues = type.isUnion() || (!type.isBoolean() && !type.isEnumLike()) ? computePossibleObjects(scope) : Stream.<IScoutJsPropertyValue>empty();
+    return Stream.of(booleanValues, enumValues, objectValues).flatMap(identity());
+  }
 
+  protected Stream<ScoutJsObjectPropertyValue> computePossibleObjects(ScoutJsModel scope) {
     return scope.findScoutObjects()
         .withoutModifier(Modifier.ABSTRACT)
         .withIncludeDependencies(true)
         .stream()
         .filter(o -> !o.declaringClass().isInterface())
         .filter(o -> o.scoutJsModel() == scope || o.declaringClass().isExportedFromModule())
-        .filter(o -> type.isAssignableFrom(o.declaringClass()))
+        .filter(o -> type().isAssignableFrom(o.declaringClass()))
         .map(o -> new ScoutJsObjectPropertyValue(o, this));
   }
 

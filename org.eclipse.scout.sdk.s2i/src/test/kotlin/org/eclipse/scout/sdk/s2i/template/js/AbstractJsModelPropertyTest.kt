@@ -28,6 +28,7 @@ abstract class AbstractJsModelPropertyTest : JavaCodeInsightFixtureTestCase() {
         private const val CORE_SOURCE = """
             export type ObjectType<TObject = object, TModel = ModelOf<TObject>> = string | (new(model?: TModel) => TObject);
             export type ModelOf<T> = T extends { model?: infer TModel } ? TModel : object;
+            export type ObjectOrType<T> = T | ObjectType<T>;
             export type ObjectOrModel<T> = T | ModelOf<T>;
             export type ObjectOrChildModel<T> = T | (ModelOf<T> & { objectType: ObjectType<T> });
             export interface WidgetModel {

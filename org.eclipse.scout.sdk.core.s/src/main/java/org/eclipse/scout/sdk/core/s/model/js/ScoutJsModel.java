@@ -47,8 +47,8 @@ import org.eclipse.scout.sdk.core.util.Strings;
  */
 public class ScoutJsModel {
 
-  private static final Pattern NAMESPACE_PATTERN_WITHOUT_CLASS_REFERENCE = Pattern.compile("window\\.([\\w._]+)\\s*=\\s*Object\\.assign\\(window\\.");
-  private static final Pattern NAMESPACE_PATTERN_WITH_CLASS_REFERENCE = Pattern.compile("ObjectFactory\\.get\\(\\)\\.registerNamespace\\('([\\w._]+)',");
+  private static final Pattern NAMESPACE_PATTERN_WITHOUT_CLASS_REFERENCE = Pattern.compile("window\\.([\\w.]+)\\s*=\\s*Object\\.assign\\(window\\.");
+  private static final Pattern NAMESPACE_PATTERN_WITH_CLASS_REFERENCE = Pattern.compile("ObjectFactory\\.get\\(\\)\\.registerNamespace\\('([\\w.]+)',");
 
   private final INodeModule m_nodeModule;
   private final IES6Class m_widgetClass;

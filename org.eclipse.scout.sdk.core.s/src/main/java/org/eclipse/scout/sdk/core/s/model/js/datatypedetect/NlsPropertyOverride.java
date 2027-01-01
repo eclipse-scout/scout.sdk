@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2023 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2027 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -24,12 +24,14 @@ import org.eclipse.scout.sdk.core.typescript.model.api.IDataType;
  * <pre>
  * this.resolveTextKeys(['propertyName1', 'propertyName2']);
  * or
+ * this._resolveTextKeys(['propertyName1', 'propertyName2']);
+ * or
  * texts.resolveTextProperty(this, 'propertyName');
  * </pre>
  */
 public class NlsPropertyOverride extends AbstractStringArrayMethodCallOverride {
 
-  public static final Pattern REGEX_NLS_KEYS = Pattern.compile(PROPERTY_TYPE_METHOD_REGEX_PREFIX + ScoutJsCoreConstants.FUNCTION_NAME_RESOLVE_TEXT_KEYS + PROPERTY_TYPE_METHOD_REGEX_SUFFIX);
+  public static final Pattern REGEX_NLS_KEYS = Pattern.compile(PROPERTY_TYPE_METHOD_REGEX_PREFIX + "_?" + ScoutJsCoreConstants.FUNCTION_NAME_RESOLVE_TEXT_KEYS + PROPERTY_TYPE_METHOD_REGEX_SUFFIX);
   public static final Pattern REGEX_NLS_PROPERTY = Pattern.compile("\\." + ScoutJsCoreConstants.FUNCTION_NAME_RESOLVE_TEXT_PROPERTY + "\\(this\\s*,\\s*'([^']+)'");
 
   private final IDataType m_stringType;

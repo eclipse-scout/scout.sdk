@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2023 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2027 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -22,7 +22,7 @@ import org.eclipse.scout.sdk.core.util.visitor.TreeVisitResult;
 
 /**
  * An {@link IDataTypeVisitor} that steps into known @eclipse-scout/core data types (e.g. "ObjectOrChildModel",
- * "ChildModelOf", "ObjectOrModel", "FullModelOf", "ModelOf", "InitModelOf", "StatusOrModel" or "LookupCallOrModel").
+ * "ChildModelOf", "ObjectOrModel", "FullModelOf", "ModelOf", "InitModelOf", "ObjectOrType", "StatusOrModel" or "LookupCallOrModel").
  * For such types it directly steps into the targeted original type instead.
  */
 public class ScoutJsCoreDataTypesUnwrapVisitor implements IDataTypeVisitor {
@@ -66,7 +66,7 @@ public class ScoutJsCoreDataTypesUnwrapVisitor implements IDataTypeVisitor {
     }
 
     var className = rawClass.name();
-    if (ScoutJsCoreConstants.CLASS_NAMES_MODEL_TYPES.contains(className)) {
+    if (ScoutJsCoreConstants.CLASS_NAMES_MODEL_TYPES.contains(className) || ScoutJsCoreConstants.CLASS_NAME_OBJECT_OR_TYPE.equals(className)) {
       return clazz
           .typeArguments()
           .findFirst();

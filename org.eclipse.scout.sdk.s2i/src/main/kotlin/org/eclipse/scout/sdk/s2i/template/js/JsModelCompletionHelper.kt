@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2027 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -156,7 +156,10 @@ object JsModelCompletionHelper {
         modelElement.tailText()?.let { result = result.withTailText(it, true) }
         modelElement.typeText()?.let { result = result.withTypeText(it, true) }
 
-        val isTemplateRequired = completionInfo.isPropertyNameCompletion || (completionInfo.propertyName != ScoutJsCoreConstants.PROPERTY_NAME_OBJECT_TYPE && modelElement.property().type().isChildModelSupported)
+        val isTemplateRequired = completionInfo.isPropertyNameCompletion || (
+                completionInfo.propertyName != ScoutJsCoreConstants.PROPERTY_NAME_OBJECT_TYPE
+                        && modelElement is JsObjectValueLookupElement
+                        && modelElement.property().type().isChildModelSupported)
         if (isTemplateRequired) {
             result = result.withInsertHandler { context, _ -> startTemplate(context.editor, completionInfo.searchPrefix, buildPropertyTemplate(modelElement, completionInfo)) }
             result.putUserData(CodeCompletionHandlerBase.DIRECT_INSERTION, true)
@@ -223,6 +226,8 @@ object JsModelCompletionHelper {
     private fun buildPropertyValueSource(selectedElement: ScoutJsModelLookupElement, completionInfo: JsModelCompletionInfo): String {
         val property = selectedElement.property()
         val propertyType = property.type()
+        // for a union the simple values are preferred unless an object has been selected
+        val isChildModel = propertyType.isChildModelSupported && (selectedElement is JsObjectValueLookupElement || (!propertyType.isBoolean && !propertyType.isEnumLike))
 
         // wrappings
         val valueSrc = WrappingStringBuilder()
@@ -237,16 +242,16 @@ object JsModelCompletionHelper {
                     TranslationPatterns.JsModelTextKeyPattern.MODEL_TEXT_KEY_SUFFIX
                 )
             }
-        } else if (propertyType.isChildModelSupported) {
+        } else if (isChildModel) {
             valueSrc.appendWrapping("{", "}")
         }
 
         // property value
         val value = when {
-            propertyType.isBoolean -> BOOL_VARIABLE_SRC
+            isChildModel -> buildModelPropertyValueSource(selectedElement, completionInfo)
             propertyType.subType() == ScoutJsPropertySubType.TEXT_KEY || property.isObjectType || propertyType.isEnumLike -> COMPLETE_VARIABLE_SRC
-            propertyType.isChildModelSupported -> buildModelPropertyValueSource(selectedElement, completionInfo)
-            propertyType.isClassType -> COMPLETE_VARIABLE_SRC // e.g. for class references (like lookupCall). Must be after isChildModelSupported
+            propertyType.isBoolean -> BOOL_VARIABLE_SRC
+            propertyType.isClassType -> COMPLETE_VARIABLE_SRC // e.g. for class references (like lookupCall). Must be after isChildModel
             else -> TEXT_VARIABLE_SRC
         }
         valueSrc.append(value)

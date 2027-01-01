@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2027 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -36,6 +36,25 @@ import java.util.concurrent.TimeoutException
 
 class JsModelManagerTest : AbstractTestCaseWithRunningClasspathModule() {
 
+    private companion object {
+        const val WIDGET_SOURCE = """
+            export class Widget {
+              static State = {
+                OPEN: 1
+              };
+              constructor() {
+                this.text = null;
+              }
+              _init() {
+                this.resolveTextKeys(['text']);
+              }
+              render() {
+                this.title = 'a';
+              }
+            }
+            """
+    }
+
     private lateinit var m_moduleDir: Path
 
     override fun setUp() {
@@ -44,11 +63,34 @@ class JsModelManagerTest : AbstractTestCaseWithRunningClasspathModule() {
         Files.writeString(m_moduleDir.resolve("package.json"), """{"name": "test", "version": "1.0.0", "main": "src/index.js"}""")
         Files.createDirectories(m_moduleDir.resolve("src"))
         Files.writeString(m_moduleDir.resolve("src/index.js"), "export class First {}\nexport class Second {}\n")
+        Files.writeString(m_moduleDir.resolve("src/Widget.js"), WIDGET_SOURCE)
         refreshTempDir(myFixture)
         project.getService(JsModelManager::class.java)
     }
 
     fun testUnsavedTopLevelRemoval() = assertModuleRemovedBy { editDocument("src/index.js", "export class Second {}\n", "", false) }
+
+    fun testConstructorChange() {
+        assertModuleRemovedBy { editWidget("this.text = null;", "this.text = null;\nthis.label = null;") }
+        assertModuleRemovedBy { editWidget("this.label = null;", "this.label = 'a';") }
+        assertModuleRemovedBy { editWidget("this.label = 'a';", "") }
+    }
+
+    fun testEnumChange() {
+        assertModuleRemovedBy { editWidget("OPEN: 1", "OPEN: 1,\nCLOSED: 2") }
+        assertModuleRemovedBy { editWidget("CLOSED: 2", "CLOSED: 3") }
+    }
+
+    fun testTextKeyChange() = assertModuleRemovedBy { editWidget("['text']", "['text', 'label']") }
+
+    fun testOtherChangesAreIgnored() {
+        val module = nodeModule()
+        editWidget("this.title = 'a';", "this.title = 'b';\nthis.other = {a: 1};")
+        editWidget("  constructor", "\n\n  constructor")
+        editWidget("this.text = null;", "this.text = null; // comment")
+        processBufferedEvents()
+        assertSame(module, nodeModule())
+    }
 
     fun testPackageJsonSaved() = assertModuleRemovedBy { editDocument("package.json", "1.0.0", "1.0.1", true) }
 
@@ -144,6 +186,8 @@ class JsModelManagerTest : AbstractTestCaseWithRunningClasspathModule() {
     }
 
     private fun nodeModule() = NodeModulesProvider.createNodeModule(m_moduleDir, project).orElseThrow()
+
+    private fun editWidget(old: String, new: String) = editDocument("src/Widget.js", old, new, false)
 
     @Suppress("UsePropertyAccessSyntax")
     private fun editDocument(path: String, old: String, new: String, save: Boolean) {

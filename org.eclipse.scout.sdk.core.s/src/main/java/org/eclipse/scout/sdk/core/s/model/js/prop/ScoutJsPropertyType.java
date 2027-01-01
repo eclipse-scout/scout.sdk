@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2027 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -154,6 +154,10 @@ public class ScoutJsPropertyType {
       // no child model for LookupCalls: use reference to existing class instead
       return TreeVisitResult.SKIP_SUBTREE;
     }
+    if (ScoutJsCoreConstants.CLASS_NAME_OBJECT_OR_TYPE.equals(name)) {
+      // only instances or class references are allowed
+      return TreeVisitResult.SKIP_SUBTREE;
+    }
     if (DATA_TYPE_NAMES_SUPPORTING_CHILD_MODELS.contains(name)) {
       // supports child models
       return TreeVisitResult.TERMINATE;
@@ -189,9 +193,9 @@ public class ScoutJsPropertyType {
 
   /**
    * @param activeIntersections
-   *          The intersections currently evaluated.
+   *     The intersections currently evaluated.
    * @return The properties of the given type or an empty {@link Optional} if it only consists of references to active
-   *         intersections. Such a type does not restrict the properties of the intersection it is part of.
+   * intersections. Such a type does not restrict the properties of the intersection it is part of.
    */
   private static Optional<Map<String, ScoutJsProperty>> collectPossibleProperties(IDataType type, ScoutJsModel model, Set<IDataType> activeIntersections) {
     var collector = new LinkedHashMap<String, ScoutJsProperty>();
@@ -297,10 +301,23 @@ public class ScoutJsPropertyType {
   }
 
   /**
-   * @return {@code true} if this is a boolean data type.
+   * @return {@code true} if this is a boolean data type or a union containing it (e.g. {@code boolean | Record<string, boolean>}).
+   * A union may allow other values as well.
    */
   public boolean isBoolean() {
-    return TypeScriptTypes._boolean.equals(dataTypeName());
+    if (!isUnion()) {
+      return TypeScriptTypes._boolean.equals(dataTypeName());
+    }
+    return m_dataType.childTypes()
+        .filter(type -> type.constantValue().isEmpty()) // a constant only allows one of the values, e.g. true | 'auto'
+        .anyMatch(type -> TypeScriptTypes._boolean.equals(type.name()));
+  }
+
+  /**
+   * @return {@code true} if this data type is a union and therefore might allow different kinds of values.
+   */
+  public boolean isUnion() {
+    return m_dataType != null && m_dataType.flavor() == DataTypeFlavor.Union;
   }
 
   /**

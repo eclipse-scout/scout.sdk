@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2027 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -10,12 +10,11 @@
 package org.eclipse.scout.sdk.s2i.model.js
 
 import com.intellij.lang.ecmascript6.psi.ES6ImportDeclaration
-import com.intellij.lang.javascript.JSTokenTypes
+import com.intellij.lang.javascript.DialectDetector
 import com.intellij.lang.javascript.library.JSLibraryManager
 import com.intellij.lang.javascript.library.JSLibraryManager.JSLibraryManagerChangeListener
 import com.intellij.lang.javascript.psi.JSElement
 import com.intellij.lang.javascript.psi.JSFunction
-import com.intellij.lang.javascript.psi.JSObjectLiteralExpression
 import com.intellij.openapi.Disposable
 import com.intellij.openapi.components.Service
 import com.intellij.openapi.components.service
@@ -29,9 +28,9 @@ import com.intellij.openapi.vfs.VirtualFileManager
 import com.intellij.openapi.vfs.newvfs.events.*
 import com.intellij.psi.*
 import com.intellij.psi.util.PsiTreeUtil
-import com.intellij.psi.util.PsiUtilCore
 import com.intellij.util.concurrency.AppExecutorUtil
 import org.eclipse.scout.sdk.core.log.SdkLog
+import org.eclipse.scout.sdk.core.s.model.js.ScoutJsCoreConstants
 import org.eclipse.scout.sdk.core.s.model.js.ScoutJsModels
 import org.eclipse.scout.sdk.core.typescript.model.api.INodeModule
 import org.eclipse.scout.sdk.core.typescript.model.api.IPackageJson
@@ -201,16 +200,26 @@ class JsModelManager(val project: Project) : NodeModulesProviderSpi, Disposable 
             submit(event.child.containingFile)
         }
 
+        /**
+         * @return `true` if the [element] might influence the model: Everything except imports, whitespaces and functions not evaluated by the model.
+         */
         private fun isRelevant(element: PsiElement): Boolean {
             try {
                 // do not use element.language.isKindOf here as it mighty throw NPE for some languages (e.g. XML)
-                return (PsiUtilCore.getElementType(element) == JSTokenTypes.IDENTIFIER || element is JSElement)
-                        && PsiTreeUtil.getNonStrictParentOfType(element, JSFunction::class.java, JSObjectLiteralExpression::class.java, ES6ImportDeclaration::class.java) == null // skips PsiWhiteSpace, but does not skip e.g. identifiers (like class names)
+                if (element is PsiWhiteSpace || (element !is JSElement && (element is PsiComment || element.parent !is JSElement))) return false
+                if (PsiTreeUtil.getNonStrictParentOfType(element, ES6ImportDeclaration::class.java) != null) return false
+                val function = PsiTreeUtil.getTopmostParentOfType(element, JSFunction::class.java) ?: element as? JSFunction
+                return function == null || isEvaluatedByModel(function)
             } catch (e: Exception) {
                 SdkLog.warning("Failed to check element: {}", element, e)
                 return false
             }
         }
+
+        /**
+         * @return `true` for functions declaring text keys and for JavaScript constructors declaring fields.
+         */
+        private fun isEvaluatedByModel(function: JSFunction) = function.name == ScoutJsCoreConstants.FUNCTION_NAME_INIT || (function.isConstructor && !DialectDetector.isTypeScript(function))
 
         private fun submit(file: PsiFile?) {
             if (file == null || !file.isPhysical) return

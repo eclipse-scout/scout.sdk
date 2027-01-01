@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2027 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -21,6 +21,7 @@ import com.intellij.lang.javascript.psi.types.*
 import com.intellij.lang.javascript.psi.types.evaluable.JSEvaluableOnlyType
 import com.intellij.lang.javascript.psi.types.primitives.JSNullType
 import com.intellij.lang.javascript.psi.types.primitives.JSUndefinedType
+import com.intellij.openapi.util.RecursionManager
 import org.eclipse.scout.sdk.core.typescript.model.api.IConstantValue
 import org.eclipse.scout.sdk.core.typescript.model.spi.DataTypeSpi
 import org.eclipse.scout.sdk.core.typescript.model.spi.ES6ClassSpi
@@ -93,11 +94,22 @@ object DataTypeSpiUtils {
                 ?.let { module.nodeElementFactory().createConstantValueDataType(it) }
                 ?.let { return it }
         }
+        if (type is JSGenericParameterType) {
+            constraintDataType(type, module)?.let { return it }
+        }
         if (type is JSUtilType) return module.nodeElementFactory().createJavaScriptType(type)
 
         resolveAsReferencedType(type, module)?.let { return it }
 
         return module.nodeElementFactory().createJavaScriptType(type)
+    }
+
+    /**
+     * @return The data type of the constraint of the type parameter (e.g. Widget for `TBody extends Widget`) or `null` if there is no constraint or if the constraint uses the type parameter itself.
+     */
+    private fun constraintDataType(typeParameter: JSGenericParameterType, module: IdeaNodeModule): DataTypeSpi? {
+        val constraint = typeParameter.constraintType ?: return null
+        return RecursionManager.doPreventingRecursion(typeParameter.genericId, false) { createDataType(constraint, module) }
     }
 
     private fun resolveAsReferencedType(type: JSType, module: IdeaNodeModule): DataTypeSpi? {
