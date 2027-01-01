@@ -1,0 +1,516 @@
+////
+Copyright (c) 2010, 2027 BSI Business Systems Integration AG
+
+This program and the accompanying materials are made
+available under the terms of the Eclipse Public License 2.0
+which is available at https://www.eclipse.org/legal/epl-2.0/
+
+AI Disclosure: This file was partially AI-generated.
+The AI-generated portions are made available under CC0-1.0
+and not subject to the project's licence.
+
+SPDX-License-Identifier: EPL-2.0 and CC0-1.0
+////
+:doctype: article
+:author: Scout Team
+:email: scout-dev@eclipse.org
+:revnumber: {project-version}
+ifndef::finaldoc[]
+include::_initDoc.adoc[]
+endif::finaldoc[]
+
+= Eclipse Scout: Scout JS Model
+
+== Introduction
+
+Widgets of a Scout JS application are described by object literals, the so-called _models_:
+
+[source,typescript,opts=novalidate]
+.Example model of a form.
+----
+export default (): FormModel => ({
+  objectType: Form,
+  title: '${textKey:Person}',
+  rootGroupBox: {
+    objectType: GroupBox,
+    fields: [{
+      id: 'NameField',
+      objectType: StringField,
+      labelPosition: FormField.LabelPosition.TOP,
+      maxLength: 100
+    }]
+  }
+});
+----
+
+To support the developer while writing such models, the SDK must know which object types exist, which properties they have and which values are possible.
+This knowledge is the _Scout JS model_ of the SDK, represented by the class `ScoutJsModel`.
+It is computed from the source code of the Scout runtime modules.
+Nothing is hard-coded per widget, so the widgets of a project are supported the same way as the ones of Scout.
+
+This document explains how the Scout JS model is built, how it is kept up to date and which features of the IntelliJ plugin are based on it.
+For an overview of all modules see the xref:index.adoc[SDK Technical Documentation].
+
+=== Terms
+
+The word _model_ has several meanings:
+
+Scout JS model::
+The model of the SDK: all Scout objects and enums of a Node module.
+Model interface::
+The TypeScript interface describing the properties of a widget, e.g. `StringFieldModel`.
+The widget refers to it with `declare model: StringFieldModel`.
+Model (literal)::
+The object literal written by the developer, as in the example above.
+Child model::
+An object literal nested in another one as value of a property, e.g. the value of `rootGroupBox`.
+
+== Architecture
+
+The model consists of three layers as shown in <<img-js-model-overview>>.
+
+[#img-js-model-overview]
+.Layers of the Scout JS model.
+plantuml::{pumldir}/js-model-overview.puml[format=svg,alt=Layers of the JS model]
+
+* Blue, `core.typescript`: represents the source code: classes, fields, functions and data types.
+It knows nothing about Scout.
+* Orange, `core.s`: interprets the source code: Scout objects, their properties and the possible values.
+It knows nothing about the IDE.
+* Green, `s2i`: provides the parsed source code to the other layers and uses the model for the features of the IDE.
+
+The layers `core.typescript` and `core.s` contain no parser.
+The classes of the SPI are implemented in `s2i` based on the PSI, the syntax tree of IntelliJ.
+The model is therefore only available in IntelliJ and in tests (see <<Testing>>).
+
+[#source-code-layer]
+== Source Code Layer
+
+The source code is accessed using the interfaces in the package `org.eclipse.scout.sdk.core.typescript.model.api`.
+
+[#img-js-model-typescript]
+.The most important interfaces of `core.typescript`.
+plantuml::{pumldir}/js-model-typescript.puml[format=svg,alt=Interfaces of core.typescript]
+
+[cols="2,5"]
+.Interfaces of the source code layer
+|===
+|Interface |Responsibility
+
+|`INodeModule`
+|A Node module with all its elements.
+Extensions can be attached to it using `computeExtensionIfAbsent()`.
+
+|`IPackageJson`
+|The `package.json` of a module.
+`dependencies()` returns the modules it depends on.
+
+|`IES6Class`
+|A class, interface, enum or type alias.
+`supers()` returns all super classes and interfaces, from the closest to the most distant one.
+
+|`IField`, `IVariable`
+|A field of a class or a variable with its data type and, if known, its constant value.
+
+|`IFunction`
+|A function with its source.
+
+|`IDataType`
+|A data type.
+Arrays, unions and intersections have a corresponding `flavor()` and consist of `childTypes()`.
+`visit()` visits a type with all its child types.
+|===
+
+Each of these interfaces has a counterpart in the package `org.eclipse.scout.sdk.core.typescript.model.spi`, e.g. `ES6ClassSpi` for `IES6Class`.
+The API adds convenience functions and queries, the SPI provides the data.
+
+The entry point is the class `NodeModulesProvider`.
+It delegates to the `NodeModulesProviderSpi` registered for a context.
+In IntelliJ the context is the project, in tests any object.
+
+=== Implementation in IntelliJ
+
+The classes are in the package `org.eclipse.scout.sdk.s2i.model.typescript`.
+
+[cols="2,5"]
+.Classes implementing the SPI
+|===
+|Class |Responsibility
+
+|`IdeaNodeModules`
+|Holds all modules of a project and finds the module containing a PSI element.
+Resolves references to elements in other modules.
+
+|`IdeaNodeModule`
+|Finds the elements of a module: the exports of its main file and all other exported elements below the source folder.
+
+|`IdeaNodeElementFactory`
+|Creates the SPI objects.
+There is only one instance for each PSI element.
+
+|`IdeaJavaScriptClass`
+|A JavaScript or TypeScript class, interface, enum or type alias.
+
+|`IdeaJavaScriptField`
+|A declared field.
+
+|`IdeaJavaScriptAssignmentExpressionAsField`
+|A field defined by an assignment in the constructor, e.g. `this.maxLength = 4000`.
+
+|`DataTypeSpiUtils`
+|Converts the types of IntelliJ to data types.
+A type parameter is replaced by its constraint: `TBody extends Widget` becomes `Widget`.
+
+|`FieldSpiUtils`
+|Collects the fields of a class.
+If a field is both declared and assigned, the more specific data type is used.
+|===
+
+== Scout Layer
+
+The Scout layer is located in the package `org.eclipse.scout.sdk.core.s.model.js`.
+<<img-js-model-classes>> shows its classes.
+
+[#img-js-model-classes]
+.Classes of the Scout JS model.
+plantuml::{pumldir}/js-model-classes.puml[format=svg,alt=Classes of the Scout JS model]
+
+<<source-scout-js-model>> shows how these classes work together.
+
+[#source-scout-js-model]
+[source,java,indent=0]
+.Example how to compute the possible values of a property.
+----
+include::{codedir}/ScoutJsModelSample.java[tags=scoutJsModelSample]
+----
+
+<1> Gets or creates the model of the Node module in the directory.
+The result is empty if the module does not depend on `@eclipse-scout/core`.
+<2> The `objectType` as it is used in a model.
+Objects of other modules have a namespace, e.g. `myproject.MyField`.
+<3> By default, a query only returns the elements of the module itself.
+<4> `labelPosition` is declared in the `FormFieldModel`.
+<5> The model passed is the scope in which the values must be accessible.
+The names returned are e.g. `FormField.LabelPosition.TOP`.
+
+=== Model
+
+There is one `ScoutJsModel` for each Node module that is or depends on `@eclipse-scout/core`.
+It is stored as extension of its `INodeModule`.
+Therefore, it has the same lifetime and needs no cache of its own.
+
+Almost everything is computed lazily on first access and then kept in a `FinalValue`: the objects, the enums, the properties of an object and their types.
+
+`supportsClassReference()` returns if the Scout version in use supports classes as `objectType` (`objectType: StringField`) or only strings (`objectType: 'StringField'`).
+
+=== Scout Objects
+
+A class that can be used as `objectType` is a Scout object.
+How its properties are found depends on the language:
+
+[cols="1,3,3"]
+.Properties of Scout objects
+|===
+| |TypeScript (`TypeScriptScoutObject`) |JavaScript (`JavaScriptScoutObject`)
+
+|Source
+|Fields of the model interface.
+If the class has no own `declare model`, the fields of the class itself.
+|Fields of the class, mainly the assignments in the constructor.
+
+|Ignored classes
+|Enums and type aliases.
+|Classes whose name ends with `Adapter` or `Model`.
+
+|Ignored fields
+|Static fields, `eventMap`, `events`, `self` and `widgetMap`.
+|Static fields and constants in upper case.
+|===
+
+Fields starting with `_` or `$`, fields with a jQuery type and some internal fields of the Scout core (see `ScoutJsCoreConstants#getExcludedProperties`) are ignored for both languages.
+
+IMPORTANT: The model interface is the contract of a TypeScript widget.
+If a property is missing or has an imprecise type in the completion, check first if the widget has the correct `declare model` and if the type in the model interface is correct.
+
+`IScoutJsObject#properties()` only returns the properties declared by the object itself.
+`findProperties().withSupers(true)` (`ScoutJsPropertyQuery`) adds the ones of the super classes and interfaces.
+If a property is declared several times, the declaration closest to the object is used.
+This way a subclass can narrow a type: for a page, `childNodes` of the `PageModel` is used and not the one of the `TreeNodeModel`.
+
+=== Data Types of Properties
+
+The type of a property (`ScoutJsPropertyType`) is the data type declared in the source code, unless one of the overrides in the package `datatypedetect` knows better.
+The `PropertyDataTypeDetector` asks them in the order shown in the table, and the first match is used.
+
+[cols="3,4,2"]
+.Overrides for data types
+|===
+|Class |Applies to |Result
+
+|`PreserveOnPropertyChangeOverride` +
+(JavaScript only)
+|Properties in `this._addPreserveOnPropertyChangeProperties([...])` in the constructor
+|`string`, the id of another widget
+
+|`WidgetPropertyOverride` +
+(JavaScript only)
+|Properties in `this._addWidgetProperties([...])` in the constructor
+|`Widget`
+
+|`NlsPropertyOverride`
+|Properties in `this.resolveTextKeys([...])`, `this._resolveTextKeys([...])` or `texts.resolveTextProperty(this, '...')` in the function `_init`
+|`string` with the sub-type `TEXT_KEY`
+
+|`KnownStringPropertiesOverride`
+|`id` of the objects in `@eclipse-scout/core`
+|`string`
+|===
+
+The first two are not used for TypeScript because there the model interface already contains the correct type.
+
+Scout uses helper types to describe what a property accepts.
+`ScoutJsCoreDataTypesUnwrapVisitor` replaces them with the actual type:
+
+[cols="3,2,3"]
+.Helper types of Scout
+|===
+|Type |Treated as |Child model allowed
+
+|`ObjectOrChildModel<X>`, `ObjectOrModel<X>`, `ChildModelOf<X>`, `ModelOf<X>`, `FullModelOf<X>`, `InitModelOf<X>`
+|`X`
+|yes
+
+|`StatusOrModel`
+|`Status`
+|yes
+
+|`ObjectOrType<X>`
+|`X`
+|no, only an instance or a class
+
+|`LookupCallOrModel<X>`
+|`LookupCall`
+|no, usually a reference to an existing class
+|===
+
+`isChildModelSupported()` decides if a value is completed as nested object literal or as reference.
+Besides the types above, it accepts `Widget`, `GridData` and `Status`.
+
+=== Enums
+
+Scout enums can be written in different ways.
+Each way has its own implementation of `IScoutJsEnum` in the package `enums`:
+
+[cols="3,5"]
+.Supported enums
+|===
+|Class |Example
+
+|`VariableScoutEnum`
+|`static LabelPosition = {DEFAULT: 0, LEFT: 1};` in a class, or a constant with an object literal.
+In TypeScript, a type alias with `EnumObject` is necessary in addition (see next row).
+
+|`ES6ClassTypeAliasScoutEnum`
+|`type FormFieldLabelPosition = EnumObject<typeof FormField.LabelPosition>` or `type Alignment = -1 \| 0 \| 1`
+
+|`ES6ClassEnumScoutEnum`
+|`enum LogLevel {DEBUG, INFO}`
+
+|`ConstantValueUnionScoutEnum`
+|`orientation: 'top' \| 'bottom'`, directly in the declaration of a property
+|===
+
+=== Possible Values
+
+`ScoutJsProperty#computePossibleValues` returns the values for a property.
+They depend on the data type:
+
+* Boolean: `true` and `false`.
+* Enum: the constants of all matching enums.
+* Otherwise: all Scout objects that can be assigned to the data type, except interfaces and abstract classes.
+Objects of other modules are only returned if they are exported.
+
+For a union like `boolean | SomeEnum`, the values of all its parts are returned.
+
+The values are instances of `IScoutJsPropertyValue`, with an own implementation for each kind: `ScoutJsBooleanPropertyValue`, `ScoutJsEnumPropertyValue`, `ScoutJsConstantValuePropertyValue` and `ScoutJsObjectPropertyValue`.
+
+== Lifecycle in IntelliJ
+
+Creating the model of a large project takes some time because many files must be parsed.
+It is therefore kept in memory and only recomputed for the modules affected by a change.
+
+The project service `JsModelManager` is responsible for this.
+It registers itself as `NodeModulesProviderSpi` for the project and provides the access for all features:
+
+* `getOrCreateScoutJsModel()`: the Scout JS model of an IntelliJ module.
+* `getOrCreateNodeModule()`: the Node module of an IntelliJ module.
+* `getOrCreateNodeModuleAfterBufferedEvents()`: as before, but waits until all previous changes are processed.
+Used if the result must be up to date, e.g. to generate source code.
+
+When a project is opened, `JsModelCacheStartup` creates the models in the background so that the first completion is fast.
+
+[#img-js-model-update]
+.Update of the model after a change.
+plantuml::{pumldir}/js-model-update.puml[format=svg,alt=Update of the model]
+
+Changes are detected by three listeners in `JsModelManager`:
+
+[cols="2,5"]
+.Listeners
+|===
+|Listener |Changes
+
+|`PsiListener`
+|Changes in the editor.
+Most changes in the body of a function do not influence the model and are ignored.
+Exceptions are constructors in JavaScript, which define the fields, and the function `_init`, which declares the text keys.
+Imports, whitespace and comments are ignored as well.
+
+|`ExternalChangeListener`
+|Files changed outside the IDE (e.g. by Git), changes of a `package.json`, and files or directories that were created, moved, renamed or deleted.
+
+|`JSLibraryChangeListener`
+|Changes of the JavaScript libraries.
+Removes all modules.
+|===
+
+NOTE: Models written as function, e.g. `export default () => ({...})`, are ignored by the `PsiListener`.
+Typing in a model does not remove anything from the cache.
+
+Rules for using the model:
+
+* A read action is required, and the indexes must be available.
+* Do not store elements of the model in fields of long-living objects.
+They may refer to PSI elements that are no longer valid.
+* Never swallow exceptions used for the control flow, e.g. `ProcessCanceledException`.
+`JsModelManager#handleJsModelLoadError` rethrows them and logs all others.
+
+== Features in IntelliJ
+
+The features for models are located in the package `org.eclipse.scout.sdk.s2i.template.js` and are registered in `withJavaScript.xml`.
+
+[#img-js-model-features]
+.Classes of the IDE features and how they find properties.
+plantuml::{pumldir}/js-model-features.puml[format=svg,alt=Features using the model]
+
+=== Two Ways to Find a Property
+
+There are two ways to get from a property in an object literal to its declaration:
+
+`JsModelCompletionInfo`::
+Uses the Scout JS model.
+It supports JavaScript and TypeScript, as well as objects without `objectType`, whose type is given by the property containing them (e.g. `gridDataHints`).
+`JsModelObject`::
+Directly uses the PSI: it resolves the `objectType` to the class and its `declare model` to the model interface.
+The Scout JS model is only necessary if the `objectType` is a string.
+It is limited to TypeScript classes.
+
+Completion needs all properties with their types and values and uses the first one.
+Inspection, gutter icons and navigation only need the declaration of a single property, but they are executed for many properties while a file is being edited.
+They use `JsModelObject`, which needs no precomputed model for class references.
+Navigation and gutter icons fall back to the Scout JS model if `JsModelObject` is not applicable.
+
+A property is a field or accessor of the class, or any member of the model interface.
+Methods and static members of a class are no properties.
+
+=== Completion
+
+`JsModelNameCompletionContributor` suggests the properties, `JsModelValueCompletionContributor` the values.
+<<img-js-model-completion>> shows the steps for a value.
+
+[#img-js-model-completion]
+.Sequence of the completion of a value.
+plantuml::{pumldir}/js-model-completion.puml[format=svg,alt=Sequence of the code completion]
+
+If a suggestion is selected, `JsModelCompletionHelper` inserts a live template.
+Its content depends on the type of the property, e.g. quotes for strings, `${textKey:...}` for text keys or an object literal with `id` and `objectType` for child models.
+Missing imports are added with `ES6ImportUtils`.
+
+=== Navigation, Usages and Rename
+
+`JsModelPropertyReference` refers from a property in a model to its declaration.
+It is used by the following classes:
+
+[cols="3,5"]
+.Classes using the reference
+|===
+|Class |Feature
+
+|`JsModelPropertyTargetHandler`
+|Go to declaration.
+It also changes the target element at the caret, so that find usages and rename are executed for the declaration.
+
+|`JsModelPropertyReferencesSearch`
+|Finds the usages of a declaration in models.
+It uses the word index of the IDE to find the candidates.
+Rename is based on this search.
+
+|`JsModelPropertyDocumentationProvider`
+|Shows the JSDoc of the declaration.
+|===
+
+These classes are necessary because the `WidgetModel` of Scout has an index signature (`[property: string]: any`) to allow custom properties.
+For IntelliJ every property name is valid, so it does not find the actual declaration in many cases.
+
+NOTE: The reference is deliberately not registered as `PsiReferenceContributor`.
+IntelliJ would then show all usages in the models as implementations of the declaration.
+
+=== Gutter Icon
+
+`JsModelPropertyLineMarkerProvider` shows an icon next to the properties of a model to navigate to the field of the widget.
+Go to declaration leads to the model interface (`TableModel.columns`), the icon to the class (`Table.columns`).
+
+=== Inspection
+
+`UnknownJsModelPropertyInspection` reports properties which are neither declared in the model interface nor in the class, e.g. because of a typo.
+Due to the index signature, TypeScript does not report them.
+
+To prevent wrong warnings, an object is only checked if
+
+* its `objectType` is a TypeScript class with a model interface, and
+* all super classes and interfaces are known.
+
+Custom properties can be added to the ignored properties of the inspection using the quick fix.
+
+=== WidgetMaps
+
+The generation of WidgetMaps and ColumnMaps (`org.eclipse.scout.sdk.core.s.widgetmap` and `org.eclipse.scout.sdk.s2i.widgetmap`) uses the Scout JS model to find the class for an `objectType` given as string and to get the namespace of a module.
+The ids and object types themselves are read from the object literals using the source code layer.
+
+== Testing
+
+[cols="3,5"]
+.Tests of the Scout JS model
+|===
+|Test |Content
+
+|`ScoutJsModelTest`, `ScoutJsPropertyTypeTest`
+|Tests of the Scout layer without IDE.
+`@ExtendWithNodeModules` creates Node modules from XML files, `TestingNodeElementFactorySpi` creates single elements.
+
+|`ScoutJsCoreConstantsTest`
+|Checks that the classes, functions and properties in `ScoutJsCoreConstants` exist in `@eclipse-scout/core`.
+
+|`JsModelPropertyTypeTest`
+|Data types and possible values computed from real TypeScript sources.
+
+|`AbstractJsModelCompletionContributorTest` and its subclasses
+|Completion in modules with different dependencies.
+
+|`AbstractJsModelPropertyTest` and its subclasses
+|Navigation, usages, rename, gutter icon and inspection.
+
+|`JsModelManagerTest`
+|Changes that must or must not remove a module from the cache.
+|===
+
+== Known Limitations
+
+* The type argument of an `objectType` is not evaluated.
+For `objectType: Group<TileGrid>`, all widgets are suggested for `body`, as defined by the constraint of the type parameter.
+* If the super class is the result of a function (`class A extends withSupport(B)`), the inherited properties are not known.
+* If a model interface extends an interface that does not belong to a super class of the widget, the properties of this interface are not suggested.
+* If a file declares an interface and also imports the model literal with the same name, `JsModelObject` may not find the model interface.
+The inspection then ignores these objects.
+* For shorthand properties (`{label}`), the navigation of IntelliJ is used.
+They are not found as usages of the declaration.

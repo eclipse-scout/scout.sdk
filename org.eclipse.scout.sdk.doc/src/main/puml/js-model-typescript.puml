@@ -1,0 +1,64 @@
+/'
+ ' Copyright (c) 2010, 2027 BSI Business Systems Integration AG
+ '
+ ' This program and the accompanying materials are made
+ ' available under the terms of the Eclipse Public License 2.0
+ ' which is available at https://www.eclipse.org/legal/epl-2.0/
+ '
+ ' AI Disclosure: This file was partially AI-generated.
+ ' The AI-generated portions are made available under CC0-1.0
+ ' and not subject to the project's licence.
+ '
+ ' SPDX-License-Identifier: EPL-2.0 and CC0-1.0
+ '/
+@startuml
+!include _diagramStyle.puml
+skinparam class {
+  BackgroundColor #bdd7ee
+  BorderColor #2f75b5
+}
+hide circle
+
+interface INodeElement {
+  name()
+  containingModule()
+  source()
+}
+interface INodeModule {
+  classes()
+  export(name)
+  computeExtensionIfAbsent()
+}
+interface IPackageJson {
+  dependencies()
+}
+interface IDataType {
+  flavor()
+  childTypes()
+  typeArguments()
+}
+interface IES6Class {
+  fields()
+  functions()
+  supers()
+  typeParameters()
+}
+interface IFunction
+interface IVariable {
+  dataType()
+  constantValue()
+}
+interface IField {
+  isOptional()
+}
+
+INodeElement <|-- INodeModule
+INodeElement <|-- IPackageJson
+INodeElement <|-- IDataType
+INodeElement <|-- IFunction
+INodeElement <|-- IVariable
+IDataType <|-- IES6Class
+IVariable <|-- IField
+IES6Class *-- "*" IField
+IES6Class *-- "*" IFunction
+@enduml

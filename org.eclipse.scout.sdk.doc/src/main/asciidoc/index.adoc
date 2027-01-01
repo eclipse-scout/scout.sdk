@@ -25,8 +25,8 @@ The Scout SDK currently offers plugins for https://www.eclipse.org/downloads/pac
 The code basically consists of two layers: An IDE independent part (modules named `core`) and IDE specific modules as shown in <<img-overview>>.
 
 [#img-overview]
-.Scout SDK module overview. The `org.eclipse.scout.sdk` prefix has been omitted.
-image::overview.svg[module overview]
+.Scout SDK module overview. The `org.eclipse.scout.sdk` prefix has been omitted. The color of an arrow is the one of the module having the dependency. Dashed arrows are dependencies only used in tests.
+plantuml::{pumldir}/overview.puml[format=svg,alt=Module overview]
 
 === Core Modules
 
@@ -36,7 +36,7 @@ Furthermore, various utility classes are provided to support common use cases (l
 This module contains no Scout specific or programming language specific code.
 
 There are additional core modules for Java and TypeScript source parsing and source creation.
-While the Java module contains all necessary code to parse Java source code (provided by `ecj`), the TypeScript module only contains a service provider interface definition (SPI) and requires an external parser which implements this interface.
+While the Java module contains all necessary code to parse Java source code (provided by `ecj`), the TypeScript module contains no parser: it defines a service provider interface (SPI) which must be implemented by an external parser.
 
 The `org.eclipse.scout.sdk.core.s` (please note the extra `s` at the end) introduces Scout specific classes, e.g. to create a FormData or Page (orange in <<img-overview>>).
 
@@ -57,8 +57,8 @@ This is not the case for the IntelliJ plugin for which all aspects are implement
 This section describes the architecture principles used by the Scout SDK.For illustration, it is explained with the IntelliJ plugin as example, but the concepts are the same for the Eclipse plugins.
 
 [#img-architecture]
-.Scout SDK architecture overview shown for the IntelliJ plugin. The concepts are the same for the Eclipse plugins except that it is divided into multiple modules as explained in <<IDE specific modules>>.
-image::architecture.svg[architecture]
+.Scout SDK architecture overview shown for the IntelliJ plugin. The concepts are the same for the Eclipse plugins except that it is divided into multiple modules as explained in <<IDE specific modules>>. White boxes are extension points, dashed arrows point to the extension point that is implemented.
+plantuml::{pumldir}/architecture.puml[format=svg,alt=Architecture]
 
 [#core-java]
 === core.java
@@ -93,7 +93,7 @@ Such an environment can be created by using the `JavaEnvironmentWithEcjBuilder` 
 ----
 include::{codedir}/PrintClasspathSample.java[tags=printRunningClassPath]
 ----
-<1> Creates a new `IJavaEnvironment` using the classpath of the running Java process (`RunningJavaEnvironmentFactory`) and calls `printRunningClasspath` with the created `IJavaEnvironment` closing it afterwards.
+<1> Creates a new `IJavaEnvironment` using the classpath of the running Java process (`RunningJavaEnvironmentFactory`) and calls `printRunningClasspath` with the created `IJavaEnvironment` closing it afterward.
 <2> Retrieves a Stream of `IClasspathEntry` from the `IJavaEnvironment`.
 <3> Prints the classpath entries using the default PATH delimiter.
 
@@ -474,7 +474,7 @@ An API definition holds all necessary information (like names of classes, method
 
 [#img-apidef]
 .UML diagram illustrating the core API definition classes and a sample Java API.
-image::apidef.png[API definition]
+plantuml::{pumldir}/apidef.puml[format=svg,alt=API definition]
 
 The main entry point to retrieve an API definition is the `org.eclipse.scout.sdk.core.java.apidef.Api` class.
 It allows to create a definition (`create` method) or to get the version of a specific API (`version` method).
@@ -533,9 +533,10 @@ An example is shown in <<source-generator-with-api>>.
 include::{codedir}/GeneratorWithApiSample.java[tags=generatorWithApi]
 ----
 
+[#core-typescript]
 === core.typescript
 
-The `core.typescript` module provide classes for two main topics:
+The `core.typescript` module provides classes for two main topics:
 
 . Parse TypeScript and JavaScript code into a model representation.
 . Build new TypeScript and JavaScript source code.
@@ -544,18 +545,29 @@ These two topics are explained in the next chapters.
 
 ==== Parsing
 
-The package `org.eclipse.scout.sdk.core.typescript.model` contains classes that represents JavaScript or TypeScript code as a parsed model.
-It contains no JavaScript or TypeScript parser itself.Parses are contributed using a service provider interface (SPI).
-Currently only one parser based on the WebStorm engine is available.
+The package `org.eclipse.scout.sdk.core.typescript.model` contains classes that represent JavaScript or TypeScript code as a parsed model.
+It contains no JavaScript or TypeScript parser itself.
+Parsers are contributed using a service provider interface (SPI): a `NodeModulesProviderSpi` is registered for a context (e.g. an IntelliJ project) using `NodeModulesProvider#registerProvider`.
+Currently only one parser based on the JavaScript plugin of IntelliJ is available.
 It is included in the Scout IntelliJ plugin (see <<s2i>>).
 As a consequence the parser is only available in a running IntelliJ instance and is therefore also not available for the Eclipse plugins.
 
-There are model classes available for the most important JavaScript or TypeScript elements (like classes, functions, variables).
+There are model classes available for the most important JavaScript or TypeScript elements:
+
+* `IES6Class`: A class, interface, enum or type alias.
+* `IField` and `IVariable`: A field of a class or a variable.
+* `IFunction`: A function.
+* `IDataType`: A data type, e.g. `string`, a class, an array or a union.
+* `IObjectLiteral` and `IConstantValue`: The value of a variable or property.
+
+As in the Java model, queries like `FieldQuery`, `SupersQuery` or `DependencyQuery` are used to search for elements.
+More details can be found in xref:js-model.adoc#source-code-layer[Scout JS Model].
 
 ===== Node Module
 
 The root element is the `INodeModule` class which represents a single Node module.
-It contains all other elements together with the `IPackageJson` that defines module.
+It contains all other elements together with the `IPackageJson` that defines the module.
+Use `NodeModulesProvider#createNodeModule` to get the module for a directory.
 
 ===== Object Literals
 
@@ -596,6 +608,17 @@ include::{codedir}/ObjectLiteralSample.java[tags=objectLiteralSample]
 <8> Reads the value as boolean throwing if it is no valid boolean.
 <9> Will print the value 'true'.
 
+==== Source Creation
+
+TypeScript source code is created with the same concepts as Java source code (see <<Source Builder>> and <<Generator>>):
+
+* Generators: `TypeGenerator` for classes, interfaces and object types, `FieldGenerator`, `TypeAliasGenerator` and `CompositeTypeGenerator` for unions, intersections and arrays.
+`toTypeScriptSource()` returns the resulting source.
+* Source builders: `TypeScriptSourceBuilder` and `NodeElementBuilder`.
+* Imports: `ES6ImportCollector` collects the imports necessary for the generated source and `ES6ImportValidator` resolves name conflicts by using an alias.
+
+There are only generators for the elements required by the SDK, e.g. to create WidgetMaps.
+
 === core.s
 
 The `org.eclipse.scout.sdk.core.s` module uses the concepts of the `core` module discussed in the previous chapter to create Scout specific elements:
@@ -633,10 +656,12 @@ Using the extensions e.g. the `core.s` module can execute Maven commands without
 The following extensions are currently available:
 
 * Logger: A logger strategy may be contributed by implementing `ISdkConsoleSpi` and activating it using `SdkConsole#setConsoleSpi`.
-* DefaultElementCommentGenerator: The generator used to create default JavaDoc comments for Java elements.
-Allows using IDE settings dependent JavaDoc.
+* DefaultElementCommentGenerator: The generator used to create default Javadoc comments for Java elements.
+Allows using IDE settings dependent Javadoc.
 Requires implementing `IDefaultElementCommentGeneratorSpi` and activating using `JavaElementCommentBuilder#setCommentGeneratorSpi`.
 * Java Model SPI: Documentation can be found in <<SPI>>.
+* TypeScript Model SPI: Provides the parsed JavaScript and TypeScript code.
+Requires implementing `NodeModulesProviderSpi` and registering it using `NodeModulesProvider#registerProvider` (see <<core-typescript>>).
 * MavenRunner: Specifies the runner to use when executing Maven commands.
 Requires implementing `IMavenRunnerSpi` and activating it using `MavenRunner#set`.
 * `UniqueIds`: A registry of data type dependent id providers to be used when a unique id is required in generated source code.
@@ -646,7 +671,7 @@ Only an interface is provided.
 By default, a random UUID provider is registered but others may be added.
 * `TranslationStoreSupplier`: A registry of `ITranslationStoreSupplier` implementations.
 Such classes can discover and load Scout text provider services in a given scope.
-Use `TranslationStores#registerStoreSupplier` to add a supplier.
+Use `Translations#registerStoreSupplier` to add a supplier.
 * DoContextResolver: Data object context resolvers may be contributed by implementing `IDoContextResolver` and activating using `DoContextResolvers#set`.
 
 ==== Translations API
@@ -656,7 +681,7 @@ The following picture shows the main classes and its associations.
 
 [#img-nls]
 .The most important classes of the NLS API.
-image::nls.svg[NLS API]
+plantuml::{pumldir}/nls.puml[format=svg,alt=NLS API]
 
 The API consists of 4 main groups:
 
@@ -664,7 +689,7 @@ The API consists of 4 main groups:
 . In orange the persistence layer describing (but not implementing) generic stores in which texts may be saved.
 . In green an implementation of the persistence layer saving texts in `.properties` files (as used by Scout at the moment).
 It would also be possible to exchange this implementation in case Scout stores texts differently in the future or to provide an additional implementation that e.g. uses a database.
-. In grey common, layer independent classes.
+. In gray common, layer independent classes.
 
 Next the different classes are described in more detail.
 It starts in the lower left corner.
@@ -691,6 +716,22 @@ Typically, these classes are not used directly.
 The `PropertiesTranslationStore` holds all `.properties` files of a `TextProviderService` and updates them accordingly.
 The `EditableTranslationFile` represents a `.properties` file on the local file system which can be updated while the `ReadOnlyTranslationFile` belongs to `.properties` files in binary archives (e.g. a `.jar` file) that cannot be modified.
 
+==== Derived Resources
+
+Derived resources are generated from other source code, e.g. the FormData of a form.
+The package `org.eclipse.scout.sdk.core.s.derived` contains the handlers creating them independent of the IDE.
+The IDE specific modules execute the handlers when a source is saved.
+
+The mechanism, its implementations for IntelliJ and Eclipse and how to add a derived resource are described in xref:derived-resources.adoc[Derived Resources].
+
+==== Scout JS Model
+
+The package `org.eclipse.scout.sdk.core.s.model.js` contains the Scout JS model.
+It is based on the classes of the `core.typescript` module and knows the object types of a Scout JS module, their properties and the possible values.
+
+The entry point is the class `ScoutJsModels`.
+The concepts and the classes are described in xref:js-model.adoc[Scout JS Model].
+
 === Testing
 
 Tests are written using https://junit.org/junit5/[JUnit 5].
@@ -704,6 +745,8 @@ Various https://junit.org/junit5/docs/current/user-guide/#extensions[Extensions]
 * `UniqueIdExtension`: To specify a fixed unique id value (make output of id dependent code predictable).
 * `EnabledFor`: To only execute tests if a certain API is available (see <<API Definition>>).
 * `ExtendWithDoContext`: To specify a data object context (namespace, type-version).
+* `ExtendWithNodeModules`: To specify `INodeModule` arguments in tests.
+The modules are described in an XML file.
 
 Furthermore, have a look at the following useful helper classes:
 
@@ -732,6 +775,17 @@ The `s2i` module represents the Scout plugin for https://www.jetbrains.com/idea/
 It is written in https://kotlinlang.org/[Kotlin] and uses https://gradle.org/[Gradle] as build tool.
 
 The plugin is published on the https://plugins.jetbrains.com/plugin/13393-eclipse-scout[JetBrains Marketplace].
+
+==== Derived Resources
+
+The plugin updates DTOs, convenience methods of data objects and WidgetMaps.
+The update is described in xref:derived-resources.adoc#intellij-s2i[Derived Resources].
+
+==== Scout JS Models
+
+The plugin supports the developer when writing models of Scout JS widgets: completion, navigation, documentation, usages, rename, gutter icons and an inspection for unknown properties.
+
+These features, the underlying Scout JS model and its update after changes are described in xref:js-model.adoc[Scout JS Model].
 
 ==== Jasmine Support
 

@@ -1,0 +1,104 @@
+/'
+ ' Copyright (c) 2010, 2027 BSI Business Systems Integration AG
+ '
+ ' This program and the accompanying materials are made
+ ' available under the terms of the Eclipse Public License 2.0
+ ' which is available at https://www.eclipse.org/legal/epl-2.0/
+ '
+ ' AI Disclosure: This file was partially AI-generated.
+ ' The AI-generated portions are made available under CC0-1.0
+ ' and not subject to the project's licence.
+ '
+ ' SPDX-License-Identifier: EPL-2.0 and CC0-1.0
+ '/
+@startuml
+!include _diagramStyle.puml
+skinparam componentStyle rectangle
+' the smaller font in combination with the scaling increases the padding and the margin of the boxes
+skinparam defaultFontSize 9
+scale 1.44
+
+!$gap = "#transparent;line:transparent"
+' the transparent packages increase the margin of the package they contain
+package " " as gap1 $gap {
+  package " " as node {
+    label "**Node.js process**\n**of the Scout CLI**" as nodeTitle
+    component "**intellijReporter.js**\npreloaded with --require" as reporter #f8cbad
+    component "**scout-scripts test:ci**\nbuilds and runs the specs" as cli #ffffff
+    component "**constants.js, CdpDriver.js,**\njasmine-browser-runner" as runner #ffffff
+  }
+}
+package " " as gap2 $gap {
+  package "IntelliJ IDEA with the Scout plugin (package org.eclipse.scout.sdk.s2i.jasmine)" {
+    component "**...RunLineMarkerContributor**\ngutter icons" as marker #bdd7ee
+    component "**...ConfigurationType**\nregisters the configuration" as type #bdd7ee
+    component "**...RunConfigurationProducer**\nconfigurations from the context" as producer #bdd7ee
+    component "**...RunConfiguration**\nscope, module, directory, file" as config #bdd7ee
+    component "**...RunConfigurationEditor**\nuser interface" as editor #bdd7ee
+    component "**...SpecSelection**\nsuites and specs to run" as selection #bdd7ee
+    component "**...RunProfileState**\nstarts the Scout CLI" as state #f8cbad
+    component "**...RerunFailedTestsAction**\nruns the failed specs again" as rerun #c6e0b4
+    component "**...ConsoleProperties**\ntest runner console" as console #c6e0b4
+    component "**...TestLocator**\ntest result → suite or spec" as locator #c6e0b4
+    component "**...StackTraceFilter**\nstack trace → source file" as filter #c6e0b4
+    component "**...DebugRunner**\nattaches the IDE debugger" as debug #d9c8e8
+    component "**...FileFinder**\nsources for the debugger" as finder #d9c8e8
+    component "**...VmConnections**\nconnection to Chrome" as vm #d9c8e8
+    component "**...Sources**\nwebpack:// URL ↔ source file" as sources #d9d9d9
+    component "**ScoutJasmine**\nused by almost all classes" as jasmine #d9d9d9
+  }
+}
+package " " as gap3 $gap {
+  package "Chrome" as chrome {
+    component "**Setup script**\nspec filter, timeout when debugging" as setup #f8cbad
+    component "**spec-bundle.js**\nspecs and sources of the module" as bundle #ffffff
+  }
+}
+
+' the order of the statements influences the arrangement of the boxes
+reporter --> runner : wraps parts of
+debug <----> chrome : DevTools protocol:\nbreakpoints
+rerun <--- console
+locator <-- console
+config --> state
+config --> selection
+marker ..> producer
+type --> config
+bundle <-left-> runner : starts Chrome, serves\npage, reads results
+runner <-left- cli : uses
+selection <-right- state
+console <-left- state
+rerun ---> selection
+sources <-- state
+rerun ---> state
+state <-- debug
+state ----> reporter : node --require intellijReporter.js\nscout-scripts.js test:ci\nrun.json, SCOUT_JASMINE_* variables
+sources <--- finder
+debug -right-> finder
+console <---- reporter : results as TeamCity\nservice messages (stdout)
+filter <-left- console
+config --> editor
+sources <-- filter
+producer -right-> config
+debug --> vm
+
+' layout: arranges the boxes in a grid
+setup -[hidden]-> bundle
+state -[hidden]----> reporter
+finder -[hidden]---> setup
+finder -[hidden]-> vm
+vm -[hidden]-> setup
+filter -[hidden]---> setup
+config -[hidden]right- locator
+reporter -[hidden]right- setup
+marker -[hidden]right- type
+selection -[hidden]-> jasmine
+console -[hidden]-> debug
+editor -[hidden]--> jasmine
+selection -[hidden]----> reporter
+editor -[hidden]-----> cli
+type -[hidden]right- rerun
+jasmine -[hidden]---> cli
+config -[hidden]right- locator
+reporter -[hidden]right- nodeTitle
+@enduml

@@ -1,0 +1,42 @@
+/'
+ ' Copyright (c) 2010, 2027 BSI Business Systems Integration AG
+ '
+ ' This program and the accompanying materials are made
+ ' available under the terms of the Eclipse Public License 2.0
+ ' which is available at https://www.eclipse.org/legal/epl-2.0/
+ '
+ ' AI Disclosure: This file was partially AI-generated.
+ ' The AI-generated portions are made available under CC0-1.0
+ ' and not subject to the project's licence.
+ '
+ ' SPDX-License-Identifier: EPL-2.0 and CC0-1.0
+ '/
+@startuml
+!include _diagramStyle.puml
+skinparam activity {
+  BackgroundColor #c6e0b4
+  BorderColor #548235
+  DiamondBackgroundColor #ffffff
+  DiamondBorderColor #595959
+}
+
+start
+:Create the handlers for the scope
+(all factories);
+while (handlers to execute?) is (yes)
+  partition "Round" {
+    :Execute the handlers in parallel
+    (groups by module, 4 threads);
+    :Write the changed files
+    (at most 10 files per write action);
+    :Find the sources depending
+    on the changed files;
+    :Add the handlers to repeat
+    (failed, conflict, ambiguous);
+  }
+endwhile (no, or more than 10 rounds)
+:Execute the completion handlers
+until they change nothing;
+:Report ambiguous files and failures;
+stop
+@enduml

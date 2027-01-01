@@ -78,8 +78,8 @@ A selection does not make the build faster, it only limits the specs that are ex
 Three processes are involved as shown in <<img-jasmine-architecture>>: the IDE, the Node.js process of the Scout CLI and Chrome.
 
 [#img-jasmine-architecture]
-.Components of the Jasmine support. The class name prefix `ScoutJasmine` is abbreviated with `…`.
-image::jasmine-architecture.svg[Components of the Jasmine support]
+.Components of the Jasmine support. The class name prefix `ScoutJasmine` is abbreviated with `\...`.
+plantuml::{pumldir}/jasmine-architecture.puml[format=svg,alt=Components of the Jasmine support]
 
 * Blue: creates the run configurations and determines the specs to run.
 * Orange: starts and controls the Scout CLI.
@@ -351,7 +351,7 @@ The specs are loaded when the debugger is ready, so that breakpoints are hit in 
 
 [#img-jasmine-debug]
 .Sequence of a debug session.
-image::jasmine-debug.svg[Sequence of a debug session]
+plantuml::{pumldir}/jasmine-debug.puml[format=svg,alt=Sequence of a debug session]
 
 Step 4:: The IDE recognizes the text in the output of the process.
 It is passed to the script by the IDE, so both always use the same one.

@@ -1,0 +1,107 @@
+/'
+ ' Copyright (c) 2010, 2027 BSI Business Systems Integration AG
+ '
+ ' This program and the accompanying materials are made
+ ' available under the terms of the Eclipse Public License 2.0
+ ' which is available at https://www.eclipse.org/legal/epl-2.0/
+ '
+ ' AI Disclosure: This file was partially AI-generated.
+ ' The AI-generated portions are made available under CC0-1.0
+ ' and not subject to the project's licence.
+ '
+ ' SPDX-License-Identifier: EPL-2.0 and CC0-1.0
+ '/
+@startuml
+!include _diagramStyle.puml
+skinparam class {
+  BackgroundColor #e7e6e6
+  BorderColor #7f7f7f
+}
+hide circle
+
+class Translations #bdd7ee {
+  {static} createManager(Path, ..., DependencyScope)
+  {static} storesForModule(Path, ..., DependencyScope)
+  {static} createStore(IType, IProgress)
+}
+class TranslationManager #bdd7ee {
+  allTranslations()
+  setTranslation(ITranslation)
+  changeKey(String, String)
+  removeTranslations(Stream<String>)
+}
+interface IStackedTranslation <<interface>> #bdd7ee {
+  stores()
+  entry(Language)
+}
+
+interface ITranslationEntry <<interface>> #f8cbad {
+  store()
+}
+interface ITranslationStore <<interface>> #f8cbad {
+  isEditable()
+  keys()
+  entries()
+  languages()
+  service()
+}
+interface IEditableTranslationStore <<interface>> #f8cbad {
+  addNewLanguage(Language)
+  setTranslation(ITranslation)
+  changeKey(String, String)
+  removeTranslation(String)
+  isDirty()
+  flush(IEnvironment, IProgress)
+}
+
+class PropertiesTranslationStore #c6e0b4
+class PropertiesTextProviderService #c6e0b4 {
+  folder()
+  filePrefix()
+}
+interface ITranslationPropertiesFile <<interface>> #c6e0b4 {
+  isEditable()
+  language()
+  load(IProgress)
+  allKeys()
+  translation(String)
+}
+abstract class AbstractTranslationPropertiesFile #c6e0b4
+class EditableTranslationFile #c6e0b4
+class ReadOnlyTranslationFile #c6e0b4
+
+interface ITranslation <<interface>> {
+  key()
+  text(Language)
+  languages()
+}
+class Language {
+  locale()
+  displayName()
+}
+class TextProviderService {
+  type()
+  order()
+}
+
+Language "<U+002A><space:16>" <-- ITranslation
+ITranslation <|-- IStackedTranslation
+ITranslation <|-- ITranslationEntry
+IStackedTranslation o-right- ITranslationEntry : 1..*
+IStackedTranslation "*" --o TranslationManager
+TranslationManager <.. Translations : creates
+
+ITranslationStore <|-- IEditableTranslationStore
+IEditableTranslationStore <|.. PropertiesTranslationStore
+PropertiesTranslationStore o-- "*" ITranslationPropertiesFile
+ITranslationPropertiesFile <|.. AbstractTranslationPropertiesFile
+AbstractTranslationPropertiesFile <|-- EditableTranslationFile
+AbstractTranslationPropertiesFile <|-- ReadOnlyTranslationFile
+
+ITranslationStore -right-> TextProviderService
+TextProviderService <|--- PropertiesTextProviderService
+PropertiesTranslationStore -right-> PropertiesTextProviderService
+ITranslationStore -left-> "*" Language
+ITranslationStore o-- "*" ITranslationEntry
+Language <-- ITranslationPropertiesFile
+@enduml

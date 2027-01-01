@@ -1,0 +1,37 @@
+/'
+ ' Copyright (c) 2010, 2027 BSI Business Systems Integration AG
+ '
+ ' This program and the accompanying materials are made
+ ' available under the terms of the Eclipse Public License 2.0
+ ' which is available at https://www.eclipse.org/legal/epl-2.0/
+ '
+ ' AI Disclosure: This file was partially AI-generated.
+ ' The AI-generated portions are made available under CC0-1.0
+ ' and not subject to the project's licence.
+ '
+ ' SPDX-License-Identifier: EPL-2.0 and CC0-1.0
+ '/
+@startuml
+!include _diagramStyle.puml
+skinparam sequenceMessageAlign center
+skinparam ParticipantPadding 30
+hide footbox
+autonumber "0."
+
+participant "**IntelliJ IDEA**\n...DebugRunner" as ide #d9c8e8
+participant "**Node.js**\nScout CLI and intellijReporter.js" as node #f8cbad
+participant "**Chrome**\nspecs of the module" as chrome #d9d9d9
+
+ide -> node : starts the process\nSCOUT_JASMINE_DEBUG_PORT
+node -> node : builds the spec bundle, starts the server
+node -> chrome : starts Chrome\n--remote-debugging-port, empty page
+node -> ide : "Chrome waits for the IDE debugger" (stdout)
+ide -> chrome : connects and sets the breakpoints
+ide -> chrome : sends getIsolateId
+chrome -> ide : answers: all previous commands are processed
+ide -> node : writes a line break to stdin
+node -> chrome : opens the page: the specs run
+chrome -> ide : pauses at breakpoints
+chrome -> node : results of the specs
+node -> ide : TeamCity service messages (stdout)
+@enduml

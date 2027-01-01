@@ -1,6 +1,7 @@
 ifndef::imgsdir[:imgsdir: img]
 ifndef::imagesdir[:imagesdir: img]
 ifndef::codedir[:codedir: ../java/org/eclipse/scout/sdk/doc]
+ifndef::pumldir[:pumldir: ../puml]
 ifndef::mdledir[:mdledir: .]
 
 include::{mdledir}/_initCommon.adoc[]

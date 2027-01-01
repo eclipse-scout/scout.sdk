@@ -1,0 +1,40 @@
+/'
+ ' Copyright (c) 2010, 2027 BSI Business Systems Integration AG
+ '
+ ' This program and the accompanying materials are made
+ ' available under the terms of the Eclipse Public License 2.0
+ ' which is available at https://www.eclipse.org/legal/epl-2.0/
+ '
+ ' AI Disclosure: This file was partially AI-generated.
+ ' The AI-generated portions are made available under CC0-1.0
+ ' and not subject to the project's licence.
+ '
+ ' SPDX-License-Identifier: EPL-2.0 and CC0-1.0
+ '/
+@startuml
+!include _diagramStyle.puml
+skinparam sequence {
+  ParticipantBackgroundColor #c6e0b4
+  ParticipantBorderColor #548235
+  LifeLineBorderColor #a6a6a6
+}
+hide footbox
+
+participant "IntelliJ" as ide #ffffff
+participant JsModelManager as manager
+participant DelayedBuffer as buffer
+participant IdeaNodeModules as modules
+participant "IDE feature" as feature
+
+ide -> manager : source code or file changed
+manager -> manager : is the change relevant?
+manager -> buffer : submit(path)
+... 2 seconds after the last change ...
+buffer -> manager : process all changed paths
+manager -> modules : remove(path)
+modules -> modules : remove the module and\nall modules depending on it
+... next access ...
+feature -> manager : getOrCreateScoutJsModel(module)
+manager -> modules : create(path)
+modules --> feature : new model, computed lazily
+@enduml

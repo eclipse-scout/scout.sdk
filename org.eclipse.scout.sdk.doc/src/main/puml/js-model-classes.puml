@@ -1,0 +1,73 @@
+/'
+ ' Copyright (c) 2010, 2027 BSI Business Systems Integration AG
+ '
+ ' This program and the accompanying materials are made
+ ' available under the terms of the Eclipse Public License 2.0
+ ' which is available at https://www.eclipse.org/legal/epl-2.0/
+ '
+ ' AI Disclosure: This file was partially AI-generated.
+ ' The AI-generated portions are made available under CC0-1.0
+ ' and not subject to the project's licence.
+ '
+ ' SPDX-License-Identifier: EPL-2.0 and CC0-1.0
+ '/
+@startuml
+!include _diagramStyle.puml
+skinparam class {
+  BackgroundColor #f8cbad
+  BorderColor #c55a11
+}
+
+class ScoutJsModels <<entry point>> {
+  {static} create(nodeModuleDir, context)
+  {static} create(module)
+}
+class ScoutJsModel {
+  findScoutObjects()
+  findScoutEnums()
+  namespace()
+  supportsClassReference()
+}
+interface IScoutJsElement {
+  name()
+  declaringClass()
+}
+interface IScoutJsObject {
+  properties()
+  findProperties()
+  qualifiedName()
+}
+interface IScoutJsEnum {
+  constants()
+  referenceName()
+  fulfills(dataType)
+}
+class TypeScriptScoutObject
+class JavaScriptScoutObject
+class ScoutJsProperty {
+  name()
+  field()
+  computePossibleValues(scope)
+}
+class ScoutJsPropertyType {
+  isBoolean()
+  isEnumLike()
+  isChildModelSupported()
+  possibleChildProperties()
+}
+interface IScoutJsPropertyValue {
+  name()
+}
+
+ScoutJsModels ..> ScoutJsModel : creates
+ScoutJsModel *-- "*" IScoutJsObject
+ScoutJsModel *-- "*" IScoutJsEnum
+IScoutJsElement <|-- IScoutJsObject
+IScoutJsElement <|-- IScoutJsEnum
+IScoutJsObject <|.. TypeScriptScoutObject
+IScoutJsObject <|.. JavaScriptScoutObject
+IScoutJsObject *-- "*" ScoutJsProperty
+ScoutJsProperty *-- "1" ScoutJsPropertyType
+ScoutJsPropertyType ..> IScoutJsEnum : finds
+ScoutJsProperty ..> IScoutJsPropertyValue : computes
+@enduml

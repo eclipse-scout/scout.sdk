@@ -1,0 +1,39 @@
+/'
+ ' Copyright (c) 2010, 2027 BSI Business Systems Integration AG
+ '
+ ' This program and the accompanying materials are made
+ ' available under the terms of the Eclipse Public License 2.0
+ ' which is available at https://www.eclipse.org/legal/epl-2.0/
+ '
+ ' AI Disclosure: This file was partially AI-generated.
+ ' The AI-generated portions are made available under CC0-1.0
+ ' and not subject to the project's licence.
+ '
+ ' SPDX-License-Identifier: EPL-2.0 and CC0-1.0
+ '/
+@startuml
+!include _diagramStyle.puml
+skinparam componentStyle rectangle
+
+package "s2i (IntelliJ plugin)" {
+  component "IDE features\ntemplate.js, widgetmap" as features #c6e0b4
+  component "JsModelManager\nmodel.js" as manager #c6e0b4
+  component "Implementation of the SPI\nmodel.typescript" as idea #c6e0b4
+}
+component "PSI of the JavaScript plugin\n(IntelliJ)" as psi #ffffff
+package "core.s" {
+  component "Scout JS model\nmodel.js" as scoutmodel #f8cbad
+}
+package "core.typescript" {
+  component "API\nINodeModule, IES6Class, ..." as api #bdd7ee
+  component "SPI\nNodeModuleSpi, ES6ClassSpi, ..." as spi #bdd7ee
+}
+
+features --> manager
+features --> scoutmodel
+manager --> idea
+scoutmodel --> api
+api --> spi
+idea ..|> spi
+idea --> psi
+@enduml

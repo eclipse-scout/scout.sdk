@@ -1,0 +1,70 @@
+/'
+ ' Copyright (c) 2010, 2027 BSI Business Systems Integration AG
+ '
+ ' This program and the accompanying materials are made
+ ' available under the terms of the Eclipse Public License 2.0
+ ' which is available at https://www.eclipse.org/legal/epl-2.0/
+ '
+ ' AI Disclosure: This file was partially AI-generated.
+ ' The AI-generated portions are made available under CC0-1.0
+ ' and not subject to the project's licence.
+ '
+ ' SPDX-License-Identifier: EPL-2.0 and CC0-1.0
+ '/
+@startuml
+!include _diagramStyle.puml
+skinparam class {
+  BackgroundColor #bdd7ee
+  BorderColor #2f75b5
+}
+hide circle
+
+package "core.java.apidef" {
+  interface IApiSpecification <<interface>> {
+    maxLevel()
+  }
+  class ApiSpecification
+  annotation MaxApiLevel <<annotation>> {
+    int[] value()
+  }
+  class Api {
+    {static} create(Class, IJavaEnvironment)
+    {static} version(Class, IJavaEnvironment)
+    {static} registerProvider(Class, IApiProvider)
+  }
+  interface IApiProvider <<interface>> {
+    version(IJavaEnvironment)
+    knownApis()
+  }
+}
+package "<space:150>Sample: Java API" {
+  interface IJavaApi <<interface>> #e2efda {
+    longClassName()
+    stringClassName()
+  }
+  interface IHttpClientApi <<interface>> #e2efda {
+    httpClientClassName()
+  }
+  interface "Java8Api\n@MaxApiLevel(8)" as Java8Api <<interface>> #e2efda {
+    default longClassName()
+    default stringClassName()
+  }
+  interface "Java9Api\n@MaxApiLevel(9)" as Java9Api <<interface>> #e2efda {
+    default httpClientClassName()
+  }
+  class JavaApiProvider #e2efda
+}
+
+IApiSpecification <|.. ApiSpecification
+IApiSpecification <|-- IJavaApi
+IApiSpecification <|-- IHttpClientApi
+IJavaApi <|-- Java8Api
+IJavaApi <|-- Java9Api
+IHttpClientApi <|-- Java9Api
+Api ..> ApiSpecification : creates
+ApiSpecification ..> MaxApiLevel : reads
+Api o-- IApiProvider
+IApiProvider <|.. JavaApiProvider
+Java8Api <.. JavaApiProvider : knownApis
+Java9Api <.. JavaApiProvider : knownApis
+@enduml

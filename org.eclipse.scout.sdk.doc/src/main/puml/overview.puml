@@ -1,0 +1,107 @@
+/'
+ ' Copyright (c) 2010, 2027 BSI Business Systems Integration AG
+ '
+ ' This program and the accompanying materials are made
+ ' available under the terms of the Eclipse Public License 2.0
+ ' which is available at https://www.eclipse.org/legal/epl-2.0/
+ '
+ ' AI Disclosure: This file was partially AI-generated.
+ ' The AI-generated portions are made available under CC0-1.0
+ ' and not subject to the project's licence.
+ '
+ ' SPDX-License-Identifier: EPL-2.0 and CC0-1.0
+ '/
+@startuml
+!include _diagramStyle.puml
+skinparam componentStyle rectangle
+<style>
+componentDiagram {
+  interface {
+    LineThickness 6
+  }
+}
+</style>
+
+!$gap = "#transparent;line:transparent"
+' the transparent packages increase the margin of the package they contain
+package " " as gap1 $gap {
+  package "IntelliJ integration" {
+    component s2i #c6e0b4
+  }
+}
+package " " as gap2 $gap {
+  package "Eclipse integration" {
+    component s2e.ui as s2eui #d9c8e8
+    component s2e #d9c8e8
+    component s2e.test as s2etest #d9c8e8
+  }
+}
+package " " as gap3 $gap {
+  package " " as scout {
+    label "**Scout SDK library**" as scoutTitle
+    component core.s as s #f8cbad
+    component core.s.test as stest #f8cbad
+  }
+}
+package " " as gap4 $gap {
+  package "Core SDK library<space:40>" {
+    package " " as gap5 $gap {
+      package "Java" {
+        component core.java.ecj as ecj #bdd7ee
+        component core.java as java #bdd7ee
+        component core.java.test as javatest #bdd7ee
+      }
+    }
+    package " " as gap6 $gap {
+      package "Common" {
+        component core #bdd7ee
+        component core.test as coretest #bdd7ee
+      }
+    }
+    package " " as gap7 $gap {
+      package "TypeScript<space:32>" {
+        component core.typescript as ts #bdd7ee
+        component core.typescript.test as tstest #bdd7ee
+      }
+    }
+  }
+}
+
+' branches of the lines to the test modules, placed below the modules. The white border makes the points smaller.
+interface "<size:1> </size>" as testBranch #c55a11;line:white
+interface "<size:1> </size>" as s2iBranch #637626;line:white
+
+' title beside the modules, so that no line crosses it
+s -[hidden]right- scoutTitle
+
+' center the libraries below the IDE integrations
+s2i -[hidden]-> scoutTitle
+s -[hidden]-> core
+
+s2eui -[#625a87]-> s2e
+s2etest -[#625a87]left-> s2e
+s2i -[#637626]-> s
+s2i -[#637626]-> ecj
+s2i .[#637626]. s2iBranch
+javatest <.[#637626]. s2iBranch
+tstest <.[#637626]. s2iBranch
+s2e -[#625a87]-> s
+s2e -[#625a87]-> ecj
+s2eui .[#625a87].> stest
+s2etest -[#625a87]-> stest
+stest -[#c55a11]left-> s
+s -[#c55a11]-> java
+s -[#c55a11]-> ts
+stest -[#c55a11]- testBranch
+javatest <-[#c55a11]- testBranch
+tstest <-[#c55a11]- testBranch
+ecj -[#2f75b5]right-> java
+java -[#2f75b5]right-> core
+ts -[#2f75b5]left-> core
+ecj <-[#2f75b5]- javatest
+java <-[#2f75b5]- javatest
+core <-[#2f75b5]- coretest
+ts <-[#2f75b5]- tstest
+javatest -[#2f75b5]right-> coretest
+tstest -[#2f75b5]left-> coretest
+@enduml

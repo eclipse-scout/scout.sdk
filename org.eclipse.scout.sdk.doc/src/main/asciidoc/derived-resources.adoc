@@ -1,0 +1,457 @@
+////
+Copyright (c) 2010, 2027 BSI Business Systems Integration AG
+
+This program and the accompanying materials are made
+available under the terms of the Eclipse Public License 2.0
+which is available at https://www.eclipse.org/legal/epl-2.0/
+
+AI Disclosure: This file was partially AI-generated.
+The AI-generated portions are made available under CC0-1.0
+and not subject to the project's licence.
+
+SPDX-License-Identifier: EPL-2.0 and CC0-1.0
+////
+:doctype: article
+:author: Scout Team
+:email: scout-dev@eclipse.org
+:revnumber: {project-version}
+ifndef::finaldoc[]
+include::_initDoc.adoc[]
+endif::finaldoc[]
+
+= Eclipse Scout: Derived Resources
+
+== Introduction
+
+A _derived resource_ is a file, or a part of a file, that is generated from source code written by the developer.
+The best known example is the FormData: it contains the data of a form and is generated from the fields of the form.
+
+The source and its derived resources must always match.
+The SDK therefore updates them automatically when the source is saved, and on request using a menu.
+
+This document explains how the update works and how to add a new kind of derived resource.
+It covers the part shared by all IDEs (`core.s`) and the implementations for IntelliJ (`s2i`) and Eclipse (`s2e`).
+For an overview of all modules see the xref:index.adoc[SDK Technical Documentation].
+
+=== Kinds of Derived Resources
+
+[cols="2,3,3,3"]
+.Derived resources supported by the SDK
+|===
+|Kind |Source |Result |Update
+
+|DTOs
+|Java classes annotated with `@FormData`, `@PageData` or `@Data`
+|A separate Java class: FormData, PageData or the row data of a table
+|IntelliJ and Eclipse: on save and using a menu
+
+|Convenience methods of data objects
+|Java classes implementing `IDoEntity`
+|Methods in the data object itself
+|IntelliJ and Eclipse: only using a menu
+
+|WidgetMaps
+|TypeScript models of Scout JS widgets
+|Types in the file of the model and the `widgetMap` declaration in the class using it
+|IntelliJ only, using a menu
+|===
+
+Other plugins can contribute additional kinds (see <<Adding a Derived Resource>>).
+
+NOTE: In Eclipse, the convenience methods are updated by `UpdateDoConvenienceMethodsInSelectionHandler`, which directly calls the operation in `core.s`.
+It does not use the mechanism described here.
+
+=== Terms
+
+Source::
+The code from which something is derived, e.g. a form.
+Handler::
+Updates the derived resources of one source.
+Factory::
+Finds the sources in a scope and creates a handler for each of them.
+Scope::
+The files in which the sources are searched, e.g. a single file, a module or the whole project.
+Dependent source::
+A source whose result may change because another file has been changed by the update.
+
+== Architecture
+
+[#img-derived-resources-overview]
+.Components of the derived resource update.
+plantuml::{pumldir}/derived-resources-overview.puml[format=svg,alt=Components of the derived resource update]
+
+The handlers contain the actual logic: they read the source and create the new content.
+They are located in `core.s` if they can be used in several IDEs, as it is the case for the `DtoUpdateHandler`.
+
+The IDE specific modules decide _when_ an update is executed and _which_ sources are affected, and they write the files:
+
+* Orange, `core.s`: what is generated.
+* Green and violet, `s2i` and `s2e`: when, for which sources, and how it is written.
+
+== Shared Part: core.s
+
+The shared interfaces and classes are located in the package `org.eclipse.scout.sdk.core.s.derived`.
+
+[cols="2,5"]
+.Classes in core.s
+|===
+|Class |Responsibility
+
+|`IDerivedResourceHandler`
+|Creates the derived resources of a source in `apply()`.
+
+|`IDerivedResourceInput`
+|Describes a source that is a Java class.
+Provides the class as `IType` and the source folder of a type.
+Implemented by each IDE.
+
+|`AbstractDerivedResourceHandler`
+|Base class for handlers with an `IDerivedResourceInput`.
+Skips classes with compile errors and sets the user name `Scout robot`, which is used in generated comments.
+
+|`DtoUpdateHandler`
+|Creates FormDatas, PageDatas and row datas using the `DtoGeneratorFactory`.
+|===
+
+A handler writes its files using the `IEnvironment` (see xref:index.adoc#environment[Environment]), usually asynchronously.
+It must return the futures of *all* asynchronous operations it has started, even if one of them fails.
+Otherwise, the caller cannot wait for them and closes the environment too early.
+
+`IDerivedResourceHandler` has three optional methods:
+
+`source()`::
+The source of the handler.
+In IntelliJ, it is necessary to find dependent sources and to group the handlers by module.
+`completionHandler()`::
+A handler that completes the work of several others, e.g. because they all contribute to the same file.
+It is executed once at the end of the update.
+`updateCompleted()`::
+Called on the completion handler when the update does not execute it anymore, e.g. to release collected data.
+It is not called if the update is canceled.
+
+NOTE: `source()`, `completionHandler()` and `updateCompleted()` are only used by IntelliJ.
+The Eclipse implementation ignores them.
+
+== IntelliJ: s2i
+
+The implementation for IntelliJ is located in the package `org.eclipse.scout.sdk.s2i.derived`.
+
+[#img-derived-resources-classes]
+.Classes of the implementation for IntelliJ. Orange: shared classes of `core.s`.
+plantuml::{pumldir}/derived-resources-classes.puml[format=svg,alt=Classes of the implementation for IntelliJ]
+
+[cols="2,5"]
+.Classes in s2i
+|===
+|Class |Responsibility
+
+|`DerivedResourceManager`
+|Project service and entry point.
+Holds the registered factories, listens to saved files and schedules the updates.
+
+|`DerivedResourceUpdate`
+|Executes a single update: creates the handlers, executes them in rounds and writes the files.
+
+|`DerivedResourceHandlerFactory`
+|Describes a kind of derived resource: how to find the sources and on which other files they depend.
+
+|`DependentSourceSearch`
+|Finds the sources depending on changed files.
+
+|`DerivedResourceSource`
+|The source of a handler: its file, module and name.
+Implemented by `DerivedResourceInputWithIdea` for Java classes and `FileDerivedResourceSource` for whole files.
+
+|`DerivedResourceItem`
+|A handler together with its source.
+Its `key` identifies the handler across several rounds.
+
+|`DerivedResourceEnvironment`
+|The `IEnvironment` used by the handlers.
+Remembers which handler created which file and ignores Java code that did not change.
+
+|`DerivedResourceWriter`
+|Writes a file, but only if it has not been changed by someone else in the meantime.
+|===
+
+=== Triggering an Update
+
+There are two kinds of updates:
+
+`trigger(scope)`::
+Updates all _registered_ factories.
+It is called when a file is saved and by the menus _Update Derived Resources..._ and _Update Derived Resources in Current File_.
+By default, only the `DtoUpdateHandlerFactory` is registered (see `DerivedResourceManagerStartup`).
+`scheduleUpdate(scope, factory, ...)`::
+Updates a single kind on request.
+The factory does not need to be registered.
+It is used for the convenience methods of data objects (`DataObjectManager`) and the WidgetMaps (`WidgetMapUpdater`), which are therefore not updated on save.
+
+[#img-derived-resources-trigger]
+.Automatic update after saving a file.
+plantuml::{pumldir}/derived-resources-trigger.puml[format=svg,alt=Automatic update after saving a file]
+
+* Files saved shortly after each other are collected and updated together.
+The update starts when no file has been saved for 2 seconds.
+* The manager ignores the files written by an update started with `trigger`.
+Otherwise, each update would trigger the next one.
+Files written by `scheduleUpdate` are not ignored, because registered resources may depend on them.
+* Updates of the same kind are executed one after the other, different kinds may run in parallel.
+All updates started with `trigger` belong to the same kind.
+* The automatic update can be disabled in the Scout settings of the project (`ScoutSettings.KEY_AUTO_UPDATE_DERIVED_RESOURCES`).
+The menus are still available.
+
+=== Executing an Update
+
+[#img-derived-resources-update]
+.Steps of an update.
+plantuml::{pumldir}/derived-resources-update.puml[format=svg,alt=Steps of an update]
+
+Derived resources may depend on each other: if a FormData changes, the FormData of a subclass of the form may change as well.
+The dependencies are not known in advance, therefore an update is executed in _rounds_:
+
+. All handlers of the round are executed in parallel.
+They only compute the new content, nothing is written yet.
+. The changed files are written.
+. The sources depending on the changed files are searched.
+Their handlers are executed in the next round, together with the ones to repeat (see <<Errors and Conflicts>>).
+
+The update is complete if there is nothing left to execute.
+To prevent endless loops, it stops after 10 rounds and logs a warning.
+
+Afterwards, each completion handler is executed until it does not change any file anymore.
+
+==== Executing the Handlers
+
+The handlers are grouped by module.
+Each group has its own `DerivedResourceEnvironment`, so that the Java model of a module is created only once and is released afterwards.
+Groups with more than 250 handlers are divided to limit the memory consumption.
+
+The groups are processed by at most 4 threads.
+Within a group, the handlers are executed one after the other.
+
+==== Writing the Files
+
+Files are only written if their content changes:
+
+* Java files: differences in whitespace and in the order of imports are ignored (see `SourceComparison#hasSameJavaCode`).
+If the code is the same, the time-consuming formatting is skipped.
+* Other files: only the type of the line separators is ignored.
+
+Before writing, all read-only files are made writable at once, so that the user is asked at most once per round.
+IntelliJ only allows writing in the UI thread.
+To keep the IDE responsive, at most 10 files are written per write action.
+
+=== Dependent Sources
+
+After each round, the `DependentSourceSearch` of each factory gets the changed files with the handlers that created them.
+It returns the files with the sources to update.
+Only the handlers created for these files are executed in the next round.
+
+[cols="2,5"]
+.Implementations of DependentSourceSearch
+|===
+|Class |Finds
+
+|`NoDependentSourceSearch`
+|Nothing.
+Used by default, for resources that only depend on their source.
+
+|`JavaDependentSourceSearch`
+|The changed Java file itself, all files containing the name of the changed file or of its source, and all files with subclasses of the source.
+Used by all factories extending `JavaDerivedResourceHandlerFactory`.
+
+|`WidgetMapDependentSourceSearch`
+|The models referring to a WidgetMap that has been added, renamed or removed.
+|===
+
+The search may return too many files.
+This only costs time, because handlers creating the same content again do not write anything.
+If it returns too few, the derived resources are outdated until the next update.
+
+By default, a handler is not executed again because of a file it has created itself.
+If its result depends on what it has written before, the factory must return `true` for `isDependentOnOwnFiles`.
+This is the case for the convenience methods of data objects: a file may contain a data object and a subclass of it, whose methods depend on the ones of the super class.
+
+=== Errors and Conflicts
+
+An error in a handler does not stop the others.
+
+[cols="2,5"]
+.Handling of problems
+|===
+|Problem |Behavior
+
+|Handler fails
+|It is repeated in the next rounds, at most 3 attempts in total.
+
+|File changed by the user during the update (conflict)
+|The change of the user is never overwritten.
+The handler is repeated, based on the new content.
+
+|File is read-only
+|It is skipped and not repeated.
+All other files are written.
+
+|Several handlers create the same file with different content (ambiguous)
+|They are repeated, because one of them might have used an outdated source.
+If the contents still differ, a warning with the names of the sources is logged.
+
+|Update is canceled
+|Files already written are kept.
+No other handlers are executed.
+|===
+
+All errors that could not be solved by repeating the handler are reported together at the end.
+
+To detect conflicts, the `DerivedResourceWriter` compares the current content of the file with the one it had when the handler created the new content: the saved content as well as unsaved changes in the editor.
+
+IMPORTANT: If a handler modifies an existing file, its new content is based on a content it has read before.
+Such a handler must call `DerivedResourceEnvironment#requireContent` with this content before writing.
+Otherwise, a change made by the user between reading and writing could be lost.
+See `DoConvenienceMethodsUpdateHandler` and `WidgetMapUpdateHandler` for examples.
+
+== Eclipse: s2e
+
+The implementation for Eclipse is located in the package `org.eclipse.scout.sdk.s2e.derived`.
+
+[cols="2,5"]
+.Classes in s2e
+|===
+|Class |Responsibility
+
+|`IDerivedResourceManager`, `DerivedResourceManager`
+|Holds the registered factories, listens to changes in the workspace and executes the handlers.
+Available using `S2ESdkActivator#getDerivedResourceManager()`.
+
+|`IDerivedResourceHandlerFactory`
+|Creates the handlers for the given resources.
+
+|`DtoDerivedResourceHandlerFactory`
+|Creates the `DtoUpdateHandler` for all DTO sources.
+The only factory registered by the SDK.
+
+|`DerivedResourceInputWithJdt`
+|The `IDerivedResourceInput` based on a JDT type.
+
+|`DefaultResourceChangeEventFilter`
+|Decides which changes trigger an update.
+Ignores changes caused by e.g. Git, Maven or a build.
+|===
+
+The manager uses two jobs and two queues:
+
+. A change in the workspace is added to the first queue if it is accepted by the filter.
+. The first job determines the changed files, creates the handlers and adds them to the second queue.
+Handlers already contained in the queue are not added again.
+. The second job executes the handlers after a delay of 2 seconds, one after the other.
+If new handlers are added in the meantime, it is interrupted and continues later with the remaining ones.
+
+The automatic update is enabled by default and can be disabled in the preferences (`PROP_AUTO_UPDATE`).
+The menus _Update all Derived Resources..._ and _Update Derived Resources in selected Scope..._ start an update for the whole workspace or the selection.
+
+=== Differences to IntelliJ
+
+[cols="2,3,3"]
+.Comparison of the implementations
+|===
+|Aspect |IntelliJ |Eclipse
+
+|Execution
+|In parallel, up to 4 threads
+|One after the other
+
+|Dependent sources
+|Searched after each round
+|No search.
+The written files are changes in the workspace and trigger another update for the sources they contain.
+
+|Failed handlers
+|Repeated
+|Logged, not repeated
+
+|Completion handlers
+|Supported
+|Not supported
+
+|Update of a single kind
+|`scheduleUpdate`
+|Not supported
+|===
+
+[#adding-a-derived-resource]
+== Adding a Derived Resource
+
+The following example creates a text file with the names of all methods for each class having a certain annotation.
+
+=== Handler
+
+The handler contains no code specific to an IDE.
+
+[source,java]
+.Sample handler writing a file for a Java class.
+----
+include::{codedir}/MethodListUpdateHandler.java[tags=methodListUpdateHandler]
+----
+<1> The source as Java model.
+It is empty if the class does not exist anymore or has compile errors.
+<2> The source folder containing the class.
+For a target in another module, pass a type of that module as done by the `DtoUpdateHandler`.
+<3> Writes the file asynchronously.
+The resulting future is returned to the caller.
+Use `writeCompilationUnitAsync` for Java classes, so that the result is formatted.
+<4> Shown to the user in the progress and in error messages.
+
+=== Factory
+
+The factory finds the sources. This is the one for IntelliJ:
+
+[source,kotlin]
+.Sample factory for IntelliJ.
+----
+class MethodListUpdateHandlerFactory : JavaDerivedResourceHandlerFactory() { // <1>
+
+    override fun createHandlersFor(scope: SearchScope, project: Project, indicator: ProgressIndicator): Sequence<IDerivedResourceHandler> =
+        project.findAllTypesAnnotatedWith("com.example.MethodList", scope, indicator) // <2>
+            .map { MethodListUpdateHandler(DerivedResourceInputWithIdea(it)) }
+}
+----
+<1> Uses the `JavaDependentSourceSearch`.
+Implement `DerivedResourceHandlerFactory` for sources that are no Java classes.
+<2> The function is called without read access.
+`findAllTypesAnnotatedWith` splits the search into several short read actions, so that the user can continue typing.
+
+=== Registration
+
+To update the resource automatically, register the factory when the project is opened, e.g. in a `ProjectActivity`:
+
+[source,kotlin]
+----
+EclipseScoutBundle.derivedResourceManager(project)
+    .addDerivedResourceHandlerFactory(MethodListUpdateHandlerFactory())
+----
+
+If it should only be updated on request, do not register it and call `scheduleUpdate` instead.
+
+In Eclipse, implement `IDerivedResourceHandlerFactory` and add it to the `IDerivedResourceManager`.
+
+=== Checklist
+
+* `createHandlersFor` and `DependentSourceSearch#search` are called without read access.
+Use short read actions, because they are repeated if the user types.
+* A handler may be executed several times within an update.
+It must create the same result if nothing has changed.
+* Handlers of the same kind are executed in parallel.
+They must not share a state that is not thread-safe.
+* If several handlers contribute to the same file, use a completion handler.
+* If the handler modifies an existing file, call `requireContent` (see <<Errors and Conflicts>>).
+* If the result depends on the files written by the handler itself, return `true` for `isDependentOnOwnFiles`.
+
+== Known Limitations
+
+* If a file is deleted or renamed, its derived resources are not removed.
+* The automatic update in IntelliJ reacts on saved files.
+Files changed by other tools are only updated if they are open in the IDE or loaded in memory.
+* `JavaDependentSourceSearch` searches for names.
+A frequently used name may cause many unnecessary executions.
+* In Eclipse, an update triggered by its own changes may be executed several times until all dependent resources are up to date.

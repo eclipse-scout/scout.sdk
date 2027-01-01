@@ -1,0 +1,100 @@
+/'
+ ' Copyright (c) 2010, 2027 BSI Business Systems Integration AG
+ '
+ ' This program and the accompanying materials are made
+ ' available under the terms of the Eclipse Public License 2.0
+ ' which is available at https://www.eclipse.org/legal/epl-2.0/
+ '
+ ' AI Disclosure: This file was partially AI-generated.
+ ' The AI-generated portions are made available under CC0-1.0
+ ' and not subject to the project's licence.
+ '
+ ' SPDX-License-Identifier: EPL-2.0 and CC0-1.0
+ '/
+@startuml
+!include _diagramStyle.puml
+left to right direction
+skinparam componentStyle rectangle
+' the smaller font in combination with the scaling increases the padding and the margin of the boxes
+skinparam defaultFontSize 11
+scale 1.18
+
+!$gap = "#transparent;line:transparent"
+' the transparent packages increase the margin of the package they contain
+package " " as gap1 $gap {
+  package "s2i" {
+    component "IdeaMavenRunner" as ideaMaven #c6e0b4
+    component "IdeaEnvironment" as ideaEnv #c6e0b4
+    component "IdeaTranslationStoreSupplier" as ideaNls #c6e0b4
+    component "JavaEnvironmentWithIdea" as ideaJava #c6e0b4
+    component "IdeaSettingsCommentGenerator" as ideaComment #c6e0b4
+    component "JsModelManager" as ideaJs #c6e0b4
+  }
+}
+package " " as gap2 $gap {
+  package "core.s" {
+    component "IMavenRunnerSpi" as mavenSpi <<interface>> #ffffff
+    component "IEnvironment" as envSpi <<interface>> #ffffff
+    component "ITranslationStoreSupplier" as nlsSpi <<interface>> #ffffff
+    component "**Operations**\nForm, Page, DTO,\nWidgetMap, ..." as operations #f8cbad
+    component "**NLS**\nTranslationManager, ..." as nls #f8cbad
+    component "**Model**\nScout annotations,\nScout API" as sModel #f8cbad
+    component "**Source creation**\nScout generators\nand builders" as sSource #f8cbad
+    component "**Scout JS model**\nScoutJsModel, ..." as jsModel #f8cbad
+  }
+}
+package " " as gap3 $gap {
+  package "core.java.ecj" {
+    component "JavaEnvironmentWithEcj" as ecj #bdd7ee
+  }
+}
+package " " as gap4 $gap {
+  package "core.java<space:40>" {
+    component "JavaEnvironmentSpi" as javaSpi <<interface>> #ffffff
+    component "IDefaultElementCommentGeneratorSpi" as commentSpi <<interface>> #ffffff
+    component "**Model**\nIType, IMethod,\nMethodQuery, ..." as javaModel #bdd7ee
+    component "**Source creation**\nGenerators, builders,\ntransformers" as javaSource #bdd7ee
+  }
+}
+package " " as gap5 $gap {
+  package "core.typescript<space:110>" {
+    component "NodeModulesProviderSpi" as tsSpi <<interface>> #ffffff
+    component "**Model**\nINodeModule,\nIES6Class, ..." as tsModel #bdd7ee
+    component "**Source creation**\nGenerators, builders" as tsSource #bdd7ee
+  }
+}
+
+' the order of the statements influences the arrangement of the boxes
+ideaEnv ..> envSpi
+ideaComment ...> commentSpi
+operations --> sModel
+ideaJs ...> tsSpi
+ideaEnv -> ideaJava : creates
+ideaJava --> ecj : extends
+mavenSpi <-- operations
+ecj ..> javaSpi
+sModel -> javaModel
+nlsSpi <-- nls
+operations --> sSource
+nls --> javaModel
+operations --> jsModel
+sSource -> javaSource
+ideaMaven ..> mavenSpi
+operations --> tsSource
+commentSpi <-- javaSource
+envSpi <-- operations
+jsModel --> tsModel
+ideaNls ..> nlsSpi
+javaSpi <-- javaModel
+javaModel <- javaSource
+tsSpi <-- tsModel
+tsSource -> tsModel
+
+' layout: arranges the boxes
+envSpi -[hidden]> nlsSpi
+ideaJava -[hidden]> ideaComment
+ideaEnv -[hidden]> ideaNls
+ideaNls -[hidden]> ideaJava
+mavenSpi -[hidden]> envSpi
+sSource -[hidden]> jsModel
+@enduml
