@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2027 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -115,12 +115,15 @@ object FieldSpiUtils {
 
         if (clazz is TypeScriptInterfaceClass || clazz is TypeScriptCompileTimeType) return
 
-        val block = clazz.constructor?.block ?: return
-        block.statementListItems.asSequence()
-            .filter { it is JSExpressionStatement }
-            .mapNotNull { it.children.asSequence().firstNotNullOfOrNull { child -> child as? JSAssignmentExpression } }
-            .forEach { collector.collect(it) }
+        constructorAssignments(clazz).forEach { collector.collect(it) }
     }
+
+    /**
+     * @return The assignments in the constructor of the class, e.g. `this.label = null`.
+     */
+    fun constructorAssignments(clazz: JSClass): Sequence<JSAssignmentExpression> = clazz.constructor?.block?.statementListItems.orEmpty().asSequence()
+        .filter { it is JSExpressionStatement }
+        .mapNotNull { it.children.asSequence().firstNotNullOfOrNull { child -> child as? JSAssignmentExpression } }
 
     private class FieldCollector(val declaringClass: ES6ClassSpi, val module: IdeaNodeModule) {
 

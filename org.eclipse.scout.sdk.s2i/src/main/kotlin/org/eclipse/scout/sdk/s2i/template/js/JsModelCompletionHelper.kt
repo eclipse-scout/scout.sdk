@@ -42,6 +42,8 @@ import org.eclipse.scout.sdk.core.typescript.TypeScriptTypes
 import org.eclipse.scout.sdk.core.typescript.model.api.IConstantValue
 import org.eclipse.scout.sdk.s2i.containingModule
 import org.eclipse.scout.sdk.s2i.model.js.JsModelManager
+import org.eclipse.scout.sdk.s2i.model.typescript.IdeaJavaScriptAssignmentExpressionAsField
+import org.eclipse.scout.sdk.s2i.model.typescript.IdeaJavaScriptField
 import org.eclipse.scout.sdk.s2i.template.BoolVariableAdapter
 import org.eclipse.scout.sdk.s2i.template.TemplateHelper
 import org.eclipse.scout.sdk.s2i.template.VariableDescriptor
@@ -75,6 +77,27 @@ object JsModelCompletionHelper {
     fun getPropertyValueInfo(parameters: CompletionParameters, result: CompletionResultSet) = getPropertyInfo(parameters.position.parent, result.prefixMatcher.prefix, false)
 
     fun getPropertyValueInfo(element: PsiElement, prefix: String) = getPropertyInfo(element, prefix, false)
+
+    /**
+     * @return The declaration of the Scout JS model property the given element belongs to.
+     */
+    fun findPropertyDeclaration(element: PsiElement): PsiElement? = findScoutJsProperty(element)?.toPsi()
+
+    /**
+     * @return The [ScoutJsProperty] the given element belongs to.
+     */
+    fun findScoutJsProperty(element: PsiElement): ScoutJsProperty? {
+        val info = getPropertyValueInfo(element, "") ?: return null
+        return info.availableProperties()
+            .filter { it.name() == info.propertyName }
+            .findFirst().getOrNull()
+    }
+
+    fun ScoutJsProperty.toPsi(): PsiElement? = when (val spi = field().spi()) {
+        is IdeaJavaScriptField -> spi.javaScriptField
+        is IdeaJavaScriptAssignmentExpressionAsField -> spi.javaScriptAssignmentExpression.definitionExpression
+        else -> null
+    }
 
     private fun getPropertyInfo(element: PsiElement?, prefix: String, requireNameInfo: Boolean): JsModelCompletionInfo? {
         if (element == null) return null
@@ -219,17 +242,14 @@ object JsModelCompletionHelper {
         }
 
         // property value
-        if (propertyType.isBoolean) {
-            valueSrc.append(BOOL_VARIABLE_SRC)
-        } else if (propertyType.subType() == ScoutJsPropertySubType.TEXT_KEY || property.isObjectType || propertyType.isEnumLike) {
-            valueSrc.append(COMPLETE_VARIABLE_SRC)
-        } else if (propertyType.isChildModelSupported) {
-            valueSrc.append(buildModelPropertyValueSource(selectedElement, completionInfo))
-        } else if (propertyType.isClassType) { // must be after isChildModelSupported
-            valueSrc.append(COMPLETE_VARIABLE_SRC) // e.g. for class references (like lookupCall)
-        } else {
-            valueSrc.append(TEXT_VARIABLE_SRC)
+        val value = when {
+            propertyType.isBoolean -> BOOL_VARIABLE_SRC
+            propertyType.subType() == ScoutJsPropertySubType.TEXT_KEY || property.isObjectType || propertyType.isEnumLike -> COMPLETE_VARIABLE_SRC
+            propertyType.isChildModelSupported -> buildModelPropertyValueSource(selectedElement, completionInfo)
+            propertyType.isClassType -> COMPLETE_VARIABLE_SRC // e.g. for class references (like lookupCall). Must be after isChildModelSupported
+            else -> TEXT_VARIABLE_SRC
         }
+        valueSrc.append(value)
         return valueSrc.toString()
     }
 

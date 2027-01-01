@@ -7,6 +7,7 @@
   ~
   ~ SPDX-License-Identifier: EPL-2.0
   -->
+<!--suppress PluginXmlI18n -->
 <idea-plugin>
   <depends optional="true" config-file="withJavaScriptDebugger.xml">JavaScriptDebugger</depends>
   <extensions defaultExtensionNs="com.intellij">
@@ -21,9 +22,19 @@
     <lang.documentationProvider language="TypeScript" implementationClass="org.eclipse.scout.sdk.s2i.template.js.JsModelPropertyDocumentationProvider" id="scoutJsModelPropertyDocumentationTs" order="first"/>
     <completion.contributor language="JavaScript" implementationClass="org.eclipse.scout.sdk.s2i.template.js.JsModelNameCompletionContributor" id="scoutModelNameCompletionJs" order="first"/>
     <completion.contributor language="JavaScript" implementationClass="org.eclipse.scout.sdk.s2i.template.js.JsModelValueCompletionContributor" id="scoutModelValueCompletionJs" order="first"/>
+    <!-- also used for TypeScript -->
+    <gotoDeclarationHandler implementation="org.eclipse.scout.sdk.s2i.template.js.JsModelPropertyTargetHandler"/>
+    <referencesSearch implementation="org.eclipse.scout.sdk.s2i.template.js.JsModelPropertyReferencesSearch"/>
+    <codeInsight.lineMarkerProvider language="JavaScript" implementationClass="org.eclipse.scout.sdk.s2i.template.js.JsModelPropertyLineMarkerProvider"/>
+    <localInspection language="JavaScript" shortName="UnknownJsModelProperty" groupName="Scout" enabledByDefault="true" level="WARNING" bundle="messages.EclipseScoutBundle" key="unknown.js.model.property.inspection.displayName"
+                     implementationClass="org.eclipse.scout.sdk.s2i.template.js.UnknownJsModelPropertyInspection"/>
     <configurationType implementation="org.eclipse.scout.sdk.s2i.jasmine.ScoutJasmineConfigurationType"/>
     <runConfigurationProducer implementation="org.eclipse.scout.sdk.s2i.jasmine.ScoutJasmineRunConfigurationProducer"/>
     <runLineMarkerContributor language="JavaScript" implementationClass="org.eclipse.scout.sdk.s2i.jasmine.ScoutJasmineRunLineMarkerContributor"/>
+  </extensions>
+  <extensions defaultExtensionNs="JavaScript">
+    <!-- also used for TypeScript -->
+    <frameworkSpecificHandler language="JavaScript" implementationClass="org.eclipse.scout.sdk.s2i.template.js.JsModelPropertyTargetHandler"/>
   </extensions>
   <actions>
     <group id="org.eclipse.scout.sdk.s2i.ScoutJsMenu">
