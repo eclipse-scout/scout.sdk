@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2027 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -14,6 +14,4 @@ class ProjectJsModelCompletionContributorTest : AbstractJsModelCompletionContrib
     override fun getDirectory(): String = PROJECT_NAMESPACE
 
     override fun getDependencies(): List<Pair<String, String>> = listOf(SCOUT_NAMESPACE to SCOUT_MODULE_NAME, LAYER_NAMESPACE to LAYER_MODULE_NAME)
-
-    override fun getValueCompletionObjectTypeExpectedFileContents_StringFieldEx() = getValueCompletionObjectTypeExpectedFileContents(STRING_FIELD_EX_NAME)
 }

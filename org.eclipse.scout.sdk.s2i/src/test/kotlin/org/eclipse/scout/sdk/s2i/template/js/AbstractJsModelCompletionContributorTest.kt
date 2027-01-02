@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2027 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -51,8 +51,6 @@ abstract class AbstractJsModelCompletionContributorTest : JavaCodeInsightFixture
 
         const val SCOUT_MODULE_NAME = ScoutJsCoreConstants.SCOUT_JS_CORE_MODULE_NAME
         const val LAYER_MODULE_NAME = "@eclipse-scout/layer"
-
-        const val SCOUT_WITHOUT_CLASS_REFERENCE_DIR = "scout_without_class_reference"
 
         const val WIDGET_STATE_NAME = "WidgetState"
         const val WIDGET_STATE_A = "A"

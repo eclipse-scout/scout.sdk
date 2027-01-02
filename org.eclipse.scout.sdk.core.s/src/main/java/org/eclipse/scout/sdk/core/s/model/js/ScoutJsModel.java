@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2023 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2027 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -17,7 +17,6 @@ import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.regex.MatchResult;
-import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
@@ -55,7 +54,6 @@ public class ScoutJsModel {
   private final FinalValue<Optional<String>> m_namespace;
   private final FinalValue<List<IScoutJsObject>> m_objects;
   private final FinalValue<List<IScoutJsEnum>> m_enums;
-  private final FinalValue<Boolean> m_useClassReference;
 
   protected ScoutJsModel(INodeModule module, IES6Class widgetClass) {
     m_nodeModule = module;
@@ -63,7 +61,6 @@ public class ScoutJsModel {
     m_namespace = new FinalValue<>();
     m_objects = new FinalValue<>();
     m_enums = new FinalValue<>();
-    m_useClassReference = new FinalValue<>();
   }
 
   /**
@@ -186,19 +183,6 @@ public class ScoutJsModel {
    */
   public IES6Class widgetClass() {
     return m_widgetClass;
-  }
-
-  /**
-   * @return {@code true} if the Scout JS version, this module depends on, supports class references.
-   */
-  public boolean supportsClassReference() {
-    return m_useClassReference.computeIfAbsentAndGet(() -> widgetClass() // only scout-core decides if class-references are supported
-        .containingModule()
-        .packageJson()
-        .mainContent()
-        .map(NAMESPACE_PATTERN_WITH_CLASS_REFERENCE::matcher)
-        .filter(Matcher::find)
-        .isPresent());
   }
 
   /**

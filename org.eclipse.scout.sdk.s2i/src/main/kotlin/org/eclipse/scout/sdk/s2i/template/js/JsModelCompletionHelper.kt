@@ -179,12 +179,10 @@ object JsModelCompletionHelper {
         }
 
         val isValueCompletionOutsideLiteral = !completionInfo.isPropertyNameCompletion && !completionInfo.isInLiteral
-        val isStringObjectTypeCompletion = completionInfo.propertyName == ScoutJsCoreConstants.PROPERTY_NAME_OBJECT_TYPE && !completionInfo.scoutJsModel.supportsClassReference()
         val isEnumWithConstantStringValue = modelElement.property().type().isEnumLike && modelElement is JsValueLookupElement
                 && (modelElement.propertyValue as? ScoutJsConstantValuePropertyValue)?.value?.type() == IConstantValue.ConstantValueType.String
 
-
-        if (isValueCompletionOutsideLiteral && (isStringObjectTypeCompletion || isEnumWithConstantStringValue)) {
+        if (isValueCompletionOutsideLiteral && isEnumWithConstantStringValue) {
             lookupString = TypeScriptTypes.toStringLiteral(name).toString()
         } else if (completionInfo.extendedSearchPrefix != null) {
             lookupString = lookupString.removePrefix(completionInfo.extendedSearchPrefix.replaceAfterLast('.', ""))
@@ -248,7 +246,7 @@ object JsModelCompletionHelper {
 
         // property value
         val value = when {
-            isChildModel -> buildModelPropertyValueSource(selectedElement, completionInfo)
+            isChildModel -> buildModelPropertyValueSource(selectedElement)
             propertyType.subType() == ScoutJsPropertySubType.TEXT_KEY || property.isObjectType || propertyType.isEnumLike -> COMPLETE_VARIABLE_SRC
             propertyType.isBoolean -> BOOL_VARIABLE_SRC
             propertyType.isClassType -> COMPLETE_VARIABLE_SRC // e.g. for class references (like lookupCall). Must be after isChildModel
@@ -258,8 +256,7 @@ object JsModelCompletionHelper {
         return valueSrc.toString()
     }
 
-    fun buildModelPropertyValueSource(selectedElement: ScoutJsModelLookupElement, completionInfo: JsModelCompletionInfo): String {
-        val rootModel = completionInfo.scoutJsModel
+    fun buildModelPropertyValueSource(selectedElement: ScoutJsModelLookupElement): String {
         val hasProperty = when (selectedElement) {
             is JsObjectValueLookupElement -> { propertyName: String -> selectedElement.propertyValue.scoutJsObject.hasProperty(propertyName) }
             is JsNameLookupElement -> { propertyName: String -> selectedElement.property().type().possibleChildProperties().anyMatch { propertyName == it.name() } }
@@ -273,11 +270,7 @@ object JsModelCompletionHelper {
         if (hasProperty(ScoutJsCoreConstants.PROPERTY_NAME_OBJECT_TYPE)) {
             val objectType = when (selectedElement) {
                 is JsNameLookupElement -> COMPLETE_VARIABLE_SRC
-                is JsObjectValueLookupElement -> {
-                    val scoutObject = selectedElement.propertyValue.scoutJsObject
-                    if (rootModel.supportsClassReference()) scoutObject.name() else "$STRING_DELIM${scoutObject.shortName()}$STRING_DELIM"
-                }
-
+                is JsObjectValueLookupElement -> selectedElement.propertyValue.scoutJsObject.name()
                 else -> null
             }
             predefinedProperties.add("${ScoutJsCoreConstants.PROPERTY_NAME_OBJECT_TYPE}: $objectType")

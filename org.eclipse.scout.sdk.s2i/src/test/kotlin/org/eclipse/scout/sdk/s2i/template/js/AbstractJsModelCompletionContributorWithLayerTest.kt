@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2026 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2027 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -39,7 +39,7 @@ abstract class AbstractJsModelCompletionContributorWithLayerTest : AbstractJsMod
     }
 
     protected open fun getValueCompletionObjectTypeExpectedFileContents_StringFieldEx() =
-        getValueCompletionObjectTypeExpectedFileContents(STRING_FIELD_EX_QUALIFIED_NAME, STRING_FIELD_EX_NAME, LAYER_MODULE_NAME)
+        getValueCompletionObjectTypeExpectedFileContents(STRING_FIELD_EX_NAME, STRING_FIELD_EX_NAME, LAYER_MODULE_NAME)
 
     fun testValueCompletionObjectTypeStringLiteral_StringFieldEx() {
         doCompleteAssertContent(VALUE_COMPLETION_OBJECT_TYPE_STRING_LITERAL_FILE, STRING_FIELD_EX_NAME, getValueCompletionObjectTypeStringLiteralExpectedFileContent(STRING_FIELD_EX_QUALIFIED_NAME))

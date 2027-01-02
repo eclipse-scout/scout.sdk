@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2023 BSI Business Systems Integration AG
+ * Copyright (c) 2010, 2027 BSI Business Systems Integration AG
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -84,11 +84,7 @@ class JsModelValueCompletionContributor : CompletionContributor() {
             if (property.type().isEnumLike && lookupElementViewModel is JsModelCompletionHelper.JsValueLookupElement && lookupElementViewModel.propertyValue is ScoutJsEnumPropertyValue) {
                 return lookupElementViewModel.propertyValue.scoutJsEnum.topLevelReference()
             }
-            if (property.scoutJsObject().scoutJsModel().supportsClassReference() && (lookupElementViewModel is JsModelCompletionHelper.JsObjectValueLookupElement || property.isObjectType)) {
-                val objectLookupElement = lookupElementViewModel as? JsModelCompletionHelper.JsObjectValueLookupElement ?: return null
-                return objectLookupElement.propertyValue.scoutJsObject.declaringClass()
-            }
-            return null
+            return (lookupElementViewModel as? JsModelCompletionHelper.JsObjectValueLookupElement)?.propertyValue?.scoutJsObject?.declaringClass()
         }
     }
 }

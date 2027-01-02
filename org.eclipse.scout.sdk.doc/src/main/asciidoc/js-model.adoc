@@ -201,8 +201,6 @@ Therefore, it has the same lifetime and needs no cache of its own.
 
 Almost everything is computed lazily on first access and then kept in a `FinalValue`: the objects, the enums, the properties of an object and their types.
 
-`supportsClassReference()` returns if the Scout version in use supports classes as `objectType` (`objectType: StringField`) or only strings (`objectType: 'StringField'`).
-
 === Scout Objects
 
 A class that can be used as `objectType` is a Scout object.

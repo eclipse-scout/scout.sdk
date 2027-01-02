@@ -26,7 +26,6 @@ class ScoutJsModel {
   findScoutObjects()
   findScoutEnums()
   namespace()
-  supportsClassReference()
 }
 interface IScoutJsElement {
   name()
